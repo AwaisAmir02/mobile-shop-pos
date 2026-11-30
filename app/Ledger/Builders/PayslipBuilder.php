@@ -28,8 +28,12 @@ class PayslipBuilder implements EntryBuilder
         $employee = $document->employee_id;
         $paidFrom = $document->shop_account_id !== null ? Chart::bankCode($document->shop_account_id) : Chart::CASH;
 
+        // Food group: tips on the payslip were held for this person (Tips Owed to Staff), not a salary cost.
+        $tips = round((float) $document->tips_paid, 2);
+
         return [
-            Line::debit(Chart::SALARIES, $document->salary_cost, $date, $branch),
+            Line::debit(Chart::SALARIES, $tips > 0 ? round((float) $document->salary_cost - $tips, 2) : $document->salary_cost, $date, $branch),
+            ...($tips > 0 ? [Line::debit(Chart::TIPS_PAYABLE, $tips, $date, $branch, 'employee', $employee)] : []),
             Line::credit($paidFrom, $document->net_pay, $date, $branch),
             Line::credit(Chart::EMPLOYEE_ADVANCES, $document->advance_recovery, $date, $branch, 'employee', $employee),
             Line::credit(Chart::WITHHOLDINGS, $document->held_deductions, $date, $branch, 'employee', $employee),

@@ -24,6 +24,12 @@ enum StoreDriver: string
     case Shopify = 'shopify';
     case WooCommerce = 'woocommerce';
     case Daraz = 'daraz';
+    /**
+     * Food group P2: a delivery platform. Orders go to the kitchen and the platform
+     * pays out net of its fees, the Daraz way. Nothing calls foodpanda yet: that
+     * needs a Delivery Hero partnership and its credentials (App\Platforms).
+     */
+    case Foodpanda = 'foodpanda';
 
     public function label(): string
     {
@@ -32,13 +38,18 @@ enum StoreDriver: string
             self::Shopify => 'Shopify',
             self::WooCommerce => 'WooCommerce',
             self::Daraz => 'Daraz',
+            self::Foodpanda => 'foodpanda',
         };
     }
 
     /** Where a sale accepted from this connection came from. */
     public function saleSource(): SaleSource
     {
-        return $this === self::Daraz ? SaleSource::Daraz : SaleSource::Online;
+        return match ($this) {
+            self::Daraz => SaleSource::Daraz,
+            self::Foodpanda => SaleSource::Foodpanda,
+            default => SaleSource::Online,
+        };
     }
 
     /** Stock and orders move by API calls to the platform, not by our signed callbacks. */
@@ -50,6 +61,16 @@ enum StoreDriver: string
     /** The marketplace delivers and collects, then pays the shop net of its fees (O6). */
     public function isMarketplace(): bool
     {
-        return $this === self::Daraz;
+        return $this === self::Daraz || $this === self::Foodpanda;
+    }
+
+    /** Who holds a marketplace's money until its payout (Shipments::recordMarketplace). */
+    public function courierKey(): ?CourierKey
+    {
+        return match ($this) {
+            self::Daraz => CourierKey::Daraz,
+            self::Foodpanda => CourierKey::Foodpanda,
+            default => null,
+        };
     }
 }

@@ -219,6 +219,8 @@ class Customer extends Model
             || Cheque::withoutGlobalScopes()->where('customer_id', $this->id)->exists()
             || ContraSettlement::withoutGlobalScopes()->where('customer_id', $this->id)->exists()
             || SalesOrder::withoutGlobalScopes()->where('customer_id', $this->id)->exists()
-            || PartyLedgerEntry::withoutGlobalScope(ExcludesCancelledScope::class)->where('customer_id', $this->id)->exists();
+            || PartyLedgerEntry::withoutGlobalScope(ExcludesCancelledScope::class)->where('customer_id', $this->id)->exists()
+            // A school family: their children's records hang off this customer.
+            || Student::withoutGlobalScopes()->where('customer_id', $this->id)->exists();
     }
 }

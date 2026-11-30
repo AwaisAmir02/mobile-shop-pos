@@ -101,3 +101,36 @@ revenue released month by month, and what happens to unused sessions or a member
 cancelled part-way). Nothing else depends on it: dues, statements, commission and the
 Members screen don't change if revenue recognition does. The same review should cover
 gift vouchers past their date, which stay in Gift Vouchers Outstanding (2220) for now.
+
+## School fee vouchers (Education group)
+
+Not another balance either. A fee voucher (`App\Actions\FeeVouchers`) is an ordinary
+bill: a Sale with source `fee_voucher` whose lines are fee lines (`SaleLineKind::Fee`),
+one voucher per family (the Customer) per month, children as `sale_items.student_id`.
+So it is in every figure above exactly like any other bill: the family's statement and
+reminders, the `/k/` link and its Pay button, Receive Payment (oldest voucher first,
+extra kept as udhaar advance, which then offsets the next voucher), and aging from the
+voucher's own due date (`sales.due_date`).
+
+- **Arrears are not billed twice.** An unpaid voucher stays a bill; a new month's
+  voucher shows it as "previous dues" on paper only.
+- **Changes after issue.** A bill isn't edited. A fine, concession or one-off charge is
+  a `FeeCharge` waiting for the family's next voucher; given a voucher with nothing paid
+  on it, that voucher is reissued at once (cancelled and issued again for the same month
+  and dates). A voucher with money on it can't be cancelled anywhere (`FeeVouchers::cancel`,
+  and `billCancelled` refuses it from the sale page too), because cancelling a bill treats
+  its money as handed back.
+- **Late fine.** With `shops.fee_late_fine` set, issuing a month's vouchers adds one fine
+  per earlier voucher past its due date and still unpaid, once (`fee_vouchers.fined_at`).
+- **Where they are listed.** On Fee Vouchers (`FeeVoucherRegister`), not Sales History or
+  the Sales report (`SalesReport` leaves source `fee_voucher` out), and not counted in the
+  plan's sales per month. The dashboard keeps them in revenue, as a "Fees" row.
+- **Ledger.** Fee lines credit Tuition & Fee Income (4220, created on first use),
+  concessions go to Discounts Given like any discount. Annual or term fees paid ahead
+  are income when billed, the same known simplification as memberships above.
+- **Transport and batches (P2).** A child on a transport route is billed the route's
+  monthly fee under the school's Transport head; a child in an academy batch gets one
+  fee line per batch (`sale_items.batch_id`). Both are ordinary fee lines on the same
+  voucher, so nothing above changes.
+- **Teachers' fee share (P2)** is not a balance either: it is worked out from the
+  payments on vouchers (`App\Support\FeeShares`) and paid through Payroll.

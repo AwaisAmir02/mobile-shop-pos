@@ -23,6 +23,27 @@ class Shop extends Model
     protected $attributes = [
         'subscription_status' => 'inactive',
         'service_reminders_enabled' => true,
+        // Education group: automatic parent alerts, the usual due day and the late fine.
+        'school_alerts_enabled' => true,
+        'fee_due_day' => 10,
+        'fee_late_fine' => 0,
+        'fee_share_basis' => 'after_concessions',
+        'fee_share_scope' => 'batches',
+        'friday_timetable' => false,
+        'id_card_show_phone' => false,
+        'id_card_show_address' => false,
+        // Food group: seats customers, and takes tips, until the shop says otherwise.
+        'food_dine_in' => true,
+        'food_tips_enabled' => true,
+        // Food group P2: catering deposits kept within 7 days of the event; reservations
+        // without a deposit, 90 minutes, a 15-minute hold; QR orders wait for staff.
+        'catering_forfeit_days' => 7,
+        'reservation_deposits' => false,
+        'reservation_minutes' => 90,
+        'reservation_hold_minutes' => 15,
+        'qr_orders_need_approval' => true,
+        'food_tax_enabled' => false,
+        'food_tax_inclusive' => false,
     ];
 
     protected $fillable = [
@@ -45,6 +66,29 @@ class Shop extends Model
         'business_category',
         'business_addons',
         'service_reminders_enabled',
+        'school_alerts_enabled',
+        'fee_due_day',
+        'fee_late_fine',
+        'fee_share_basis',
+        'fee_share_scope',
+        'friday_timetable',
+        'student_late_after',
+        'id_card_show_phone',
+        'id_card_show_address',
+        'food_dine_in',
+        'food_tax_enabled',
+        'food_tax_authority',
+        'food_tax_cash_rate',
+        'food_tax_card_rate',
+        'food_tax_inclusive',
+        'food_service_charge_percent',
+        'food_service_charge_types',
+        'food_tips_enabled',
+        'catering_forfeit_days',
+        'reservation_deposits',
+        'reservation_minutes',
+        'reservation_hold_minutes',
+        'qr_orders_need_approval',
         'import_enabled',
         'barcode_enabled',
         'branding_enabled',
@@ -62,6 +106,7 @@ class Shop extends Model
         'payroll_enabled',
         'online_store_enabled',
         'couriers_enabled',
+        'result_alerts_enabled',
         'payroll_notice_dismissed_at',
         'ledger_enabled',
         'whatsapp_ordering_enabled',
@@ -89,6 +134,14 @@ class Shop extends Model
             'business_category' => BusinessCategory::class,
             'business_addons' => 'array',
             'service_reminders_enabled' => 'boolean',
+            'school_alerts_enabled' => 'boolean',
+            'fee_due_day' => 'integer',
+            'fee_late_fine' => 'decimal:2',
+            'fee_share_basis' => \App\Enums\FeeShareBasis::class,
+            'fee_share_scope' => \App\Enums\FeeShareScope::class,
+            'friday_timetable' => 'boolean',
+            'id_card_show_phone' => 'boolean',
+            'id_card_show_address' => 'boolean',
             'import_enabled' => 'boolean',
             'barcode_enabled' => 'boolean',
             'branding_enabled' => 'boolean',
@@ -103,6 +156,20 @@ class Shop extends Model
             'payroll_enabled' => 'boolean',
             'online_store_enabled' => 'boolean',
             'couriers_enabled' => 'boolean',
+            'result_alerts_enabled' => 'boolean',
+            'food_dine_in' => 'boolean',
+            'food_tax_enabled' => 'boolean',
+            'food_tax_cash_rate' => 'decimal:2',
+            'food_tax_card_rate' => 'decimal:2',
+            'food_tax_inclusive' => 'boolean',
+            'food_service_charge_percent' => 'decimal:2',
+            'food_service_charge_types' => 'array',
+            'food_tips_enabled' => 'boolean',
+            'catering_forfeit_days' => 'integer',
+            'reservation_deposits' => 'boolean',
+            'reservation_minutes' => 'integer',
+            'reservation_hold_minutes' => 'integer',
+            'qr_orders_need_approval' => 'boolean',
             'payroll_notice_dismissed_at' => 'datetime',
             'ledger_enabled' => 'boolean',
             'ledger_started_at' => 'datetime',
@@ -269,6 +336,33 @@ class Shop extends Model
     }
 
     /**
+     * A school, college or academy / tuition centre. The one check for "is
+     * this an education business"; the per-sub-type tools on top are usesTool().
+     */
+    public function isEducation(): bool
+    {
+        return $this->business_category?->group() === \App\Enums\BusinessGroup::Education;
+    }
+
+    /**
+     * A restaurant, home kitchen or bakery. The one check for "is this a food
+     * business"; the per-sub-type tools on top are usesTool().
+     */
+    public function isFood(): bool
+    {
+        return $this->business_category?->group() === \App\Enums\BusinessGroup::Food;
+    }
+
+    /**
+     * Whether it seats customers at tables: a restaurant with dine-in on (a
+     * burger counter, juice corner or stall switches it off on Food Setup).
+     */
+    public function servesDineIn(): bool
+    {
+        return $this->usesTool(\App\Enums\FoodTool::Tables) && (bool) $this->food_dine_in;
+    }
+
+    /**
      * The related trades this shop also runs (a salon that is also a spa).
      * Anything stored that its own trade can't combine with is ignored.
      *
@@ -285,14 +379,17 @@ class Shop extends Model
 
     /**
      * One of the tools its trade uses: Wholesale P2 (BusinessCategory::wholesaleTools),
-     * Online P1 (onlineTools) or the Services group (serviceTradeTools, merged
-     * with any related trade it also runs). Only those trades have any.
+     * Online P1 (onlineTools), the Services group (serviceTradeTools) or the
+     * Education group (educationTools) or the Food group (foodTools); the last
+     * three merged with any related trade it also runs. Only those trades have any.
      */
-    public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool $tool): bool
+    public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool $tool): bool
     {
         $tools = match (true) {
             $tool instanceof WholesaleTool => $this->business_category?->wholesaleTools() ?? [],
             $tool instanceof \App\Enums\OnlineTool => $this->business_category?->onlineTools() ?? [],
+            $tool instanceof \App\Enums\EducationTool => array_merge($this->business_category?->educationTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->educationTools(), $this->businessAddons())),
+            $tool instanceof \App\Enums\FoodTool => array_merge($this->business_category?->foodTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->foodTools(), $this->businessAddons())),
             default => array_merge($this->business_category?->serviceTradeTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->serviceTradeTools(), $this->businessAddons())),
         };
 

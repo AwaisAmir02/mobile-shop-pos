@@ -12,6 +12,7 @@ use App\Services\Billing\Entitlements;
 use App\Support\BatchExpiry;
 use App\Support\StoreAvailability;
 use App\Support\StoreCatalog;
+use App\Support\WebsiteMenu;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -123,6 +124,12 @@ class StoreApiController extends Controller
             ])->values(),
             'meta' => ['next_cursor' => $next],
         ]);
+    }
+
+    /** A food shop's menu as its own website shows it (WebsiteMenu); empty for a shop with no menu. */
+    public function menu(Request $request): JsonResponse
+    {
+        return response()->json(['data' => WebsiteMenu::data(Shop::findOrFail($this->connection($request)->shop_id))]);
     }
 
     public function order(Request $request, string $externalOrderId): JsonResponse

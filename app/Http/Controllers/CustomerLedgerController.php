@@ -2,14 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ClassAttendance;
 use App\Actions\CustomerPayments;
+use App\Enums\ExamStatus;
+use App\Enums\StudentStatus;
 use App\Models\Customer;
 use App\Models\CustomerPayment;
+use App\Models\Exam;
 use App\Models\PaymentGatewayConnection;
 use App\Models\Shop;
+use App\Models\Student;
 use App\Payments\JazzCash;
+use App\ReportQueries\ExamResults;
 use App\Support\ApiShopContext;
 use App\Support\CustomerLedgerView;
+use App\Support\ParentAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -45,8 +52,94 @@ class CustomerLedgerController extends Controller
                 'history' => $view->history(),
                 'gateway' => PaymentGatewayConnection::activeFor($customer->shop_id),
                 'token' => $customer->ledger_token,
+                'school' => $this->school($customer, $shop),
             ]);
         });
+    }
+
+    /**
+     * A school family's link (Education group): the children's attendance and
+     * published exam results, behind a code sent to the family's phone on file
+     * (ParentAccess). Null for every other customer, so their page is exactly
+     * as before. Names, attendance and results appear only once the code is
+     * entered; the home address never does.
+     *
+     * @return array{granted: bool, available: bool, phone: ?string, children: \Illuminate\Support\Collection}|null
+     */
+    protected function school(Customer $customer, Shop $shop): ?array
+    {
+        if (! $shop->isEducation() || ! Student::withoutGlobalScopes()->where('customer_id', $customer->id)->where('status', StudentStatus::Active->value)->exists()) {
+            return null;
+        }
+
+        $granted = ParentAccess::granted($customer);
+        $from = now('Asia/Karachi')->startOfMonth()->toDateString();
+        $to = now('Asia/Karachi')->toDateString();
+
+        return [
+            'granted' => $granted,
+            'available' => ParentAccess::available($customer),
+            'phone' => ParentAccess::maskedPhone($customer),
+            'children' => $granted
+                ? Student::withoutGlobalScopes()->with(['section' => fn ($q) => $q->withoutGlobalScopes()->with(['schoolClass' => fn ($c) => $c->withoutGlobalScopes()])])
+                    ->where('customer_id', $customer->id)->where('status', StudentStatus::Active->value)->orderBy('admitted_on')->get()
+                    ->map(fn (Student $student) => ['student' => $student, 'month' => ClassAttendance::summary($student, $from, $to), 'results' => $this->results($student)])
+                : collect(),
+        ];
+    }
+
+    /**
+     * A child's published exam results, newest first, for the parent.
+     *
+     * @return \Illuminate\Support\Collection<int, array{exam: Exam, result: array}>
+     */
+    protected function results(Student $student): \Illuminate\Support\Collection
+    {
+        return Exam::withoutGlobalScopes()->where('shop_id', $student->shop_id)->where('status', ExamStatus::Published->value)
+            ->orderByDesc('published_at')->limit(6)->get()
+            ->map(fn (Exam $exam) => ['exam' => $exam, 'result' => (new ExamResults($exam))->forStudent($student)])
+            ->filter(fn (array $row) => $row['result']['papers'] !== [])
+            ->values();
+    }
+
+    /** A child's report card, for the parent: only once the code is entered, only a published exam, only their own child. */
+    public function reportCard(string $token, int $exam, int $student): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $customer = $this->customer($token);
+        abort_unless(ParentAccess::granted($customer), 403);
+
+        return ApiShopContext::current()->run($customer->shop_id, function () use ($customer, $exam, $student) {
+            $exam = Exam::withoutGlobalScopes()->where('shop_id', $customer->shop_id)->where('status', ExamStatus::Published->value)->findOrFail($exam);
+            $student = Student::withoutGlobalScopes()->where('customer_id', $customer->id)->findOrFail($student);
+
+            return app(\App\Services\ReportCardPdfService::class)->download($exam, $student);
+        });
+    }
+
+    /** Sends the parent a code to open attendance. */
+    public function parentCode(Request $request, string $token): RedirectResponse
+    {
+        $customer = $this->customer($token);
+
+        try {
+            ParentAccess::sendCode($customer, $request->ip());
+        } catch (\RuntimeException $e) {
+            return redirect()->route('customer-ledger.show', $token)->withErrors(['code' => $e->getMessage()]);
+        }
+
+        return redirect()->route('customer-ledger.show', $token)->with('code_sent', true);
+    }
+
+    public function parentVerify(Request $request, string $token): RedirectResponse
+    {
+        $customer = $this->customer($token);
+        $code = (string) $request->validate(['code' => ['required', 'string', 'max:10']])['code'];
+
+        if (! ParentAccess::verify($customer, $code)) {
+            return redirect()->route('customer-ledger.show', $token)->with('code_sent', true)->withErrors(['code' => "That code isn't right, or it has expired. Ask for a new one."]);
+        }
+
+        return redirect()->route('customer-ledger.show', $token);
     }
 
     public function pay(Request $request, string $token): View|RedirectResponse

@@ -19,6 +19,8 @@ class StoreOrderItem extends Model
         'quantity',
         'unit_price',
         'removed',
+        'menu_item_id',
+        'option_ids',
     ];
 
     protected function casts(): array
@@ -27,6 +29,7 @@ class StoreOrderItem extends Model
             'quantity' => 'integer',
             'unit_price' => 'decimal:2',
             'removed' => 'boolean',
+            'option_ids' => 'array',
         ];
     }
 

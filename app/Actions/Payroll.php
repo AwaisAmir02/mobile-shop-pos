@@ -17,6 +17,8 @@ use App\Models\PayslipLine;
 use App\Models\Scopes\ExcludesCancelledScope;
 use App\Models\Shop;
 use App\Support\BranchContext;
+use App\Support\FeeShares;
+use App\Support\Tips;
 use App\Support\StaffEarnings;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +79,10 @@ class Payroll
 
                 // Commission on what they did this month (Services group), fixed on this payslip.
                 StaffEarnings::prefill($payslip);
+                // A teacher's share of the fees collected this month (Education group), on its own line.
+                FeeShares::prefill($payslip);
+                // Tips customers left for them on food bills this month (Food group), on their own line.
+                Tips::prefill($payslip);
                 // A daily wage starts with the days present (Services group staff attendance).
                 StaffAttendance::prefillDays($payslip);
 
@@ -235,6 +241,8 @@ class Payroll
             }
 
             StaffEarnings::release($payslip);
+            FeeShares::release($payslip);
+            Tips::release($payslip);
 
             EmployeeAdvance::where('payslip_id', $payslip->id)->get()->each(fn (EmployeeAdvance $row) => $row->update([
                 'status' => RecordStatus::Cancelled,

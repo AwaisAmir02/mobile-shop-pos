@@ -59,7 +59,15 @@ class ProductStockBuilder implements EntryBuilder, PostsOnChangeDate
             ->get()
             ->sum(fn ($item) => $item->cost_price !== null ? Quantity::money($item->cost_price, $item->quantity) : 0.0);
 
-        $value = round($worthNow + $sold - $returned + $writtenOff, 2);
+        // Food group: taken by a recipe (a menu bill or a production run that still stands).
+        $usedByRecipes = \App\Models\FoodIngredientUse::withoutGlobalScopes()
+            ->where('product_id', $document->id)
+            ->whereNull('stock_in_id')
+            ->where('shortfall', false)
+            ->get()
+            ->sum(fn (\App\Models\FoodIngredientUse $use) => $use->value());
+
+        $value = round($worthNow + $sold - $returned + $writtenOff + $usedByRecipes, 2);
 
         if ($value == 0.0) {
             return [];

@@ -69,6 +69,15 @@ return [
     'appointment_reminder' => 'Assalam o Alaikum :name, :shop par aapki appointment :when ko hai: :services. Waqt badalna ho to isi message ka jawab dein.',
     'membership_renewal' => 'Assalam o Alaikum :name, :shop par aapki :plan :date ko khatam ho rahi hai. Jari rakhne ke liye counter par renew karwa lein. Shukriya!',
     'service_due' => 'Assalam o Alaikum :name, aapke :unit ki agli service :shop par due hai (:due). Waqt lene ke liye jawab dein. Shukriya!',
+    'absence_alert' => 'Assalam o Alaikum :name, :student aaj (:date) :shop mein ghair hazir thay. Agar aap ko is ka ilm nahin tha to baraye meharbani school se rabta karein.',
+    'exam_result' => 'Assalam o Alaikum :name, :student ka :exam result: :obtained/:total (:percent%), position :position. Report card: :link',
+    'fee_voucher' => "Assalam o Alaikum :name, :shop: :about.
+
+Baaki raqam: Rs :amount, :due tak.
+
+Yahan dekhein aur ada karein: :link
+
+Agar pehle hi ada kar chuke hain to is message ko nazar andaz karein. Shukriya!",
 
     'reminder_intro' => 'Assalam o Alaikum :name, :shop ki taraf se aapke baaki hisaab ki yaad dehani:',
     'reminder_total' => '*Kul baaki: Rs :total*',

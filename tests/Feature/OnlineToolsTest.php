@@ -40,10 +40,11 @@ class OnlineToolsTest extends TestCase
         $shop = Shop::create(['name' => 'Shop', 'business_category' => $category]);
 
         $this->assertSame($online, $shop->isOnline());
-        $this->assertSame($online ? OnlineTool::cases() : [], BusinessCategory::from($category)->onlineTools());
+        // Asking us to build a website is open to every trade but a school (2026-11-30); the rest stay online-only.
+        $this->assertSame($online ? OnlineTool::cases() : [OnlineTool::WebsiteRequests], BusinessCategory::from($category)->onlineTools());
 
         foreach (OnlineTool::cases() as $tool) {
-            $this->assertSame($online, $shop->usesTool($tool), $tool->value);
+            $this->assertSame($online || $tool === OnlineTool::WebsiteRequests, $shop->usesTool($tool), $tool->value);
         }
     }
 

@@ -33,10 +33,18 @@ class Sale extends Model
         'cancelled_at',
         'cancelled_by',
         'cancel_reason',
+        // Food group: the bill's service charge, the shop's own sales tax, the tip and whose it is, and its order.
+        'service_charge',
+        'tax_amount',
+        'tax_rate',
+        'tax_inclusive',
+        'tip_amount',
+        'tip_employee_id',
+        'food_order_id',
     ];
 
-    /** The column's own default, so a sale just created reads 0 and not null. */
-    protected $attributes = ['delivery_charge' => 0];
+    /** The columns' own defaults, so a sale just created reads 0 and not null. */
+    protected $attributes = ['delivery_charge' => 0, 'service_charge' => 0, 'tax_amount' => 0, 'tax_inclusive' => false, 'tip_amount' => 0];
 
     protected static function booted(): void
     {
@@ -49,6 +57,11 @@ class Sale extends Model
             'subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'delivery_charge' => 'decimal:2',
+            'service_charge' => 'decimal:2',
+            'tax_amount' => 'decimal:2',
+            'tax_rate' => 'decimal:2',
+            'tax_inclusive' => 'boolean',
+            'tip_amount' => 'decimal:2',
             'total' => 'decimal:2',
             'due_date' => 'date',
             'status' => SaleStatus::class,

@@ -26,6 +26,8 @@ Schedule::command('couriers:refresh')->everyThirtyMinutes()->withoutOverlapping(
 Schedule::command('credits:expire')->dailyAt('00:20')->timezone('Asia/Karachi')->withoutOverlapping();
 Schedule::command('members:sync-devices')->dailyAt('00:30')->timezone('Asia/Karachi')->withoutOverlapping();
 Schedule::command('services:reminders')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('school:alerts')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('food:reminders')->everyFifteenMinutes()->withoutOverlapping();
 
 // Last on purpose: schedule:run does these one at a time, and a slow store can take
 // about a minute here. Nothing after it means it can't hold up anything else.

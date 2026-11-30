@@ -2,6 +2,7 @@
 
 namespace App\ReportQueries;
 
+use App\Enums\SaleSource;
 use App\Exports\TableExport;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -9,6 +10,12 @@ use App\Models\Scopes\ExcludesCancelledSalesScope;
 use App\Services\TableExportService;
 use Illuminate\Database\Eloquent\Builder;
 
+/**
+ * Sales History and the Sales report. A school's fee vouchers are Sales
+ * underneath but are listed and totalled on Fee Vouchers instead
+ * (FeeVoucherRegister), so a month's fees don't bury the counter sales here.
+ * Other shops have none, so nothing changes for them.
+ */
 class SalesReport implements ScreenReport
 {
     public function __construct(
@@ -26,6 +33,7 @@ class SalesReport implements ScreenReport
     protected function baseQuery(bool $excludeCancelled): Builder
     {
         $query = Sale::query()
+            ->where('sales.source', '!=', SaleSource::FeeVoucher->value)
             ->withCount('items')
             ->withSum('payments', 'amount')->withSum('returns', 'due_reduction')->withCount('returns')
             ->with('customer')
@@ -62,6 +70,7 @@ class SalesReport implements ScreenReport
 
         $itemDiscount = (float) SaleItem::query()
             ->whereHas('sale', fn ($query) => $query
+                ->where('source', '!=', SaleSource::FeeVoucher->value)
                 ->when($this->from, fn ($q) => $q->whereDate('created_at', '>=', $this->from))
                 ->when($this->to, fn ($q) => $q->whereDate('created_at', '<=', $this->to)))
             ->sum('discount_amount');
@@ -82,6 +91,7 @@ class SalesReport implements ScreenReport
     public function totalOutstanding(): float
     {
         return (float) Sale::query()
+            ->where('sales.source', '!=', SaleSource::FeeVoucher->value)
             ->owing()
             ->orderBy('sales.id')
             ->get()

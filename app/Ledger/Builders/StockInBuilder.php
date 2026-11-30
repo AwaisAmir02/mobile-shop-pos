@@ -22,6 +22,11 @@ class StockInBuilder implements EntryBuilder
 {
     public function lines(Model $document): array
     {
+        // A bakery's own production (Food group): nothing was bought; ProductionRunBuilder posts what little there is.
+        if ($document->production_run_id !== null) {
+            return [];
+        }
+
         $vendor = $document->vendor_id;
         $branch = $document->branch_id;
         $lines = [];

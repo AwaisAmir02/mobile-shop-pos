@@ -59,6 +59,25 @@ class BusinessCategories
         }
 
         $this->createStarterServiceCategories($shop, $category);
+
+        // A school starts with Tuition, Admission, Annual charges and Exam fee; amounts are the school's to fill in.
+        if ($category->group() === \App\Enums\BusinessGroup::Education) {
+            \App\Actions\FeeHeads::createStarters($shop->id);
+            \App\Actions\GradingScales::createStarter($shop->id);
+
+            if ($category !== \App\Enums\BusinessCategory::Academy) {
+                \App\Actions\Subjects::createStarters($shop->id);
+            }
+        }
+
+        // A kitchen starts with one station, and with weighed quantities on: ingredients go by the kg and litre.
+        if ($category->group() === \App\Enums\BusinessGroup::Food) {
+            \App\Actions\FoodSetup::createStarters($shop->id);
+
+            if (! $shop->measured_units_enabled) {
+                $shop->update(['measured_units_enabled' => true]);
+            }
+        }
     }
 
     /** A service business starts with categories for its service menu (Hair, Skin… or Labour, Site visits). */

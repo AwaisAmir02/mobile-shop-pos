@@ -37,11 +37,30 @@ class SaleBuilder implements EntryBuilder
         $delivery = round((float) $document->delivery_charge, 2);
         // Services and memberships on the bill (Services group) are service sales, before discounts like goods.
         $services = round($items->filter(fn (SaleItem $item) => in_array($item->line_kind, [SaleLineKind::Service, SaleLineKind::Membership], true))->sum(fn (SaleItem $item) => (float) $item->line_total + (float) $item->discount_amount), 2);
+        // School fees on a fee voucher (Education group): fee income, before concessions like goods.
+        $fees = round($items->filter(fn (SaleItem $item) => $item->line_kind === SaleLineKind::Fee)->sum(fn (SaleItem $item) => (float) $item->line_total + (float) $item->discount_amount), 2);
+        // Food group: the service charge is income; the sales tax the shop's rates put on the bill
+        // is held until paid over; a tip is held for the staff member (paid on their payslip).
+        $serviceCharge = round((float) $document->service_charge, 2);
+        $tax = round((float) $document->tax_amount, 2);
+        $tip = round((float) $document->tip_amount, 2);
         $lines = [
             Line::debit(Chart::RECEIVABLE, $document->total, $date, $branch, 'customer', $customer),
             Line::debit(Chart::DISCOUNTS, $discounts, $date, $branch),
-            Line::credit(Chart::SALES, round((float) $document->total + $discounts - $delivery - $services, 2), $date, $branch),
+            Line::credit(Chart::SALES, round((float) $document->total + $discounts - $delivery - $services - $fees - $serviceCharge - $tax - $tip, 2), $date, $branch),
         ];
+
+        if ($serviceCharge > 0) {
+            $lines[] = Line::credit(Chart::SERVICE_CHARGE_INCOME, $serviceCharge, $date, $branch);
+        }
+
+        if ($tax > 0) {
+            $lines[] = Line::credit(Chart::SALES_TAX_PAYABLE, $tax, $date, $branch);
+        }
+
+        if ($tip > 0) {
+            $lines[] = Line::credit(Chart::TIPS_PAYABLE, $tip, $date, $branch, 'employee', $document->tip_employee_id);
+        }
 
         if ($delivery > 0) {
             $lines[] = Line::credit(Chart::DELIVERY_INCOME, $delivery, $date, $branch);
@@ -51,7 +70,11 @@ class SaleBuilder implements EntryBuilder
             $lines[] = Line::credit(Chart::SERVICE_SALES, $services, $date, $branch);
         }
 
-        $cost = round($items->sum(fn (SaleItem $item) => $item->cost_price !== null ? Quantity::money($item->cost_price, $item->quantity) : 0.0), 2);
+        if ($fees > 0) {
+            $lines[] = Line::credit(Chart::FEE_INCOME, $fees, $date, $branch);
+        }
+
+        $cost = round($items->sum(fn (SaleItem $item) => $item->lineCost() ?? 0.0), 2);
         $lines[] = Line::debit(Chart::COGS, $cost, $date, $branch);
         $lines[] = Line::credit(Chart::INVENTORY, $cost, $date, $branch);
 

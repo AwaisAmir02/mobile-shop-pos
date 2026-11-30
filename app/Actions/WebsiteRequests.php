@@ -6,6 +6,7 @@ use App\Actions\Support\OpenSupportTicket;
 use App\Actions\Support\ReplyToSupportTicket;
 use App\Enums\StoreDriver;
 use App\Enums\WebsiteRequestStatus;
+use App\Models\Shop;
 use App\Models\StoreConnection;
 use App\Models\User;
 use App\Models\WebsiteRequest;
@@ -29,14 +30,36 @@ class WebsiteRequests
         'catalogue' => 'Show my products, customers order on WhatsApp',
         'orders' => 'Take orders on the site, cash on delivery',
         'payments' => 'Take orders and online payments',
+        // A food business (owner, 2026-11-30): "Menu only" and "Menu with online ordering".
+        'menu' => 'Show my menu, customers order by phone or WhatsApp',
+        'menu_ordering' => 'Show my menu and take orders on the site, cash on delivery',
     ];
 
+    public const MENU_GOALS = ['menu', 'menu_ordering'];
+
+    /**
+     * What a shop may ask its site to do: a food business picks from menu
+     * goals, everyone else from product ones, and anyone may want payments.
+     *
+     * @return array<string, string>
+     */
+    public static function goalsFor(?Shop $shop): array
+    {
+        $keys = match (true) {
+            $shop === null => array_keys(self::GOALS),
+            $shop->isFood() => [...self::MENU_GOALS, 'payments'],
+            default => ['catalogue', 'orders', 'payments'],
+        };
+
+        return array_intersect_key(self::GOALS, array_flip($keys));
+    }
+
     /** @return array<string, mixed> */
-    public static function rules(): array
+    public static function rules(?Shop $shop = null): array
     {
         return [
             'about' => ['required', 'string', 'min:20', 'max:2000'],
-            'goal' => ['required', 'in:'.implode(',', array_keys(self::GOALS))],
+            'goal' => ['required', 'in:'.implode(',', array_keys(self::goalsFor($shop)))],
             'products' => ['required', 'integer', 'min:1', 'max:100000'],
             'domain' => ['nullable', 'string', 'max:255'],
             'references' => ['nullable', 'string', 'max:1000'],
@@ -72,7 +95,7 @@ class WebsiteRequests
             'Website request',
             'About the business: '.$requirements['about'],
             'The site should: '.(self::GOALS[$requirements['goal']] ?? $requirements['goal']),
-            'Products to show: about '.$requirements['products'],
+            (in_array($requirements['goal'], self::MENU_GOALS, true) ? 'Menu items to show: about ' : 'Products to show: about ').$requirements['products'],
             filled($requirements['domain'] ?? null) ? 'Domain: '.$requirements['domain'] : 'Domain: needs one',
             filled($requirements['references'] ?? null) ? 'Sites they like: '.$requirements['references'] : null,
             filled($requirements['deadline'] ?? null) ? 'Wanted by: '.$requirements['deadline'] : null,

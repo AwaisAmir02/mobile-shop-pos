@@ -54,12 +54,32 @@ class StoreOrders
             'discount_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
             'note' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1', 'max:200'],
-            'items.*.product_id' => ['nullable', 'integer', 'min:1', 'required_without:items.*.external_sku'],
-            'items.*.external_sku' => ['nullable', 'string', 'max:100', 'required_without:items.*.product_id'],
+            // A food shop's own website sends menu lines instead (WebsiteOrders::check).
+            'order_type' => ['nullable', \Illuminate\Validation\Rule::in(['delivery', 'takeaway'])],
+            'items.*.product_id' => ['nullable', 'integer', 'min:1', 'required_without_all:items.*.external_sku,items.*.menu_item_id'],
+            'items.*.external_sku' => ['nullable', 'string', 'max:100', 'required_without_all:items.*.product_id,items.*.menu_item_id'],
+            'items.*.menu_item_id' => ['nullable', 'integer', 'min:1'],
+            'items.*.option_ids' => ['nullable', 'array', 'max:30'],
+            'items.*.option_ids.*' => ['integer', 'min:1'],
             'items.*.name' => ['required', 'string', 'max:255'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             'items.*.unit_price' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
         ];
+    }
+
+    /**
+     * The contract's rules, then a food shop's menu lines checked as staff
+     * would check them (WebsiteOrders::check). The signed webhook and the
+     * hosted order page both go through this.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function validator(StoreConnection $connection, array $data): \Illuminate\Validation\Validator
+    {
+        $validator = \Illuminate\Support\Facades\Validator::make($data, self::rules($data));
+        $validator->after(fn (\Illuminate\Validation\Validator $validator) => WebsiteOrders::check($connection, $data, $validator));
+
+        return $validator;
     }
 
     /**
@@ -104,6 +124,9 @@ class StoreOrders
                     'discount_amount' => $data['discount_amount'] ?? 0,
                     'note' => $data['note'] ?? null,
                     'placed_at' => Carbon::parse($data['placed_at'])->timezone(config('app.timezone')),
+                    'order_type' => $data['order_type'] ?? null,
+                    // A delivery app's order, or a food shop's own-website menu order: the kitchen first, the bill later.
+                    'to_kitchen' => $connection->sendsToKitchen() || collect($data['items'])->contains(fn ($item) => filled($item['menu_item_id'] ?? null)),
                 ]);
                 $order->shop_id = $connection->shop_id;
                 $order->save();
@@ -120,7 +143,14 @@ class StoreOrders
                         'product_name' => $item['name'],
                         'quantity' => $item['quantity'],
                         'unit_price' => $item['unit_price'],
+                        'menu_item_id' => filled($item['menu_item_id'] ?? null) ? (int) $item['menu_item_id'] : null,
+                        'option_ids' => filled($item['option_ids'] ?? null) ? array_values(array_map('intval', $item['option_ids'])) : null,
                     ]);
+                }
+
+                // A food shop's delivery platform (Food group P2) or own website: matched to menu items, with a time to decide by.
+                if ($order->to_kitchen) {
+                    PlatformOrders::received($order, $connection);
                 }
 
                 return $order;
@@ -171,6 +201,17 @@ class StoreOrders
 
             $connection = StoreConnection::withoutGlobalScopes()->findOrFail($order->store_connection_id);
 
+            if ($order->is_test) {
+                throw ValidationException::withMessages(['order' => 'This is a test order from the developer guide, so it can\'t be accepted. Reject it to send order.rejected to the website.']);
+            }
+
+            // A delivery platform's or own website's menu order goes to the kitchen first and is billed when it leaves (PlatformOrders).
+            if ($order->to_kitchen) {
+                throw ValidationException::withMessages(['order' => $connection->sendsToKitchen()
+                    ? 'This order goes to the kitchen: accept it from Platform Orders.'
+                    : 'This order goes to the kitchen: use Accept into the kitchen.']);
+            }
+
             if (! $connection->featureOn()) {
                 throw ValidationException::withMessages(['order' => $connection->driver->isMarketplace()
                     ? 'Daraz orders aren\'t available for this shop, so this order can\'t be accepted.'
@@ -178,7 +219,10 @@ class StoreOrders
             }
 
             try {
-                app(Entitlements::class)->ensureCanAdd($shop, LimitKey::OnlineOrdersPerMonth);
+                // A food business is exempt, as from the monthly sales limit (owner, 2026-11-28).
+                if (! $shop->isFood()) {
+                    app(Entitlements::class)->ensureCanAdd($shop, LimitKey::OnlineOrdersPerMonth);
+                }
             } catch (UsageLimitReached) {
                 throw ValidationException::withMessages(['order' => 'You\'ve reached this month\'s online orders on your plan. This order is kept, and can be accepted once you have room.']);
             }

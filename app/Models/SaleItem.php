@@ -28,6 +28,15 @@ class SaleItem extends Model
         'performed_by',
         'membership_plan_id',
         'membership_id',
+        // Education group: a fee line's child, head and month.
+        'student_id',
+        'fee_head_id',
+        'fee_period',
+        'batch_id',
+        // Food group: the menu item and the order line a menu line billed, and what its recipe really cost.
+        'menu_item_id',
+        'food_order_item_id',
+        'line_cost',
         'serial_number',
         'warranty_months',
         'warranty_type',
@@ -114,12 +123,26 @@ class SaleItem extends Model
             ->sum('value'), 2);
     }
 
+    /**
+     * What this line cost: a recipe line's exact cost (Food group, line_cost),
+     * else unit cost x quantity; null when the line has no cost.
+     */
+    public function lineCost(): ?float
+    {
+        if ($this->line_cost !== null) {
+            return (float) $this->line_cost;
+        }
+
+        return $this->cost_price !== null ? \App\Support\Quantity::money($this->cost_price, $this->quantity) : null;
+    }
+
     protected function casts(): array
     {
         return [
             'unit_price' => 'decimal:2',
             'list_price' => 'decimal:2',
             'cost_price' => 'decimal:2',
+            'line_cost' => 'decimal:2',
             'quantity' => QuantityCast::class,
             'unit' => QuantityUnit::class,
             'discount_amount' => 'decimal:2',
@@ -131,6 +154,7 @@ class SaleItem extends Model
             'price_tier' => \App\Enums\PriceTier::class,
             // Product unless App\Actions\ServiceLines put it on the sale.
             'line_kind' => \App\Enums\SaleLineKind::class,
+            'fee_period' => 'date',
         ];
     }
 

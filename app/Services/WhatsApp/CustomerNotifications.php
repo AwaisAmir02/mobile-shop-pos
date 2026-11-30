@@ -127,6 +127,19 @@ class CustomerNotifications
             fn (Customer $c, Shop $shop) => [$c->name, $shop->invoiceDisplayName(), $when, $appointment->servicesLabel()]);
     }
 
+    /**
+     * A table booking (Food group P2), on the approved appointment_reminder
+     * template as it is: "your appointment at {shop} on {when} for a table for 4".
+     */
+    public function reservationReminder(\App\Models\TableReservation $reservation): CustomerNotification
+    {
+        $when = $reservation->starts_at->copy()->timezone('Asia/Karachi')->format('D d M \a\t g:i A');
+
+        return $this->serviceReminder($reservation->customer_id, $reservation->shop_id, NotificationType::AppointmentReminder, $reservation, 'appointment_reminder',
+            fn (Customer $c, Shop $shop) => ['name' => $c->name, 'shop' => $shop->invoiceDisplayName(), 'when' => $when, 'services' => $reservation->partyLabel()],
+            fn (Customer $c, Shop $shop) => [$c->name, $shop->invoiceDisplayName(), $when, $reservation->partyLabel()]);
+    }
+
     /** A membership ending soon. */
     public function renewalReminder(\App\Models\Membership $membership): CustomerNotification
     {
@@ -146,6 +159,50 @@ class CustomerNotifications
         return $this->serviceReminder($job->customer_id, $job->shop_id, NotificationType::ServiceDue, $job, 'service_due',
             fn (Customer $c, Shop $shop) => ['name' => $c->name, 'unit' => $job->unitsLabel(), 'shop' => $shop->invoiceDisplayName(), 'due' => $due],
             fn (Customer $c, Shop $shop) => [$c->name, $job->unitsLabel(), $shop->invoiceDisplayName(), $due]);
+    }
+
+    /** A child marked absent today (Education group, sent once by school:alerts). */
+    public function absenceAlert(\App\Models\StudentAttendance $absence): CustomerNotification
+    {
+        $student = $absence->student()->withoutGlobalScopes()->firstOrFail();
+        $date = $absence->date->format('D j M');
+
+        return $this->serviceReminder($student->customer_id, $absence->shop_id, NotificationType::AbsenceAlert, $absence, 'absence_alert',
+            fn (Customer $c, Shop $shop) => ['name' => $c->name, 'student' => $student->name, 'shop' => $shop->invoiceDisplayName(), 'date' => $date],
+            fn (Customer $c, Shop $shop) => [$c->name, $student->name, $shop->invoiceDisplayName(), $date]);
+    }
+
+    /** A child's exam result (Education P2): marks, percentage and position, and the family's link for the report card. */
+    public function examResult(\App\Models\ExamResultNotice $notice): CustomerNotification
+    {
+        $student = $notice->student()->withoutGlobalScopes()->firstOrFail();
+        $exam = $notice->exam()->withoutGlobalScopes()->firstOrFail();
+        $result = (new \App\ReportQueries\ExamResults($exam))->forStudent($student);
+        $values = [
+            'student' => $student->name,
+            'exam' => $exam->name,
+            'obtained' => \App\Actions\Exams::number($result['obtained']),
+            'total' => \App\Actions\Exams::number($result['total']),
+            'percent' => \App\Actions\Exams::number($result['percent']),
+            'position' => \App\Actions\Exams::positionLabel($result),
+        ];
+
+        return $this->serviceReminder($student->customer_id, $notice->shop_id, NotificationType::ExamResult, $notice, 'exam_result',
+            fn (Customer $c, Shop $shop) => ['name' => $c->name] + $values + ['link' => $c->ledgerUrl()],
+            fn (Customer $c, Shop $shop) => [$c->name, $values['student'], $values['exam'], $values['obtained'], $values['total'], $values['percent'], $values['position'], $c->ledgerUrl()]);
+    }
+
+    /** A family's fee voucher: when it is issued, and again as a reminder shortly before it is due. */
+    public function feeVoucher(\App\Models\FeeVoucher $voucher): CustomerNotification
+    {
+        $names = (new \App\ReportQueries\FeeVoucherRegister($voucher->shop_id, $voucher->period->format('Y-m')))->studentNames([$voucher->sale_id])[$voucher->sale_id] ?? '';
+        $about = $voucher->periodLabel().' fee voucher '.$voucher->number().($names !== '' ? ' for '.$names : '');
+        $amount = self::money($voucher->amountDue());
+        $due = $voucher->due_on->format('j M Y');
+
+        return $this->serviceReminder($voucher->customer_id, $voucher->shop_id, NotificationType::FeeVoucher, $voucher, 'fee_voucher',
+            fn (Customer $c, Shop $shop) => ['name' => $c->name, 'shop' => $shop->invoiceDisplayName(), 'about' => $about, 'amount' => $amount, 'due' => $due, 'link' => $c->ledgerUrl()],
+            fn (Customer $c, Shop $shop) => [$c->name, $shop->invoiceDisplayName(), $about, $amount, $due, $c->ledgerUrl()]);
     }
 
     /**

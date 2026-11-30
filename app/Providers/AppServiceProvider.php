@@ -74,6 +74,15 @@ class AppServiceProvider extends ServiceProvider
             \App\Http\Middleware\EnsureSubscriptionPaid::class,
         ]);
 
+        // The own website's public feed: each visitor, whatever site they're on.
+        RateLimiter::for('website-feed', fn (Request $request) => Limit::perMinute(60)->by('feed-ip:'.$request->ip()));
+
+        // The hosted order page: a few orders per visitor, and a ceiling per shop.
+        RateLimiter::for('website-order', fn (Request $request) => [
+            Limit::perMinutes(10, 10)->by('web-order-ip:'.$request->ip()),
+            Limit::perHour(120)->by('web-order-key:'.$request->route('key')),
+        ]);
+
         RateLimiter::for('store-webhook', fn (Request $request) => [
             Limit::perMinute(300)->by('connection:'.$request->route('connection')),
             Limit::perMinute(600)->by('ip:'.$request->ip()),

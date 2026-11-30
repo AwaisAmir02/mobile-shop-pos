@@ -209,7 +209,7 @@ new #[Layout('layouts.app')] #[Title('Stock Write-offs')] class extends Componen
         <x-ui.field label="Reason" name="reasonFilter" for="reasonFilter" class="w-full sm:w-48">
             <x-ui.select wire:model.live="reasonFilter" id="reasonFilter">
                 <option value="">All reasons</option>
-                @foreach (WriteOffReason::cases() as $option)
+                @foreach (WriteOffReason::offeredTo(auth()->user()?->shop) as $option)
                     <option value="{{ $option->value }}">{{ $option->label() }}</option>
                 @endforeach
             </x-ui.select>
@@ -309,7 +309,7 @@ new #[Layout('layouts.app')] #[Title('Stock Write-offs')] class extends Componen
 
                     <x-ui.field label="Reason" name="reason" for="writeOffReason">
                         <x-ui.select wire:model.live="reason" id="writeOffReason">
-                            @foreach (WriteOffReason::cases() as $option)
+                            @foreach (WriteOffReason::offeredTo(auth()->user()?->shop) as $option)
                                 <option value="{{ $option->value }}">{{ $option->label() }}</option>
                             @endforeach
                         </x-ui.select>

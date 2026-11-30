@@ -98,9 +98,9 @@ class SiteFeaturePagesTest extends TestCase
 
     public function test_every_business_group_and_business_type_has_its_page(): void
     {
-        $this->assertSame(['retail-shops', 'wholesale-distribution', 'online-sellers', 'service-businesses'], SiteIndustries::groupSlugs());
+        $this->assertSame(['retail-shops', 'wholesale-distribution', 'online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants'], SiteIndustries::groupSlugs());
         $this->assertSame(
-            ['mobile-shop', 'pharmacy', 'kiryana-store', 'clothing-shoes', 'wholesaler', 'trader', 'distributor', 'social-seller', 'daraz-seller', 'online-brand', 'repair-workshop', 'salon', 'spa', 'gym', 'personal-training'],
+            ['mobile-shop', 'pharmacy', 'kiryana-store', 'clothing-shoes', 'wholesaler', 'trader', 'distributor', 'social-seller', 'daraz-seller', 'online-brand', 'repair-workshop', 'salon', 'spa', 'gym', 'personal-training', 'school', 'college', 'academy', 'restaurants', 'home-kitchens', 'bakeries-sweets', 'catering-events'],
             SiteIndustries::pageSlugs(),
         );
         $this->assertSame([...SiteIndustries::groupSlugs(), ...SiteIndustries::pageSlugs()], SiteIndustries::slugs());
@@ -127,7 +127,8 @@ class SiteFeaturePagesTest extends TestCase
             $this->assertSame($page['category']->combinesWith() !== [], $partner !== null, $slug);
             $this->assertSame($partner !== null, isset($page['pair']), "$slug has pair copy only when it has a partner");
             if ($partner !== null) {
-                $this->assertSame($slug, SiteIndustries::partnerOf($partner));
+                // Both ways; a restaurant pairs with a bakery and a caterer, so it is one of the partner's partners.
+                $this->assertContains($slug, SiteIndustries::partnersOf($partner));
                 $this->get('/industries/'.$slug)->assertSee($page['pair'][0])->assertSee('href="'.route('site.industry', $partner).'"', false);
             }
         }
@@ -223,7 +224,8 @@ class SiteFeaturePagesTest extends TestCase
     {
         foreach (SiteIndustries::slugs() as $slug) {
             $text = strtolower(html_entity_decode(strip_tags($this->get('/industries/'.$slug)->getContent())));
-            foreach (['order booker app', 'order-booker app', 'booker app', 'van sales', 'gps', 'fbr integration', 'restaurant'] as $claim) {
+            // Restaurants and catering are built (Food group); a tax-authority link and a live foodpanda connection are not.
+            foreach (['order booker app', 'order-booker app', 'booker app', 'van sales', 'gps', 'fbr integration', 'pra integration', 'e-invoicing', 'foodpanda integration', 'connected to foodpanda'] as $claim) {
                 $this->assertStringNotContainsString($claim, $text, "/industries/$slug claims “{$claim}”");
             }
         }
@@ -260,7 +262,7 @@ class SiteFeaturePagesTest extends TestCase
                 $urls[] = $item['url'];
             }
         }
-        $this->assertCount(19, $urls);
+        $this->assertCount(28, $urls);
 
         foreach (['/', '/pricing', '/industries', '/industries/pharmacy', '/industries/online-sellers', '/features/udhaar'] as $path) {
             $html = $this->get($path)->assertOk()->getContent();
@@ -304,7 +306,8 @@ class SiteFeaturePagesTest extends TestCase
         }
 
         $text = strtolower(strip_tags($response->getContent()));
-        foreach (['bakery', 'bakeries', 'restaurant', 'school'] as $unbuilt) {
+        // Food is built, catering included (P2); marriage halls are not part of it.
+        foreach (['marriage hall'] as $unbuilt) {
             $this->assertStringNotContainsString($unbuilt, $text);
         }
     }
@@ -367,11 +370,12 @@ class SiteFeaturePagesTest extends TestCase
         $this->assertSame('Business Management Software', config('branding.tagline'));
     }
 
-    public function test_no_page_advertises_bakeries_or_the_old_clothing_name_and_reminders_no_longer_deny_links(): void
+    public function test_no_page_advertises_marriage_halls_or_the_old_clothing_name_and_reminders_no_longer_deny_links(): void
     {
+        // Bakeries and catering are built now (Food group); marriage halls are not.
         foreach (['/', '/features', '/industries', '/pricing', '/about'] as $path) {
             $text = strtolower(strip_tags($this->get($path)->getContent()));
-            $this->assertStringNotContainsString('bakeries', $text, $path);
+            $this->assertStringNotContainsString('marriage hall', $text, $path);
             $this->assertStringNotContainsString('clothing & garments', html_entity_decode($text), $path);
         }
 

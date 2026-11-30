@@ -137,7 +137,8 @@ class LedgerHealthReport
         $owed = 0.0;
         $explained = 0.0;
 
-        foreach (DB::table('stock_ins')->where('shop_id', $this->shop->id)->where('status', '!=', RecordStatus::Cancelled->value)->get(['id', 'total_cost', 'amount_paid', 'payment_status']) as $row) {
+        // A bakery's own production (Food group) was never bought, so nobody is owed for it.
+        foreach (DB::table('stock_ins')->where('shop_id', $this->shop->id)->where('status', '!=', RecordStatus::Cancelled->value)->whereNull('production_run_id')->get(['id', 'total_cost', 'amount_paid', 'payment_status']) as $row) {
             $screens = $row->payment_status === 'paid' ? 0.0 : max(0.0, (float) ($row->total_cost ?? 0) - (float) $row->amount_paid);
             $ledger = (float) ($row->total_cost ?? 0) - (float) ($paidByRow[$row->id] ?? 0);
             $owed += $screens;
@@ -166,8 +167,9 @@ class LedgerHealthReport
             ->where('sales.status', '!=', SaleStatus::Cancelled->value)
             ->whereDate('sales.created_at', '>=', $startDate)
             ->whereNotNull('sale_items.cost_price')
-            ->get(['sale_items.cost_price', 'sale_items.quantity'])
-            ->sum(fn ($item) => Quantity::money($item->cost_price, $item->quantity));
+            ->get(['sale_items.cost_price', 'sale_items.quantity', 'sale_items.line_cost'])
+            // A recipe line (Food group) keeps its exact cost; every other line is unit cost x quantity.
+            ->sum(fn ($item) => $item->line_cost !== null ? (float) $item->line_cost : Quantity::money($item->cost_price, $item->quantity));
 
         $alreadyInOpening = LedgerBaseline::where('shop_id', $this->shop->id)->where('epoch', $this->shop->ledger_epoch)->where('source_type', 'sale')
             ->whereIn('source_id', DB::table('sales')->where('shop_id', $this->shop->id)->whereDate('created_at', '>=', $startDate)->select('id'))
@@ -218,15 +220,16 @@ class LedgerHealthReport
     protected function netSales(): array
     {
         $startDate = $this->shop->ledger_started_at->toDateString();
-        $total = (float) DB::table('sales')->where('shop_id', $this->shop->id)->where('status', '!=', SaleStatus::Cancelled->value)->whereDate('created_at', '>=', $startDate)->sum('total');
+        // A tip (Food group) is in the total but is the staff's, held apart until their payslip pays it.
+        $total = (float) DB::table('sales')->where('shop_id', $this->shop->id)->where('status', '!=', SaleStatus::Cancelled->value)->whereDate('created_at', '>=', $startDate)->sum(DB::raw('total - tip_amount'));
 
         // Sales made earlier on the start day are in the opening position, not posted.
         $alreadyInOpening = LedgerBaseline::where('shop_id', $this->shop->id)->where('epoch', $this->shop->ledger_epoch)->where('source_type', 'sale')
             ->whereIn('source_id', DB::table('sales')->where('shop_id', $this->shop->id)->whereDate('created_at', '>=', $startDate)->select('id'))
             ->get()
-            ->sum(fn (LedgerBaseline $baseline) => collect($baseline->lines)->whereIn('account', [Chart::SALES, Chart::DISCOUNTS, Chart::DELIVERY_INCOME, Chart::SERVICE_SALES])->sum('paise'));
+            ->sum(fn (LedgerBaseline $baseline) => collect($baseline->lines)->whereIn('account', [Chart::SALES, Chart::DISCOUNTS, Chart::DELIVERY_INCOME, Chart::SERVICE_SALES, Chart::FEE_INCOME, Chart::SERVICE_CHARGE_INCOME, Chart::SALES_TAX_PAYABLE])->sum('paise'));
 
         // A delivery charge (O2) and services on the bill are part of the sale's total, on their own income lines.
-        return $this->check('Sales since the start, after discounts', -$this->ledgerBalance(Chart::SALES, Chart::DISCOUNTS, Chart::DELIVERY_INCOME, Chart::SERVICE_SALES), $total + $alreadyInOpening / 100, 0.0, 'Excludes changes to older sales, which go to Prior Period.');
+        return $this->check('Sales since the start, after discounts', -$this->ledgerBalance(Chart::SALES, Chart::DISCOUNTS, Chart::DELIVERY_INCOME, Chart::SERVICE_SALES, Chart::FEE_INCOME, Chart::SERVICE_CHARGE_INCOME, Chart::SALES_TAX_PAYABLE), $total + $alreadyInOpening / 100, 0.0, 'Excludes changes to older sales, which go to Prior Period.');
     }
 }

@@ -91,13 +91,15 @@ new #[Layout('layouts.app')] #[Title('Staff Attendance')] class extends Componen
             'monthDays' => $staff->mapWithKeys(fn (Employee $e) => [$e->id => StaffAttendance::daysPresent($e, $first->toDateString(), $first->copy()->endOfMonth()->toDateString())]),
             'staff' => $staff,
             'biometricOn' => Auth::user()->shop->usesTool(ServiceTradeTool::Biometric),
+            // Schools reach this page from the sidebar; they have no Staff screen to go back to.
+            'staffScreen' => Auth::user()->shop->usesTool(ServiceTradeTool::StaffEarnings),
         ];
     }
 }; ?>
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header back="{{ route('staff.index') }}" back-label="Staff" subtitle="Who came in and when: fingerprint, QR badge, or a tap here">Staff Attendance</x-ui.page-header>
+        <x-ui.page-header :back="$staffScreen ? route('staff.index') : null" back-label="Staff" subtitle="Who came in and when: fingerprint, QR badge, or a tap here">Staff Attendance</x-ui.page-header>
     </x-slot>
 
     <div class="mb-5 flex flex-wrap items-end gap-3">

@@ -15,12 +15,14 @@ class Role extends Model
         'shop_id',
         'name',
         'permissions',
+        'own_classes_only',
     ];
 
     protected function casts(): array
     {
         return [
             'permissions' => 'array',
+            'own_classes_only' => 'boolean',
         ];
     }
 

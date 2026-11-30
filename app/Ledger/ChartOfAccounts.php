@@ -9,8 +9,10 @@ use RuntimeException;
 /**
  * The fixed system accounts. A shop can't edit these in v1. Customers, vendors
  * and employees are a party on the line, and branch is a column on the line, so
- * neither multiplies the chart. Sales tax is deliberately absent: the app holds
- * no tax data. This chart needs an accountant's review before real shops use it.
+ * neither multiplies the chart. Sales tax exists only for food businesses (the
+ * Food group, 2026-11-28): the tax their own rates put on their bills, held
+ * until they pay it over. Nothing here is a tax authority's figure. This chart
+ * needs an accountant's review before real shops use it.
  */
 class ChartOfAccounts
 {
@@ -34,6 +36,8 @@ class ChartOfAccounts
     public const CUSTOMER_CREDIT = '2200';
     public const CUSTOMER_DEPOSITS = '2210';
     public const GIFT_VOUCHERS = '2220';
+    public const SALES_TAX_PAYABLE = '2300';
+    public const TIPS_PAYABLE = '2310';
     public const CAPITAL = '3000';
     public const DRAWINGS = '3100';
     public const OPENING = '3200';
@@ -43,11 +47,13 @@ class ChartOfAccounts
     public const DISCOUNTS = '4100';
     public const SERVICE_INCOME = '4200';
     public const SERVICE_SALES = '4210';
+    public const FEE_INCOME = '4220';
     public const REPAIR_INCOME = '4300';
     public const EXPIRED_CREDIT = '4400';
     public const SCHEME_INCOME = '4450';
     public const DELIVERY_INCOME = '4460';
     public const FORFEITED_DEPOSITS = '4470';
+    public const SERVICE_CHARGE_INCOME = '4480';
     public const COGS = '5000';
     public const WRITE_OFFS = '5100';
     public const ADJUSTMENTS = '5200';
@@ -76,6 +82,8 @@ class ChartOfAccounts
         self::CUSTOMER_CREDIT => ['Customer Store Credit', LedgerAccount::LIABILITY],
         self::CUSTOMER_DEPOSITS => ['Customer Deposits', LedgerAccount::LIABILITY],
         self::GIFT_VOUCHERS => ['Gift Vouchers Outstanding', LedgerAccount::LIABILITY],
+        self::SALES_TAX_PAYABLE => ['Sales Tax Collected on Bills', LedgerAccount::LIABILITY],
+        self::TIPS_PAYABLE => ['Tips Owed to Staff', LedgerAccount::LIABILITY],
         self::CAPITAL => ["Owner's Capital", LedgerAccount::EQUITY],
         self::DRAWINGS => ["Owner's Drawings", LedgerAccount::EQUITY],
         self::OPENING => ['Opening Balances', LedgerAccount::EQUITY],
@@ -85,11 +93,13 @@ class ChartOfAccounts
         self::DISCOUNTS => ['Discounts Given', LedgerAccount::INCOME],
         self::SERVICE_INCOME => ['Service & Commission Income', LedgerAccount::INCOME],
         self::SERVICE_SALES => ['Service & Membership Sales', LedgerAccount::INCOME],
+        self::FEE_INCOME => ['Tuition & Fee Income', LedgerAccount::INCOME],
         self::REPAIR_INCOME => ['Repair Income', LedgerAccount::INCOME],
         self::EXPIRED_CREDIT => ['Expired Store Credit', LedgerAccount::INCOME],
         self::SCHEME_INCOME => ['Scheme Claims Received', LedgerAccount::INCOME],
         self::DELIVERY_INCOME => ['Delivery Charges Income', LedgerAccount::INCOME],
         self::FORFEITED_DEPOSITS => ['Forfeited Deposits', LedgerAccount::INCOME],
+        self::SERVICE_CHARGE_INCOME => ['Service Charge Income', LedgerAccount::INCOME],
         self::COGS => ['Cost of Goods Sold', LedgerAccount::EXPENSE],
         self::WRITE_OFFS => ['Inventory Write-offs', LedgerAccount::EXPENSE],
         self::ADJUSTMENTS => ['Inventory Adjustments', LedgerAccount::EXPENSE],
@@ -114,6 +124,8 @@ class ChartOfAccounts
      *   the withholding a courier takes from a payout, an asset claimed against
      *   income tax; the accountant should confirm its treatment.
      * - Services group (service sales, deposits, gift vouchers, kept deposits).
+     * - Education group (fee income from fee vouchers).
+     * - Food group (the sales tax on bills, tips held for staff, service charges).
      *
      * A chart created before 2026-11-27 already has the four Online accounts (the
      * check below didn't match then); they stay, at zero, and nothing removes them.
@@ -121,6 +133,8 @@ class ChartOfAccounts
     public const ON_FIRST_USE = [
         self::TAX_DEDUCTED, self::COURIER_CLEARING, self::DELIVERY_INCOME, self::COURIER_CHARGES,
         self::SERVICE_SALES, self::CUSTOMER_DEPOSITS, self::GIFT_VOUCHERS, self::FORFEITED_DEPOSITS,
+        self::FEE_INCOME,
+        self::SALES_TAX_PAYABLE, self::TIPS_PAYABLE, self::SERVICE_CHARGE_INCOME,
     ];
 
     public static function ensureFor(Shop $shop): void

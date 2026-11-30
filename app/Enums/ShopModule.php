@@ -50,6 +50,17 @@ enum ShopModule: string
     case SettingsPercentage = 'settings-percentage';
     case SettingsBranding = 'settings-branding';
     case SettingsIntegrations = 'settings-integrations';
+    // Education group: students, attendance and fees, one switch.
+    case Students = 'students';
+    case Exams = 'exams';
+    case Timetable = 'timetable';
+    case Transport = 'transport';
+    case Batches = 'batches';
+    // Food group: orders with the kitchen display; the menu; bakery production.
+    case FoodOrders = 'food-orders';
+    case Menu = 'menu';
+    case Production = 'production';
+    case Catering = 'catering';
 
     /** @return array<int, ShopScreen> the main screen first */
     public function screens(): array
@@ -71,6 +82,8 @@ enum ShopModule: string
             self::OnlineOrders => [ShopScreen::OnlineOrders, ShopScreen::OnlineOrdersDecide],
             self::Marketing => [ShopScreen::Marketing, ShopScreen::MarketingAnalytics],
             self::Payroll => [ShopScreen::Payroll, ShopScreen::PayrollRun],
+            self::Students => [ShopScreen::Students, ShopScreen::StudentAttendance, ShopScreen::FeeVouchers, ShopScreen::FeeSetup],
+            self::FoodOrders => [ShopScreen::FoodOrders, ShopScreen::Kitchen],
             default => [ShopScreen::from($this->value)],
         };
     }
@@ -147,6 +160,15 @@ enum ShopModule: string
             self::Payroll => 'Payroll (shows salaries)',
             self::LedgerReports => 'Double-Entry Ledger',
             self::SettingsBranding => 'Branding (own logo on receipts)',
+            self::Students => 'School: Students, Attendance & Fees',
+            self::Exams => 'School: Exams & Report Cards',
+            self::Timetable => 'School: Timetable',
+            self::Transport => 'School: Transport Routes',
+            self::Batches => 'Academy: Batches & Teacher Fee Share',
+            self::FoodOrders => 'Food: Orders, Kitchen & Riders',
+            self::Menu => 'Food: Menu & Recipes',
+            self::Production => 'Bakery: Production',
+            self::Catering => 'Food: Catering & Events',
             default => $this->mainScreen()->label(),
         };
     }
@@ -177,16 +199,33 @@ enum ShopModule: string
         return collect(self::cases())->first(fn (self $module) => $module->feature() === $feature);
     }
 
-    /** @return array<string, array<int, self>> */
-    public static function grouped(): array
+    /**
+     * Given a shop, a group only its kind of business uses (School) is left out
+     * for every other shop, so their page stays as it was. Without one, all.
+     *
+     * @return array<string, array<int, self>>
+     */
+    public static function grouped(?\App\Models\Shop $shop = null): array
     {
-        return [
+        $groups = [
             'Core' => [self::Dashboard, self::Products, self::Customers, self::Reports, self::PartyLedger],
             'Inventory & Sales' => [self::StockIns, self::Buybacks, self::PurchaseOrders, self::Vendors, self::Sales, self::SimSales],
             'Financial Services' => [self::BalanceLoads, self::WalletLoads, self::Bills, self::Repairs, self::NadraVerifications, self::Udhaar, self::Expenses, self::Services],
             'Online Selling' => [self::WhatsAppOrders, self::OnlineOrders, self::WhatsAppMessages, self::Marketing, self::MarketingAds],
             'Administration' => [self::Users, self::ShopAccounts, self::CashBalances, self::Branches, self::Payroll, self::LedgerReports],
             'Settings' => [self::Settings, self::SettingsCategories, self::SettingsBrands, self::SettingsPercentage, self::SettingsBranding, self::SettingsIntegrations],
+            'School' => [self::Students, self::Exams, self::Timetable, self::Transport, self::Batches],
+            'Food' => [self::FoodOrders, self::Menu, self::Production, self::Catering],
         ];
+
+        if ($shop !== null && ! $shop->isEducation()) {
+            unset($groups['School']);
+        }
+
+        if ($shop !== null && ! $shop->isFood()) {
+            unset($groups['Food']);
+        }
+
+        return $groups;
     }
 }

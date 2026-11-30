@@ -15,6 +15,11 @@ enum NotificationType: string
     case AppointmentReminder = 'appointment_reminder';
     case RenewalReminder = 'membership_renewal';
     case ServiceDue = 'service_due';
+    /** Education group, automatic: a child marked absent, a new fee voucher or one due soon. */
+    case AbsenceAlert = 'absence_alert';
+    case FeeVoucher = 'fee_voucher';
+    /** Education P2: a child's exam result, on publish (plans with the feature) or by the Send results button. */
+    case ExamResult = 'exam_result';
 
     /** The WhatsApp feature a shop needs on to send this. Order updates are part of ordering. */
     public function feature(): FeatureKey
@@ -24,7 +29,7 @@ enum NotificationType: string
 
     public function pausesAtMessageLimit(): bool
     {
-        return in_array($this, [self::PaymentReminder, self::RestockAlert, self::ReviewRequest, self::Broadcast, self::AppointmentReminder, self::RenewalReminder, self::ServiceDue], true);
+        return in_array($this, [self::PaymentReminder, self::RestockAlert, self::ReviewRequest, self::Broadcast, self::AppointmentReminder, self::RenewalReminder, self::ServiceDue, self::AbsenceAlert, self::FeeVoucher, self::ExamResult], true);
     }
 
     public function label(): string
@@ -39,6 +44,9 @@ enum NotificationType: string
             self::AppointmentReminder => 'Appointment reminder',
             self::RenewalReminder => 'Renewal reminder',
             self::ServiceDue => 'Service due',
+            self::AbsenceAlert => 'Absence alert',
+            self::FeeVoucher => 'Fee voucher',
+            self::ExamResult => 'Exam result',
         };
     }
 }

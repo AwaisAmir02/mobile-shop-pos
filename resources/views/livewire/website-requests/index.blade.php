@@ -30,11 +30,12 @@ new #[Layout('layouts.app')] #[Title('Get a Website')] class extends Component
     public function mount(): void
     {
         $this->phone = (string) (Auth::user()->shop?->phone ?? '');
+        $this->goal = Auth::user()->shop?->isFood() ? 'menu_ordering' : 'orders';
     }
 
     public function submit(): void
     {
-        $data = $this->validate(WebsiteRequests::rules() + ['images' => ['array', 'max:'.config('support.max_images')], 'images.*' => $this->imageRules()], [], ['about' => 'about your business', 'products' => 'number of products']);
+        $data = $this->validate(WebsiteRequests::rules(Auth::user()->shop) + ['images' => ['array', 'max:'.config('support.max_images')], 'images.*' => $this->imageRules()], [], ['about' => 'about your business', 'products' => Auth::user()->shop?->isFood() ? 'number of menu items' : 'number of products']);
 
         $request = WebsiteRequests::submit(Auth::user(), collect($data)->except('images')->all(), $this->images, request()->userAgent());
 
@@ -46,7 +47,8 @@ new #[Layout('layouts.app')] #[Title('Get a Website')] class extends Component
     {
         return [
             'requests' => WebsiteRequest::query()->with('ticket')->latest('id')->get(),
-            'goals' => WebsiteRequests::GOALS,
+            'goals' => WebsiteRequests::goalsFor(Auth::user()->shop),
+            'isFood' => (bool) Auth::user()->shop?->isFood(),
         ];
     }
 }; ?>
@@ -73,9 +75,9 @@ new #[Layout('layouts.app')] #[Title('Get a Website')] class extends Component
     @if ($requests->contains(fn ($request) => $request->status->isOpen()))
         <p class="text-sm text-ink-faint">You have a request open. Add to it in its conversation.</p>
     @else
-        <x-ui.card title="What should your website do?" description="We build it by hand and agree the price with you first. Once it's ready it's connected to your stock and orders here.">
+        <x-ui.card title="What should your website do?" :description="'We build it by hand and agree the price with you first. Once it\'s ready it\'s connected to your '.($isFood ? 'menu' : 'stock').' and orders here.'">
             <form wire:submit="submit" class="space-y-4" data-website-request-form>
-                <x-ui.field label="About your business" name="about" for="about" help="What you sell, and who buys it">
+                <x-ui.field label="About your business" name="about" for="about" :help="$isFood ? 'What you serve, and who orders it' : 'What you sell, and who buys it'">
                     <textarea wire:model="about" id="about" rows="4" maxlength="2000" class="block w-full rounded-lg border-line-strong bg-surface px-3 py-2 text-base text-ink shadow-soft focus:border-link focus:ring-link sm:text-sm"></textarea>
                 </x-ui.field>
                 <x-ui.field label="The site should" name="goal" for="goal">
@@ -86,7 +88,7 @@ new #[Layout('layouts.app')] #[Title('Get a Website')] class extends Component
                     </x-ui.select>
                 </x-ui.field>
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <x-ui.field label="About how many products" name="products" for="products">
+                    <x-ui.field :label="$isFood ? 'About how many menu items' : 'About how many products'" name="products" for="products">
                         <x-ui.input wire:model="products" id="products" type="number" min="1" />
                     </x-ui.field>
                     <x-ui.field label="Your domain, if you have one" name="domain" for="domain" help="Blank: you need one">

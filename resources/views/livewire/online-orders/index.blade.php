@@ -111,6 +111,11 @@ new #[Layout('layouts.app')] #[Title('Online Store Orders')] class extends Compo
                         @if ($order->cancel_flagged_at)
                             <x-ui.badge variant="danger">Cancel requested</x-ui.badge>
                         @endif
+                        @if ($order->is_test)
+                            <x-ui.badge variant="info">Test</x-ui.badge>
+                        @elseif ($order->to_kitchen)
+                            <x-ui.badge variant="info">Kitchen</x-ui.badge>
+                        @endif
                     </x-ui.table-cell>
                     <x-ui.table-cell actions align="right">
                         <x-ui.button href="{{ route('online-orders.show', $order) }}" wire:navigate size="sm" variant="{{ $order->isDecidable() ? 'primary' : 'secondary' }}">{{ $order->isDecidable() ? 'Review' : 'View' }}</x-ui.button>

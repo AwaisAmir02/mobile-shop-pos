@@ -52,6 +52,8 @@ class Shipment extends Model
         'last_checked_at',
         'last_error',
         'delivered_at',
+        // Food group: the shop's own rider (CourierKey::OwnRider).
+        'rider_id',
         'returned_at',
         'return_received_at',
         'return_charge',

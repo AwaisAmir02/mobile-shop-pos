@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Models\Shop;
+
 enum ShopScreen: string
 {
     case Dashboard = 'dashboard';
@@ -64,6 +66,21 @@ enum ShopScreen: string
     case CashBalances = 'cash-balances';
     case Buybacks = 'buybacks';
     case BuybacksCancel = 'buybacks-cancel';
+    // Education group: listed only for schools and academies (grouped()).
+    case Students = 'students';
+    case StudentAttendance = 'student-attendance';
+    case FeeVouchers = 'fee-vouchers';
+    case FeeSetup = 'fee-setup';
+    case Exams = 'exams';
+    case Timetable = 'timetable';
+    case Transport = 'transport';
+    case Batches = 'batches';
+    // Food group: listed only for food businesses (grouped()).
+    case FoodOrders = 'food-orders';
+    case Kitchen = 'kitchen';
+    case Menu = 'menu';
+    case Production = 'production';
+    case Catering = 'catering';
 
     public function label(): string
     {
@@ -128,6 +145,19 @@ enum ShopScreen: string
             self::CashBalances => 'Cash & Balances (shows the shop\'s cash and account balances)',
             self::Buybacks => 'Used Phone Buyback',
             self::BuybacksCancel => 'Used Phone Buyback: Cancel',
+            self::Students => 'Students & Classes',
+            self::StudentAttendance => 'Student Attendance',
+            self::FeeVouchers => 'Fees: Vouchers, Collection & Defaulters',
+            self::FeeSetup => 'Fees: Setup, Issue, Fines & Concessions',
+            self::Exams => 'Exams: Marks, Results & Report Cards',
+            self::Timetable => 'Timetable',
+            self::Transport => 'Transport Routes',
+            self::Batches => 'Batches & Teacher Fee Share',
+            self::FoodOrders => 'Food Orders: Tables, Billing, Riders & Cake Orders',
+            self::Kitchen => 'Kitchen Display',
+            self::Menu => 'Menu & Recipes',
+            self::Production => 'Bakery Production',
+            self::Catering => 'Catering: Events, Quotes & Bills',
         };
     }
 
@@ -194,6 +224,19 @@ enum ShopScreen: string
             self::OnlineOrdersDecide => 'online-orders.index',
             self::Buybacks => 'buybacks.index',
             self::BuybacksCancel => 'buybacks.index',
+            self::Students => 'students.index',
+            self::StudentAttendance => 'student-attendance.index',
+            self::FeeVouchers => 'fee-vouchers.index',
+            self::FeeSetup => 'fee-setup.index',
+            self::Exams => 'exams.index',
+            self::Timetable => 'timetable.index',
+            self::Transport => 'transport.index',
+            self::Batches => 'batches.index',
+            self::FoodOrders => 'food-orders.index',
+            self::Kitchen => 'kitchen.index',
+            self::Menu => 'menu.index',
+            self::Production => 'production.index',
+            self::Catering => 'catering.index',
         };
     }
 
@@ -203,17 +246,33 @@ enum ShopScreen: string
      * Super Admin switches whole modules instead (ShopModule); a new screen
      * must be added there too.
      *
+     * Given a shop, a group only its kind of business uses (Education) is left
+     * out for every other shop, so their checklist stays as it was. Without
+     * one, every group is listed.
+     *
      * @return array<string, array<self>>
      */
-    public static function grouped(): array
+    public static function grouped(?Shop $shop = null): array
     {
-        return [
+        $groups = [
             'Core' => [self::Dashboard, self::Products, self::Customers, self::Reports, self::PartyLedger],
             'Inventory & Sales' => [self::StockIns, self::StockInsEditCancel, self::Buybacks, self::BuybacksCancel, self::PurchaseOrders, self::ReceiveGoods, self::VendorInvoices, self::VendorInvoicesApprove, self::Vendors, self::Sales, self::SalesEditCancel, self::SalesReturns, self::SalesViewCostPrice, self::Promotions, self::SimSales, self::SimSalesEditCancel],
             'Financial Services' => [self::BalanceLoads, self::BalanceLoadsEditCancel, self::WalletLoads, self::WalletLoadsEditCancel, self::Bills, self::BillsEditCancel, self::Repairs, self::RepairsEditCancel, self::NadraVerifications, self::NadraVerificationsEditCancel, self::Udhaar, self::Expenses, self::ExpensesEditCancel, self::Services, self::ServicesEditCancel],
             'Online Selling' => [self::WhatsAppOrders, self::WhatsAppOrdersDecide, self::OnlineOrders, self::OnlineOrdersDecide, self::WhatsAppMessages, self::Marketing, self::MarketingAnalytics, self::MarketingAds],
             'Administration' => [self::Users, self::ShopAccounts, self::CashBalances, self::Branches, self::Payroll, self::PayrollRun, self::LedgerReports],
             'Settings' => [self::Settings, self::SettingsCategories, self::SettingsNetworks, self::SettingsBillConfig, self::SettingsPercentage, self::SettingsBrands, self::SettingsBranding, self::SettingsServices, self::SettingsIntegrations],
+            'School' => [self::Students, self::StudentAttendance, self::FeeVouchers, self::FeeSetup, self::Exams, self::Timetable, self::Transport, self::Batches],
+            'Food' => [self::FoodOrders, self::Kitchen, self::Menu, self::Production, self::Catering],
         ];
+
+        if ($shop !== null && ! $shop->isEducation()) {
+            unset($groups['School']);
+        }
+
+        if ($shop !== null && ! $shop->isFood()) {
+            unset($groups['Food']);
+        }
+
+        return $groups;
     }
 }

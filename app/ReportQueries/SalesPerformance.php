@@ -47,7 +47,7 @@ class SalesPerformance
             ->when($this->bookerId !== null, fn ($q) => $q->where('sales.booker_id', $this->bookerId))
             ->when($this->routeId !== null, fn ($q) => $q->where('customers.route_id', $this->routeId))
             ->groupByRaw($group)
-            ->selectRaw("{$group} as grp, COUNT(DISTINCT sales.id) as sales, SUM(sale_items.line_total) as revenue, SUM(CASE WHEN sale_items.cost_price IS NULL THEN 0 ELSE sale_items.cost_price * sale_items.quantity END) as cost, SUM(CASE WHEN sale_items.cost_price IS NULL THEN 1 ELSE 0 END) as no_cost")
+            ->selectRaw("{$group} as grp, COUNT(DISTINCT sales.id) as sales, SUM(sale_items.line_total) as revenue, SUM(CASE WHEN sale_items.cost_price IS NULL THEN 0 ELSE COALESCE(sale_items.line_cost, sale_items.cost_price * sale_items.quantity) END) as cost, SUM(CASE WHEN sale_items.cost_price IS NULL THEN 1 ELSE 0 END) as no_cost")
             ->get();
 
         $names = match ($this->by) {

@@ -11,7 +11,7 @@ use App\Enums\BusinessGroup;
  * footer and the sitemap. Two levels, both served at /industries/{slug}:
  *
  *  - groups(): one overview page per BusinessGroup (Shops, Wholesale,
- *    Online, Services), listing its business types;
+ *    Online, Services, Schools, Food), listing its business types;
  *  - all(): one full page per business type (BusinessCategory), with the
  *    same shape as a SiteFeatures page plus `group`, `category` and `short`.
  *
@@ -147,6 +147,65 @@ class SiteIndustries
                     ['Commission that matches payroll', 'The commission each person sees is the figure payroll uses. A return or a cancelled bill after the month is paid comes off the next payslip as an adjustment, never by editing a paid one.'],
                 ],
                 'related' => ['payroll', 'pos', 'udhaar'],
+            ],
+            'schools-academies' => [
+                'group' => BusinessGroup::Education,
+                'name' => 'Schools & Academies',
+                'seo_title' => 'School & Academy Fee Software in Pakistan',
+                'summary' => 'Monthly fee vouchers for the whole school in one go, family accounts, defaulters, daily attendance and WhatsApp alerts for schools, colleges and academies.',
+                'icon' => 'building',
+                'badge' => 'New',
+                'notice' => 'New: fees, students and attendance are built and tested, and rolling out now. Automatic WhatsApp alerts to parents start once Meta approves their messages; until then, one-tap WhatsApp messages work from every screen. Exams with report cards, the weekly timetable, transport routes, academy batches with teacher fee share, ID cards and certificates are new too.',
+                'eyebrow' => 'Schools, colleges & academies',
+                'title' => 'Fees in, defaulters followed up, parents informed',
+                'lead' => 'Issue a month’s fee vouchers for a class or the whole school in one action, collect from each family at the counter or online, and see who is behind — with brothers and sisters on one voucher.',
+                'description' => 'School fee management software for Pakistan: bulk monthly fee vouchers, family accounts for siblings, concessions and late fines, defaulter lists, teacher-marked attendance with WhatsApp absence alerts, and a private parent link.',
+                'shared_title' => 'What every school and academy gets',
+                'items' => [
+                    ['receipt', 'Fee vouchers in bulk', 'A month’s vouchers for a class or the whole school in one action, printed with a parent copy and a school copy.'],
+                    ['users', 'One family, one voucher', 'Brothers and sisters together on one voucher; one payment pays the oldest voucher first.'],
+                    ['tag', 'Concessions & late fines', 'A concession % per student, their own amounts, and a late fine added once to the next voucher.'],
+                    ['chart', 'Defaulters & class-wise', 'Families behind on fees, and each class’s billed, collected and owed for the month.'],
+                    ['check', 'Attendance by the teacher', 'Everyone starts present; the teacher taps the few who aren’t. A month register per class.'],
+                    ['bell', 'WhatsApp to parents', 'Absence alerts, new fee vouchers and due reminders, sent automatically or with one tap.'],
+                    ['lock', 'Private parent link', 'Parents see fees and pay online; attendance and results open only with a code sent to their mobile.'],
+                    ['banknotes', 'Teachers on payroll', 'Teachers clock in with a PIN or QR badge, and are paid through payroll.'],
+                    ['chart', 'Exams & report cards', 'Marks per subject, grades on your own scale, positions in each section, and a printed report card.'],
+                    ['clock', 'Weekly timetable', 'Each section’s week, period by period, and no teacher booked in two places at once.'],
+                ],
+                'spotlights' => [
+                    ['A child’s data, kept to the minimum', 'No B-Form or CNIC numbers and no medical notes. Photos are private to your staff, teachers see only their own classes, and a student who leaves can have their details erased while the fee record stays.'],
+                ],
+                'related' => ['payroll', 'udhaar', 'pos'],
+            ],
+            'food-restaurants' => [
+                'group' => BusinessGroup::Food,
+                'name' => 'Restaurants & Food',
+                'seo_title' => 'Restaurant POS Software in Pakistan: Tables, Kitchen, Delivery',
+                'summary' => 'Tables, bookings and table QR ordering, kitchen tickets and printers, menu with add-ons and deals, recipe costing, split bills, riders and catering quotes for restaurants, home kitchens, bakeries and caterers.',
+                'icon' => 'clipboard',
+                'badge' => 'New',
+                'notice' => 'New: restaurant, home kitchen, bakery and catering tools are built and tested, and rolling out now. Kitchen tickets print from your browser, or straight to your kitchen printers with our Windows print agent. Orders from delivery apps arrive once each app opens its connection to us; your own website or app can send orders today.',
+                'eyebrow' => 'Restaurants, cafés, home kitchens, bakeries & caterers',
+                'title' => 'From the order to the kitchen to the bill',
+                'lead' => 'Take the order at the table or the counter, send it to the kitchen on a ticket, and bill it — split between friends if they ask — with your own service charge and tax rates worked out for you.',
+                'description' => 'Restaurant POS software for Pakistan: tables and token numbers, kitchen order tickets and a kitchen display, menu with sizes, add-ons and deals, recipe-based food cost, split bills, tips, your own riders and bakery production.',
+                'shared_title' => 'What every food business gets',
+                'items' => [
+                    ['clipboard', 'Dine-in, takeaway & delivery', 'Every order gets a token number for the day; dine-in orders sit at their table.'],
+                    ['layers', 'Menu with add-ons & deals', 'Sizes, extras and "2 burgers + drink" deals, each with its own price.'],
+                    ['bell', 'Kitchen tickets & screen', 'Tickets per station printed from the browser, and a kitchen screen on any tablet or TV.'],
+                    ['chart', 'Recipe food cost', 'Each item’s ingredients come off stock when it is billed, so you see food cost item by item.'],
+                    ['users', 'Split bills', 'Each share is its own bill with its own way of paying.'],
+                    ['tag', 'Your service charge & tax rates', 'Your own service charge per order type and your own cash and card tax rates on every bill.'],
+                    ['banknotes', 'Tips to the waiter', 'Tips go to whoever took the order, paid on their payslip.'],
+                    ['truck', 'Your own riders', 'Delivery bills go out with a rider; the cash they bring back is counted once.'],
+                    ['receipt', 'Kitchen printers', 'Tickets straight to each station’s thermal printer through a small Windows program, with the browser as a fallback.'],
+                ],
+                'spotlights' => [
+                    ['The kitchen is never stopped', 'If your stock records run short of an ingredient, the bill still goes through. What was missing shows on the food-cost report, so you can fix the record or the recipe.'],
+                ],
+                'related' => ['pos', 'payroll', 'udhaar'],
             ],
         ];
     }
@@ -576,6 +635,170 @@ class SiteIndustries
                 'pair' => ['Training inside a gym?', 'Sign up as personal training and tick “Gym” too: memberships, check-in and PT packages run together in one business.'],
                 'related' => ['payroll', 'udhaar', 'pos'],
             ],
+            'school' => [
+                'group' => 'schools-academies',
+                'category' => BusinessCategory::School,
+                'name' => 'Schools',
+                'short' => 'Schools',
+                'seo_title' => 'School Management Software Pakistan: Fee Vouchers',
+                'summary' => 'Classes and sections, monthly fee vouchers per family, admission and annual charges, defaulters and teacher-marked attendance for private schools.',
+                'icon' => 'building',
+                'eyebrow' => 'Private schools',
+                'title' => 'Every family’s fee on one voucher, every month',
+                'lead' => 'Set tuition per class, issue the month’s vouchers for the whole school at once, and collect from each family at the counter — with admission and annual charges added when they’re due.',
+                'description' => 'School management software for Pakistan: classes and sections, monthly fee vouchers per family, admission and annual charges, sibling concessions, late fines, defaulters and teacher-marked attendance.',
+                'items' => [
+                    ['layers', 'Classes & sections', 'Class 1 to Matric, each with its sections and its teachers.'],
+                    ['receipt', 'Monthly fee vouchers', 'Tuition per class, and annual or exam charges only in the months you choose.'],
+                    ['users', 'Families & siblings', 'One voucher per family, with a sibling concession where you give one.'],
+                    ['tag', 'Own amounts', 'Transport only for those who use it, scholarships and staff children.'],
+                    ['clock', 'Late fines', 'Once per voucher not paid by its due date, on the next voucher.'],
+                    ['check', 'Daily attendance', 'Marked by the class teacher, with an alert to the parent of an absent child.'],
+                    ['arrows', 'Promotion', 'Move a whole section up at the new session in one step.'],
+                    ['lock', 'Teachers see their own class', 'A teacher’s login shows only the classes they teach.'],
+                    ['chart', 'Report cards with position', 'Marks, grade and position in the section, with a parent copy and a school copy.'],
+                    ['layers', 'Transport routes', 'Each route’s monthly fee, billed on the voucher of every child who rides it.'],
+                    ['users', 'ID cards & certificates', 'Student cards with a QR for the gate, and leaving and character certificates.'],
+                ],
+                'pair' => ['An evening academy in the same building?', 'Sign up as a school and tick “Academy” too: both run in one business, with one fee book for each family.'],
+                'related' => ['payroll', 'udhaar', 'pos'],
+            ],
+            'college' => [
+                'group' => 'schools-academies',
+                'category' => BusinessCategory::College,
+                'name' => 'Colleges',
+                'short' => 'Colleges',
+                'seo_title' => 'College Fee & Attendance Software Pakistan',
+                'summary' => 'Programs and sections, monthly or semester fees, concessions, defaulters and daily attendance for intermediate and degree colleges.',
+                'icon' => 'layers',
+                'eyebrow' => 'Intermediate & degree colleges',
+                'title' => 'Fees by program, attendance by section',
+                'lead' => 'Set fees per program, charge them monthly or in the semester months you choose, and follow up defaulters — with each section’s attendance marked by its teacher.',
+                'description' => 'College fee management software for Pakistan: programs and sections, monthly or semester fee vouchers, concessions and scholarships, defaulters, attendance and WhatsApp alerts for colleges.',
+                'items' => [
+                    ['layers', 'Programs & sections', 'FSc, ICS, BA or any program, each with its sections.'],
+                    ['receipt', 'Monthly or semester fees', 'Charge a fee every month or only in the months a semester starts.'],
+                    ['tag', 'Scholarships', 'A concession % or a student’s own amount for any fee.'],
+                    ['chart', 'Defaulters', 'Who is behind, since when, and how much.'],
+                    ['check', 'Section attendance', 'Marked by the teacher, with a month register per section.'],
+                    ['lock', 'Parent or student link', 'Fees and online payment; attendance only with a code sent to the family’s mobile.'],
+                ],
+                'related' => ['payroll', 'udhaar', 'pos'],
+            ],
+            'academy' => [
+                'group' => 'schools-academies',
+                'category' => BusinessCategory::Academy,
+                'name' => 'Academies & Tuition Centres',
+                'short' => 'Academies',
+                'seo_title' => 'Academy & Tuition Centre Fee Software Pakistan',
+                'summary' => 'Batches, monthly fees, family accounts, defaulters and attendance for coaching academies and tuition centres.',
+                'icon' => 'users',
+                'eyebrow' => 'Academies & tuition centres',
+                'title' => 'Monthly fees collected without chasing',
+                'lead' => 'Put students in batches, issue the month’s fees in one go, see who hasn’t paid, and message their parents on WhatsApp.',
+                'description' => 'Academy and tuition centre software for Pakistan: batches, monthly fee vouchers, family accounts, concessions, defaulters, attendance and WhatsApp reminders for coaching academies.',
+                'items' => [
+                    ['layers', 'Batches', 'MDCAT, O-Level, Matric or any batch, each with its sections.'],
+                    ['receipt', 'Monthly fees in one go', 'Every student’s fee for the month, issued at once.'],
+                    ['chart', 'Who hasn’t paid', 'Defaulters with what they owe and a one-tap WhatsApp reminder.'],
+                    ['tag', 'Concessions', 'A concession % or a student’s own fee.'],
+                    ['check', 'Attendance', 'Marked by the teacher, with an absence alert to the parent.'],
+                    ['banknotes', 'Teachers on payroll', 'Teachers clock in and are paid through payroll.'],
+                    ['tag', 'Teacher fee share', 'Each teacher’s share of the fees collected for their batch, added to their payslip.'],
+                    ['chart', 'Tests & results', 'Batch tests with marks and position, and a report card for parents.'],
+                ],
+                'pair' => ['Run with a school?', 'Sign up as an academy and tick “School” too: the school and the evening academy share one fee book for each family.'],
+                'related' => ['payroll', 'udhaar', 'pos'],
+            ],
+            'restaurants' => [
+                'group' => 'food-restaurants',
+                'category' => BusinessCategory::Restaurant,
+                'name' => 'Restaurants, Cafés & Fast Food',
+                'short' => 'Restaurants',
+                'seo_title' => 'Restaurant & Café POS Pakistan: Tables, KOT, Split Bills',
+                'summary' => 'Tables and waiters, kitchen tickets by station, split bills, service charge and tips — or counter-only with token numbers for fast food and stalls.',
+                'icon' => 'clipboard',
+                'eyebrow' => 'Restaurants, cafés, fast food & dhabas',
+                'title' => 'Every table, every ticket, every bill',
+                'lead' => 'See which tables are taken, send each order to the right station, and bill it the way the table wants to pay. Serving only at the counter? Switch dine-in off and work with token numbers.',
+                'description' => 'Restaurant and café POS software for Pakistan: tables, waiters, kitchen order tickets by station, a kitchen display, split bills, service charge, your own tax rates, tips and delivery.',
+                'items' => [
+                    ['layers', 'Tables & floor', 'Which tables are free, what each order comes to and who is serving it; move an order to another table.'],
+                    ['clipboard', 'Counter mode', 'Burger counters, juice corners and stalls work without tables, with a token number per order.'],
+                    ['bell', 'Tickets by station', 'Grill, tandoor, drinks: each station gets its own part of the ticket.'],
+                    ['check', 'Voids with a reason', 'Anything taken off after the kitchen had it is kept with the reason.'],
+                    ['users', 'Split the bill', 'By item, each share paid its own way.'],
+                    ['banknotes', 'Service charge & tips', 'Service charge on the order types you choose; tips to the waiter, on their payslip.'],
+                    ['calendar', 'Table bookings', 'Bookings that never clash on a table, a WhatsApp reminder, and seating that opens the order.'],
+                    ['clipboard', 'Order from the table', 'A QR code on each table: guests order from their phone while you have the table open, and you approve it.'],
+                ],
+                'pair' => ['A bakery counter, or catering too?', 'Sign up as a restaurant and tick “Bakery” or “Catering”: they run in the same business.'],
+                'related' => ['pos', 'payroll', 'udhaar'],
+            ],
+            'home-kitchens' => [
+                'group' => 'food-restaurants',
+                'category' => BusinessCategory::HomeKitchen,
+                'name' => 'Home & Delivery Kitchens',
+                'short' => 'Home kitchens',
+                'seo_title' => 'Home Kitchen & Cloud Kitchen Software Pakistan',
+                'summary' => 'Orders by phone and WhatsApp, a kitchen ticket for each, recipe costing and your own riders for home and delivery kitchens.',
+                'icon' => 'truck',
+                'eyebrow' => 'Home kitchens & delivery kitchens',
+                'title' => 'Orders in, food out, cash counted',
+                'lead' => 'Take an order with the customer’s address, send it to the kitchen, bill it and give it to a rider — then count the cash they bring back.',
+                'description' => 'Software for home kitchens and delivery kitchens in Pakistan: takeaway and delivery orders, kitchen tickets, menu with deals, recipe food cost, riders and cash settlement.',
+                'items' => [
+                    ['truck', 'Delivery orders', 'Name, phone and address on the order, and a delivery charge if you add one.'],
+                    ['bell', 'Kitchen tickets', 'Each order on a ticket, printed or on the kitchen screen.'],
+                    ['chart', 'Food cost per dish', 'Your recipes take the ingredients off stock when the order is billed.'],
+                    ['banknotes', 'Rider cash', 'What each rider still has, handed in and counted once.'],
+                ],
+                'related' => ['pos', 'udhaar', 'payroll'],
+            ],
+            'bakeries-sweets' => [
+                'group' => 'food-restaurants',
+                'category' => BusinessCategory::Bakery,
+                'name' => 'Bakeries & Sweet Shops',
+                'short' => 'Bakeries',
+                'seo_title' => 'Bakery & Sweet Shop Software Pakistan: Production, Cake Orders',
+                'summary' => 'Production from your recipes into dated stock, mithai by weight, cake orders with an advance, and soonest-expiry first at the counter.',
+                'icon' => 'store',
+                'eyebrow' => 'Bakeries, sweet shops & mithai',
+                'title' => 'What you bake, what you sell, what’s booked',
+                'lead' => 'Record what you made today from its recipe, sell it by the piece or by the kilo with the oldest first, and keep every cake order with its advance and pickup time.',
+                'description' => 'Bakery and sweet shop software for Pakistan: production from recipes into stock with expiry dates, sales by weight, cake pre-orders with advance, and recipe-based cost.',
+                'items' => [
+                    ['layers', 'Production', 'Made 40 cakes? Their ingredients come off stock and the cakes go in at what they cost, with their own expiry date.'],
+                    ['clock', 'Soonest expiry first', 'The oldest batch sells first and expired stock can’t be sold.'],
+                    ['tag', 'By weight', 'Mithai and nimko by the kilo, to the gram.'],
+                    ['receipt', 'Cake orders', 'Size, flavour, the message on the cake, pickup time and the advance taken.'],
+                ],
+                'pair' => ['A café or restaurant too?', 'Sign up as a bakery and tick “Restaurant”: tables and kitchen tickets join production and cake orders.'],
+                'related' => ['pos', 'udhaar', 'payroll'],
+            ],
+            'catering-events' => [
+                'group' => 'food-restaurants',
+                'category' => BusinessCategory::Catering,
+                'name' => 'Catering & Events',
+                'short' => 'Caterers',
+                'seo_title' => 'Catering Software Pakistan: Per-Head Quotes, Deposits, Events',
+                'summary' => 'Quotes with menu options per head, a deposit to confirm, an event calendar and one bill on the final headcount, with the rest on instalments.',
+                'icon' => 'calendar',
+                'eyebrow' => 'Caterers & event kitchens',
+                'title' => 'Quote per head, bill on the real headcount',
+                'lead' => 'Send a quote with two or three menus, confirm the one they pick with a deposit and a guaranteed headcount, and bill once after the event for the guests actually served.',
+                'description' => 'Catering software for Pakistan: event enquiries, quotes with menu options per head and fixed extras, deposits, an event calendar, prep lists from your recipes and one bill on the final headcount.',
+                'items' => [
+                    ['receipt', 'Quotes with options', 'Menu A and Menu B, each with its price per head and extras like a tent or crockery, as a PDF or a WhatsApp message.'],
+                    ['banknotes', 'Deposit to confirm', 'Held for the customer and taken off the bill; kept if they cancel too close to the date.'],
+                    ['users', 'Guaranteed headcount', 'The bill is for the guests served, never fewer than they guaranteed.'],
+                    ['calendar', 'Event calendar', 'Every event month by month, with its date, venue and guests.'],
+                    ['layers', 'Prep list', 'What your recipes need for the headcount, before the day.'],
+                    ['clock', 'Instalments', 'The balance in monthly instalments, followed up like any other dues.'],
+                ],
+                'pair' => ['A restaurant too?', 'Sign up as a caterer and tick “Restaurant”: tables and kitchen tickets join your events.'],
+                'related' => ['pos', 'udhaar', 'payroll'],
+            ],
         ];
     }
 
@@ -608,7 +831,20 @@ class SiteIndustries
         return array_combine(array_keys($pages), array_map(fn (string $slug) => self::find($slug), array_keys($pages)));
     }
 
-    /** The other page(s) for trades one business may run together (salon + spa, gym + personal training). */
+    /**
+     * Every page for a trade this one may run together with: a restaurant pairs with
+     * both a bakery and a caterer (Food group P2).
+     *
+     * @return list<string>
+     */
+    public static function partnersOf(string $slug): array
+    {
+        $partners = self::find($slug)['category']->combinesWith();
+
+        return array_keys(array_filter(self::all(), fn (array $page) => in_array($page['category'], $partners, true)));
+    }
+
+    /** The first page for a trade one business may run together (salon + spa, gym + personal training). */
     public static function partnerOf(string $slug): ?string
     {
         $partners = self::find($slug)['category']->combinesWith();

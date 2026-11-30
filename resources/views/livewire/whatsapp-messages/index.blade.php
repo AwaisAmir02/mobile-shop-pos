@@ -91,6 +91,14 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
         $shop->update(['service_reminders_enabled' => ! $shop->service_reminders_enabled]);
     }
 
+    /** Education group: automatic absence alerts, fee vouchers and due reminders on or off. */
+    public function toggleSchoolAlerts(): void
+    {
+        $shop = Auth::user()->shop;
+        abort_unless($shop->isEducation(), 404);
+        $shop->update(['school_alerts_enabled' => ! $shop->school_alerts_enabled]);
+    }
+
     public function with(): array
     {
         $notifications = app(CustomerNotifications::class);
@@ -151,6 +159,12 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 text-sm" data-service-reminders>
         <span class="text-ink">Automatic reminders for bookings, membership renewals and service due are <strong>{{ auth()->user()->shop->service_reminders_enabled ? 'on' : 'off' }}</strong>. Each one counts towards your monthly messages.</span>
         <x-ui.button size="sm" variant="secondary" wire:click="toggleServiceReminders">{{ auth()->user()->shop->service_reminders_enabled ? 'Turn off' : 'Turn on' }}</x-ui.button>
+    </div>
+@endif
+@if (auth()->user()->shop->isEducation())
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 text-sm" data-school-alerts>
+        <span class="text-ink">Automatic messages to parents (absence alerts, new fee vouchers, fee due reminders) are <strong>{{ auth()->user()->shop->school_alerts_enabled ? 'on' : 'off' }}</strong>. Each one counts towards your monthly messages.</span>
+        <x-ui.button size="sm" variant="secondary" wire:click="toggleSchoolAlerts">{{ auth()->user()->shop->school_alerts_enabled ? 'Turn off' : 'Turn on' }}</x-ui.button>
     </div>
 @endif
 

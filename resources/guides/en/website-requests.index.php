@@ -4,7 +4,7 @@
 
 return [
     'title' => 'Get a Website',
-    'summary' => 'No website yet? Tell our team what you need. We build it by hand, agree the price with you first, and connect it to your stock and orders here.',
+    'summary' => 'No website yet? Tell our team what you need. We build it by hand, agree the price with you first, and connect it to your stock or menu and orders here.',
     'sections' => [
         [
             'id' => 'request',
@@ -13,7 +13,7 @@ return [
             'items' => [
                 [
                     'label' => 'Send request',
-                    'text' => 'What you sell, what the site should do, roughly how many products, your domain if you have one, and your logo or photos.',
+                    'text' => 'What you sell or serve, what the site should do (a restaurant can ask for a menu, with or without ordering), roughly how many products or menu items, your domain if you have one, and your logo or photos.',
                 ],
                 [
                     'label' => 'Open the conversation',

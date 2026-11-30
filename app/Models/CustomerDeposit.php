@@ -19,7 +19,7 @@ class CustomerDeposit extends Model
 {
     use BelongsToShop, BelongsToBranch;
 
-    protected $fillable = ['shop_id', 'branch_id', 'customer_id', 'appointment_id', 'job_card_id', 'amount', 'received_on', 'payment_method', 'shop_account_id', 'refunded', 'refunded_on', 'refund_method', 'refund_account_id', 'forfeited', 'forfeited_on', 'note', 'status', 'user_id', 'cancelled_at'];
+    protected $fillable = ['shop_id', 'branch_id', 'customer_id', 'appointment_id', 'job_card_id', 'catering_event_id', 'table_reservation_id', 'amount', 'received_on', 'payment_method', 'shop_account_id', 'refunded', 'refunded_on', 'refund_method', 'refund_account_id', 'forfeited', 'forfeited_on', 'note', 'status', 'user_id', 'cancelled_at'];
 
     protected $attributes = ['status' => 'active', 'refunded' => 0, 'forfeited' => 0];
 

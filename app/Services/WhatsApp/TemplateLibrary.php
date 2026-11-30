@@ -89,6 +89,45 @@ class TemplateLibrary
                 ],
                 'examples' => ['Ahmed', 'Honda CD70 (LEB-1234)', 'Khan Autos', 'due 1 Dec 2026'],
             ],
+            // Education group: sent automatically by school:alerts (SchoolAlerts).
+            'absence_alert' => [
+                'category' => 'UTILITY',
+                'body' => [
+                    'en' => 'Assalam o Alaikum {{1}}, {{2}} was marked absent at {{3}} today ({{4}}). If you did not expect this, please contact the school.',
+                    'ur' => 'Assalam o Alaikum {{1}}, {{2}} aaj ({{4}}) {{3}} mein ghair hazir thay. Agar aap ko is ka ilm nahin tha to baraye meharbani school se rabta karein.',
+                ],
+                'examples' => ['Bilal Ahmed', 'Ayesha', 'Bright Future School', 'Mon 1 Dec'],
+            ],
+            // A new fee voucher, and the same as a reminder shortly before its due date.
+            'fee_voucher' => [
+                'category' => 'UTILITY',
+                'body' => [
+                    'en' => "Assalam o Alaikum {{1}}, {{2}}: {{3}}.
+
+Amount due: Rs {{4}}, by {{5}}.
+
+See it and pay here: {{6}}
+
+If you have already paid, please ignore this message. Thank you!",
+                    'ur' => "Assalam o Alaikum {{1}}, {{2}}: {{3}}.
+
+Baaki raqam: Rs {{4}}, {{5}} tak.
+
+Yahan dekhein aur ada karein: {{6}}
+
+Agar pehle hi ada kar chuke hain to is message ko nazar andaz karein. Shukriya!",
+                ],
+                'examples' => ['Bilal Ahmed', 'Bright Future School', 'December 2026 fee voucher FV-000123 for Ayesha, Ali', '7,500', '10 Dec 2026', 'https://hisabokitab.com/k/Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z'],
+            ],
+            // A child's exam result (Education P2). The link opens the family's page; the report card needs the code sent to their phone.
+            'exam_result' => [
+                'category' => 'UTILITY',
+                'body' => [
+                    'en' => "Assalam o Alaikum {{1}}, {{2}}'s {{3}} result: {{4}}/{{5}} ({{6}}%), position {{7}}. Report card: {{8}}",
+                    'ur' => 'Assalam o Alaikum {{1}}, {{2}} ka {{3}} result: {{4}}/{{5}} ({{6}}%), position {{7}}. Report card: {{8}}',
+                ],
+                'examples' => ['Bilal Ahmed', 'Ayesha', 'Mid-term 2026', '412', '500', '82.4', '3rd', 'https://hisabokitab.com/k/Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z'],
+            ],
         ];
     }
 

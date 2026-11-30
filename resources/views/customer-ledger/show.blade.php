@@ -73,6 +73,50 @@
             </section>
         @endif
 
+@if ($school)
+        <section class="mt-6 rounded-2xl border border-line bg-surface shadow-soft" data-parent-attendance>
+            <h2 class="border-b border-line px-5 py-3.5 text-base font-bold text-ink">Attendance</h2>
+            @if ($school['granted'])
+                <ul class="divide-y divide-line text-sm">
+                    @foreach ($school['children'] as $row)
+                        <li class="px-5 py-3">
+                            <span class="font-semibold text-ink">{{ $row['student']->name }}</span> <span class="text-ink-faint">· {{ $row['student']->classLabel() }}</span>
+                            <span class="mt-0.5 block text-ink-muted">This month: {{ $row['month']['present'] + $row['month']['late'] }} present, {{ $row['month']['absent'] }} absent{{ $row['month']['leave'] ? ', '.$row['month']['leave'].' on leave' : '' }}{{ $row['month']['late'] ? ' ('.$row['month']['late'].' late)' : '' }}</span>
+                            @if ($row['month']['absences'] !== [])
+                                <span class="block text-xs text-ink-faint">Absent: {{ implode(', ', $row['month']['absences']) }}</span>
+                            @endif
+                            @foreach ($row['results'] as $r)
+                                <span class="mt-1 flex flex-wrap items-center justify-between gap-2 text-ink-muted" data-parent-result>
+                                    <span>{{ $r['exam']->name }}: {{ \App\Actions\Exams::number($r['result']['obtained']) }}/{{ \App\Actions\Exams::number($r['result']['total']) }} ({{ \App\Actions\Exams::number($r['result']['percent']) }}%){{ $r['result']['complete'] ? ($r['result']['passed'] ? ' · Grade '.$r['result']['grade'] : ' · Fail') : '' }}{{ $r['result']['position'] ? ' · Position '.\App\Actions\Exams::positionLabel($r['result']) : '' }}</span>
+                                    <a href="{{ route('customer-ledger.report-card', [$token, $r['exam']->id, $row['student']->id]) }}" class="text-xs font-semibold text-link hover:underline">Report card</a>
+                                </span>
+                            @endforeach
+                        </li>
+                    @endforeach
+                </ul>
+            @elseif (! $school['available'])
+                <p class="px-5 py-4 text-sm text-ink-muted">Your children's attendance is private. Please ask {{ $shop->invoiceDisplayName() }} to see it.</p>
+            @elseif (session('code_sent') || $errors->has('code'))
+                <form method="POST" action="{{ route('customer-ledger.parent-verify', $token) }}" class="flex flex-wrap items-end gap-3 px-5 py-4" data-code-form>
+                    @csrf
+                    <label class="block min-w-0 flex-1 text-sm font-medium text-ink-muted">
+                        Code sent to {{ $school['phone'] }}
+                        <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="mt-1.5 block w-full rounded-lg border-line-strong bg-surface py-2.5 text-base text-ink focus:border-link focus:ring-link" required>
+                    </label>
+                    <button type="submit" class="inline-flex items-center justify-center rounded-full bg-primary px-6 py-3 text-base font-semibold text-on-primary shadow-soft">Open</button>
+                    @error('code')<p class="basis-full text-sm text-danger">{{ $message }}</p>@enderror
+                </form>
+            @else
+                <form method="POST" action="{{ route('customer-ledger.parent-code', $token) }}" class="px-5 py-4" data-send-code>
+                    @csrf
+                    <p class="text-sm text-ink-muted">Attendance and results are private to your family. We'll send a code to {{ $school['phone'] }} to open them.</p>
+                    <button type="submit" class="mt-3 inline-flex items-center justify-center rounded-full border border-line-strong px-5 py-2.5 text-sm font-semibold text-ink hover:border-link">Send me a code</button>
+                </form>
+            @endif
+            <p class="border-t border-line px-5 py-3 text-xs text-ink-faint">{{ $shop->invoiceDisplayName() }} is responsible for your children's records and keeps them with {{ config('app.name') }}.</p>
+        </section>
+@endif
+
         <section class="mt-6 rounded-2xl border border-line bg-surface shadow-soft">
             <h2 class="border-b border-line px-5 py-3.5 text-base font-bold text-ink">History</h2>
             @if ($history->isEmpty())

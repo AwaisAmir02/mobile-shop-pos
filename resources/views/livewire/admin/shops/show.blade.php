@@ -398,7 +398,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                     'plan' => app(Entitlements::class)->planFeature($this->shop, $feature),
                 ])->values(),
             'users' => $this->shop->users()->with('role')->orderByDesc('is_owner')->orderBy('name')->get(),
-            'groupedModules' => ShopModule::grouped(),
+            'groupedModules' => ShopModule::grouped($this->shop),
             'otherFeatures' => collect(FeatureKey::adminSwitches())->filter(fn (FeatureKey $feature) => ShopModule::forFeature($feature) === null)->values()->all(),
             ...$reports->summary($this->shop, $start, $end),
         ];

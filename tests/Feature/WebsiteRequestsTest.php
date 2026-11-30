@@ -89,12 +89,17 @@ class WebsiteRequestsTest extends TestCase
 
     }
 
-    public function test_only_online_sellers_ask_and_only_admins_see_the_list(): void
+    public function test_every_group_but_education_asks_and_only_admins_see_the_list(): void
     {
         $this->get(route('admin.website-requests'))->assertForbidden();
 
+        // Widened 2026-11-30: a corner shop can ask too, with the product goals; a school can't.
         $retail = Shop::create(['name' => 'Corner', 'business_category' => 'kiryana']);
         $this->actingAs(User::factory()->create(['shop_id' => $retail->id, 'is_owner' => true]));
+        $this->get(route('website-requests.index'))->assertOk()->assertSee('Take orders on the site, cash on delivery')->assertDontSee('Show my menu');
+
+        $school = Shop::create(['name' => 'Bright School', 'business_category' => 'school']);
+        $this->actingAs(User::factory()->create(['shop_id' => $school->id, 'is_owner' => true]));
         $this->get(route('website-requests.index'))->assertNotFound();
     }
 }

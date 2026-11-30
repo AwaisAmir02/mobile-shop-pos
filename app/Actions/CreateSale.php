@@ -9,6 +9,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Shop;
 use App\Support\BatchExpiry;
+use App\Support\FoodCharges;
 use App\Enums\PriceTier;
 use App\Support\Imei;
 use App\Support\Quantity;
@@ -38,8 +39,10 @@ class CreateSale
         ?array $delivery = null,
         array $services = [],
         array $prepaid = [],
+        // Food group: {order_type, tip, tip_employee_id, food_order_id}; null for every other sale.
+        ?array $food = null,
     ): Sale {
-        return DB::transaction(function () use ($lines, $invoiceDiscount, $customerId, $userId, $saleDate, $amountPaid, $shopId, $attributes, $paymentMethod, $shopAccountId, $installments, $tradeIn, $storeCredit, $applyPromotions, $prescription, $deliveryCharge, $delivery, $services, $prepaid) {
+        return DB::transaction(function () use ($lines, $invoiceDiscount, $customerId, $userId, $saleDate, $amountPaid, $shopId, $attributes, $paymentMethod, $shopAccountId, $installments, $tradeIn, $storeCredit, $applyPromotions, $prescription, $deliveryCharge, $delivery, $services, $prepaid, $food) {
             $subtotal = 0;
             $allItemsData = [];
             $redemptions = [];
@@ -112,13 +115,33 @@ class CreateSale
             // O2: what the customer pays for delivery is part of the sale, after any discount.
             $deliveryCharge = round(max(0.0, $deliveryCharge), 2);
 
+            // Food group: the service charge and the shop's own sales tax (one calculation, FoodCharges),
+            // at the rate for how this bill is paid, and a tip held for the staff member. Never for other sales.
+            $foodColumns = [];
+            $foodAdded = 0.0;
+
+            if ($food !== null) {
+                $charges = FoodCharges::compute(Shop::findOrFail($shopId ?? (int) auth()->user()?->shop_id), $food['order_type'] ?? null, $subtotal - $invoiceDiscount, $paymentMethod, $shopAccountId);
+                $tip = round(max(0.0, (float) ($food['tip'] ?? 0)), 2);
+                $foodAdded = round($charges['added'] + $tip, 2);
+                $foodColumns = [
+                    'service_charge' => $charges['service_charge'],
+                    'tax_amount' => $charges['tax_amount'],
+                    'tax_rate' => $charges['tax_rate'],
+                    'tax_inclusive' => $charges['tax_inclusive'],
+                    'tip_amount' => $tip,
+                    'tip_employee_id' => $tip > 0 ? ($food['tip_employee_id'] ?? null) : null,
+                    'food_order_id' => $food['food_order_id'] ?? null,
+                ];
+            }
+
             $sale = new Sale(array_merge($attributes, [
                 'user_id' => $userId,
                 'customer_id' => $customerId,
                 'subtotal' => $subtotal,
                 'discount_amount' => $invoiceDiscount,
-                'total' => $subtotal - $invoiceDiscount + $deliveryCharge,
-            ], $deliveryCharge > 0 ? ['delivery_charge' => $deliveryCharge] : []));
+                'total' => $foodAdded > 0 ? round($subtotal - $invoiceDiscount + $deliveryCharge + $foodAdded, 2) : $subtotal - $invoiceDiscount + $deliveryCharge,
+            ], $deliveryCharge > 0 ? ['delivery_charge' => $deliveryCharge] : [], $foodColumns));
 
             if ($shopId !== null) {
                 $sale->shop_id = $shopId;

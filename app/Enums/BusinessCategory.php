@@ -5,8 +5,10 @@ namespace App\Enums;
 /**
  * The specific kind of business, chosen at signup under a BusinessGroup.
  *
- * Bakery and the old catch-all OnlineSeller are kept for shops that already
- * have them, but signup no longer offers them: see BusinessGroup::signupCases().
+ * The old catch-all OnlineSeller is kept for shops that already have it, but
+ * signup no longer offers it: see BusinessGroup::signupCases(). Bakery came
+ * back with the Food group (2026-11-28) under its old value, so shops that
+ * already had it are bakeries in that group now.
  */
 enum BusinessCategory: string
 {
@@ -34,8 +36,20 @@ enum BusinessCategory: string
     case Gym = 'gym';
     case PersonalTraining = 'personal_training';
 
-    // Not offered at signup any more
+    // Schools & academies
+    case School = 'school';
+    case College = 'college';
+    case Academy = 'academy';
+
+    // Food group (2026-11-28). Fast food is a cuisine, not a type: a burger counter,
+    // a juice corner or a stall is a restaurant without dine-in, or a home kitchen.
+    case Restaurant = 'restaurant';
+    case HomeKitchen = 'home_kitchen';
     case Bakery = 'bakery';
+    // Food group P2: events quoted per head and billed on the final headcount.
+    case Catering = 'catering';
+
+    // Not offered at signup any more
     case OnlineSeller = 'online_seller';
 
     public function label(): string
@@ -57,7 +71,13 @@ enum BusinessCategory: string
             self::Spa => 'Spa / beauty clinic',
             self::Gym => 'Gym / fitness club',
             self::PersonalTraining => 'Personal training / fitness studio',
+            self::School => 'School',
+            self::College => 'College',
+            self::Academy => 'Academy / tuition centre',
+            self::Restaurant => 'Restaurant, café or fast food',
+            self::HomeKitchen => 'Home kitchen (orders & delivery)',
             self::Bakery => 'Bakery & sweets',
+            self::Catering => 'Catering & events',
             self::OnlineSeller => 'Online seller (Daraz / social media)',
         };
     }
@@ -79,7 +99,8 @@ enum BusinessCategory: string
      */
     public function tracksExpiryByDefault(): bool
     {
-        return in_array($this, [self::Kiryana, self::Pharmacy], true);
+        // Food businesses too: their ingredients and baked goods expire.
+        return in_array($this, [self::Kiryana, self::Pharmacy, self::Restaurant, self::HomeKitchen, self::Bakery, self::Catering], true);
     }
 
     /** What the second, lower price is called in this trade (PriceTiers). */
@@ -119,7 +140,8 @@ enum BusinessCategory: string
     {
         return match ($this) {
             self::SocialSeller, self::DarazSeller, self::OnlineBrand => OnlineTool::cases(),
-            default => [],
+            // Asking us to build a website is for every business but a school (owner, 2026-11-30).
+            default => $this->group() === BusinessGroup::Education ? [] : [OnlineTool::WebsiteRequests],
         };
     }
 
@@ -140,13 +162,63 @@ enum BusinessCategory: string
             self::Salon, self::Spa => $beauty,
             self::Gym => [...$fitness, ServiceTradeTool::Biometric],
             self::PersonalTraining => $fitness,
+            // Schools reuse staff attendance as it is (teachers clock in) and the fingerprint device
+            // (teachers, and students with a guardian's consent, on the shop's one PIN range), nothing else.
+            self::School, self::College, self::Academy => [ServiceTradeTool::StaffAttendance, ServiceTradeTool::Biometric],
+            // Kitchens reuse staff attendance (waiters, cooks and riders clock in) and the fingerprint device as they are.
+            self::Restaurant, self::HomeKitchen, self::Bakery, self::Catering => [ServiceTradeTool::StaffAttendance, ServiceTradeTool::Biometric],
+            default => [],
+        };
+    }
+
+    /**
+     * The Education group's tools each sub-type uses (EducationTool), in one
+     * place. Schools and colleges get the timetable and transport; academies
+     * get batches instead (a batch carries its own days and time). A school
+     * that also runs an academy (business_addons) gets both lists. Every
+     * other trade gets none.
+     *
+     * @return list<EducationTool>
+     */
+    public function educationTools(): array
+    {
+        $shared = [EducationTool::Students, EducationTool::Fees, EducationTool::StudentAttendance, EducationTool::Exams];
+
+        return match ($this) {
+            self::School, self::College => [...$shared, EducationTool::Timetable, EducationTool::Transport],
+            self::Academy => [...$shared, EducationTool::Batches],
+            default => [],
+        };
+    }
+
+    /**
+     * The Food group's tools each sub-type uses (FoodTool), in one place. A
+     * home kitchen is a restaurant without the floor; a bakery sells from
+     * stock it makes (production) and takes cake orders, and has no kitchen
+     * tickets of its own. A restaurant with a bakery counter (business_addons)
+     * gets both lists. Every other trade gets none.
+     *
+     * @return list<FoodTool>
+     */
+    public function foodTools(): array
+    {
+        $kitchen = [FoodTool::Orders, FoodTool::Menu, FoodTool::Kitchen, FoodTool::Riders];
+
+        // P2: a restaurant takes reservations and table QR orders; delivery platforms send
+        // orders to any kitchen that delivers; a caterer quotes events per head.
+        return match ($this) {
+            self::Restaurant => [...$kitchen, FoodTool::Tables, FoodTool::Reservations, FoodTool::QrOrdering, FoodTool::Platforms],
+            self::HomeKitchen => [...$kitchen, FoodTool::Platforms],
+            self::Bakery => [FoodTool::Orders, FoodTool::Menu, FoodTool::Riders, FoodTool::Production, FoodTool::CakeOrders, FoodTool::Platforms],
+            self::Catering => [FoodTool::Orders, FoodTool::Menu, FoodTool::Catering],
             default => [],
         };
     }
 
     /**
      * Related trades one shop may also run (a salon that is also a spa, a gym
-     * with personal training). Only these pairs combine; nothing else does.
+     * with personal training, a school with an evening academy, a restaurant
+     * with a bakery counter). Only these pairs combine; nothing else does.
      *
      * @return list<self>
      */
@@ -157,6 +229,14 @@ enum BusinessCategory: string
             self::Spa => [self::Salon],
             self::Gym => [self::PersonalTraining],
             self::PersonalTraining => [self::Gym],
+            // A school with an evening academy in the same building.
+            self::School => [self::Academy],
+            self::Academy => [self::School],
+            // A restaurant with a bakery and sweets counter.
+            self::Restaurant => [self::Bakery, self::Catering],
+            self::Bakery => [self::Restaurant],
+            // A restaurant that also caters events.
+            self::Catering => [self::Restaurant],
             default => [],
         };
     }
@@ -202,6 +282,9 @@ enum BusinessCategory: string
             self::RepairWorkshop => ['Spare parts'],
             self::Salon, self::Spa => ['Retail products'],
             self::Gym, self::PersonalTraining => ['Supplements', 'Accessories'],
+            self::School, self::College, self::Academy => ['Books', 'Uniforms', 'Stationery'],
+            // Stock in a kitchen is what recipes take (ingredients) and what is sold as it is (drinks).
+            self::Restaurant, self::HomeKitchen, self::Catering => ['Ingredients', 'Drinks'],
             default => [],
         };
     }

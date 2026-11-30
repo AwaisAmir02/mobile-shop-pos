@@ -47,6 +47,8 @@ class StockIn extends Model
         'cancelled_at',
         'cancelled_by',
         'cancel_reason',
+        // Food group: a bakery's own production, not a purchase (ProductionRuns).
+        'production_run_id',
     ];
 
     protected $attributes = ['unit' => 'piece'];

@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\CreateCustomer;
+use App\Actions\PlatformOrders;
 use App\Actions\StoreOrders;
 use App\Enums\FulfillmentStatus;
 use App\Enums\StoreOrderStatus;
@@ -175,6 +176,48 @@ new #[Layout('layouts.app')] #[Title('Online Store Order')] class extends Compon
         $this->redirectRoute('sales.show', $sale, navigate: true);
     }
 
+    /** A food shop's own-website menu order: into the kitchen now, billed when it leaves (PlatformOrders). */
+    public function acceptToKitchen(): void
+    {
+        $this->authorizeDecision();
+
+        try {
+            $food = PlatformOrders::accept($this->order, Auth::id());
+        } catch (ValidationException $e) {
+            $this->setErrorBag(collect($e->errors())->mapWithKeys(fn (array $messages, string $key) => [in_array($key, ['order', 'lines'], true) ? $key : 'order' => $messages])->all());
+
+            return;
+        }
+
+        $this->order->refresh();
+        $this->toastSuccess("Accepted and sent to the kitchen, order #{$food->number}.");
+    }
+
+    public function kitchenPrepared(): void
+    {
+        $this->authorizeDecision();
+        PlatformOrders::prepared($this->order);
+        $this->order->refresh();
+        $this->toastSuccess('Marked prepared. The website is told.');
+    }
+
+    /** Out with the rider, or collected at the counter: billed now. */
+    public function kitchenDone(): void
+    {
+        $this->authorizeDecision();
+
+        try {
+            $sale = PlatformOrders::pickedUp($this->order, Auth::id());
+        } catch (ValidationException $e) {
+            $this->addError('order', collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        $this->toastSuccess("Billed, sale {$sale->invoiceNumber()}.");
+        $this->redirectRoute('sales.show', $sale, navigate: true);
+    }
+
     public function reject(): void
     {
         $this->authorizeDecision();
@@ -222,6 +265,13 @@ new #[Layout('layouts.app')] #[Title('Online Store Order')] class extends Compon
         <x-ui.page-header back="{{ route('online-orders.index') }}" back-label="Online Store Orders">Order {{ $order->orderNumber() }}</x-ui.page-header>
     </x-slot>
 
+    @if ($order->is_test)
+        <x-ui.alert variant="info" class="mb-4" data-test-order>
+            <p class="font-semibold"><x-ui.badge variant="info">Test</x-ui.badge> A test order from the developer guide.</p>
+            <p class="mt-1 text-sm">It can't be accepted. Reject it to send order.rejected to the website.</p>
+        </x-ui.alert>
+    @endif
+
     @if ($order->cancel_flagged_at)
         <x-ui.alert variant="warning" class="mb-4">
             <p class="font-semibold">The store asked to cancel this order{{ $order->cancel_reason ? ': '.$order->cancel_reason : '.' }}</p>
@@ -246,13 +296,15 @@ new #[Layout('layouts.app')] #[Title('Online Store Order')] class extends Compon
                                     @if ($item->external_sku) · {{ $item->external_sku }} @endif
                                     @if ($item->product)
                                         · <span @class(['text-danger' => $order->isDecidable() && Quantity::compare($item->product->stock_quantity, $item->quantity) < 0])>{{ $item->product->stockLabel() }} in stock</span>
-                                    @elseif (! $item->removed)
+                                    @elseif ($item->menu_item_id)
+                                        · menu item, for the kitchen
+                                    @elseif (! $item->removed && ! $order->is_test)
                                         · <span class="text-danger">not matched to a product</span>
                                     @endif
                                 </p>
                             </div>
 
-                            @if ($order->isDecidable() && $canDecide)
+                            @if ($order->isDecidable() && $canDecide && ! $order->to_kitchen && ! $order->is_test)
                                 <div class="flex items-center gap-2">
                                     @if ($item->product_id === null && ! $isRemoved)
                                         <div class="w-56">
@@ -302,7 +354,14 @@ new #[Layout('layouts.app')] #[Title('Online Store Order')] class extends Compon
                 </dl>
             </x-ui.card>
 
-            @if ($order->isDecidable() && $canDecide)
+            @if ($order->isDecidable() && $canDecide && $order->to_kitchen)
+                <x-ui.card title="Accept into the kitchen" data-kitchen-accept>
+                    <p class="text-sm text-ink-muted">It goes to the kitchen as a {{ $order->order_type === 'takeaway' ? 'takeaway' : 'delivery' }} order, with the customer's add-on choices, priced by your menu. It's billed when it {{ $order->order_type === 'takeaway' ? 'is collected' : 'goes out' }}.</p>
+                    <x-ui.error :messages="$errors->get('order')" class="mt-3" />
+                    <x-ui.error :messages="$errors->get('lines')" class="mt-3" />
+                    <x-ui.button class="mt-4 w-full" wire:click="acceptToKitchen" wire:loading.attr="disabled">Accept into the kitchen</x-ui.button>
+                </x-ui.card>
+            @elseif ($order->isDecidable() && $canDecide && ! $order->is_test)
                 <x-ui.card title="Accept as sale">
                     <form wire:submit="accept" class="space-y-4">
                         <x-ui.field label="Customer" name="customerId" for="customerId" :help="(float) $amountPaid < $this->total() ? 'Required, this order isn\'t fully paid' : 'Optional when fully paid'">
@@ -353,11 +412,23 @@ new #[Layout('layouts.app')] #[Title('Online Store Order')] class extends Compon
                         @if ($order->reject_reason)
                             <div class="flex justify-between gap-3"><dt class="text-ink-faint">Reason</dt><dd class="text-right text-ink">{{ $order->reject_reason }}</dd></div>
                         @endif
+                        @if ($order->to_kitchen && $order->food_order_id && ! $order->sale_id && $order->status === StoreOrderStatus::Accepted)
+                            <div class="flex justify-between gap-3"><dt class="text-ink-faint">Kitchen</dt><dd class="text-ink">{{ $order->platform_status === 'prepared' ? 'Prepared' : 'Cooking' }}</dd></div>
+                            @if ($canDecide)
+                                <div class="flex flex-wrap gap-2 pt-2" data-kitchen-actions>
+                                    @if ($order->platform_status !== 'prepared')
+                                        <x-ui.button size="sm" variant="secondary" wire:click="kitchenPrepared">Prepared</x-ui.button>
+                                    @endif
+                                    <x-ui.button size="sm" wire:click="kitchenDone">{{ $order->order_type === 'takeaway' ? 'Collected, bill it' : 'Out for delivery, bill it' }}</x-ui.button>
+                                </div>
+                                <x-ui.error :messages="$errors->get('order')" />
+                            @endif
+                        @endif
                         @if ($order->sale_id && $canViewSale)
                             <div class="flex justify-between gap-3"><dt class="text-ink-faint">Sale</dt><dd><a href="{{ route('sales.show', $order->sale_id) }}" wire:navigate class="font-medium text-link hover:underline">View sale →</a></dd></div>
                             <x-shipments.order-courier :sale-id="$order->sale_id" />
                         @endif
-                        @if ($order->status === StoreOrderStatus::Accepted)
+                        @if ($order->status === StoreOrderStatus::Accepted && ! $order->to_kitchen)
                             <div class="flex justify-between gap-3"><dt class="text-ink-faint">Fulfilment</dt><dd class="text-ink">{{ $order->fulfillment_status?->label() ?? 'Not started' }}</dd></div>
                             @if ($canDecide && $order->fulfillment_status !== FulfillmentStatus::Delivered)
                                 <div class="flex flex-wrap gap-2 pt-2">

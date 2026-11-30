@@ -54,6 +54,7 @@ Authorization: Bearer hok_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 | `catalog:read` | `GET /products`, `GET /products/{id}` |
 | `inventory:read` | `GET /inventory` |
 | `orders:read` | `GET /orders/{external_order_id}` |
+| `menu:read` | `GET /menu` (a food business's menu, see "Your own website") |
 
 Any valid token can call `GET /me`. Sending order events uses the signing secret, not the API token.
 
@@ -354,3 +355,159 @@ Within v1 we only add: new fields, new event types and new optional parameters. 
 ## Rotating the signing secret
 
 The owner can generate a new secret from the connection. Both are valid for 24 hours: switch to the new one in that time, for signing and for verifying. We sign outbound events with the new secret as soon as it's created.
+
+## Your own website: menus, the public feed and the hosted order page
+
+Everything in this section is additive within v1. HisabOKitab stays the only source of truth: a website reads and sends orders, and never changes the menu, prices or stock. It works for every kind of shop. Food businesses also get the menu.
+
+The owner sets it up on the same connection, in **Settings › Integrations › Online Store**. They can also send you a **developer guide link** with this connection already filled in. That page has copy-paste snippets and a **Send a test order** button, and it never shows the token or the secret.
+
+There are two ways in:
+
+1. **No backend** (a static site or a page builder): read the **public feed** from the browser and send customers to the **hosted order page**, or embed it.
+2. **Your own backend:** the signed API above, plus `GET /menu`, menu events and add-on choices on order lines.
+
+### `GET /menu` (scope `menu:read`)
+
+This is a food shop's menu as its website shows it. Every active item is on it unless the shop hid it from the website.
+
+- An item finished for today stays on the menu with `"available": false`.
+- A shop with no menu returns empty lists.
+- Tokens issued before this was added have `menu:read` too.
+
+```json
+{
+  "data": {
+    "version": "3f9c0a1b2d4e5f60",
+    "currency": "PKR",
+    "order_types": ["delivery", "takeaway"],
+    "categories": [ { "id": 3, "name": "Burgers", "sort_order": 0 } ],
+    "items": [
+      {
+        "id": 12,
+        "category_id": 3,
+        "name": "Zinger burger",
+        "price": "650.00",
+        "available": true,
+        "is_deal": false,
+        "deal_items": [],
+        "allergen_note": "Contains gluten",
+        "option_groups": [
+          { "id": 7, "name": "Size", "min_choices": 1, "max_choices": 1,
+            "options": [ { "id": 31, "name": "Regular", "price": "0.00" }, { "id": 32, "name": "Large", "price": "100.00" } ] }
+        ],
+        "updated_at": "2026-11-30T14:30:00+05:00"
+      }
+    ]
+  }
+}
+```
+
+**Fields:**
+
+- `version` changes whenever anything on the menu changes.
+- `min_choices` set to 1 or more makes the group required.
+- `max_choices` set to 0 means no limit.
+- A deal lists its parts in `deal_items`.
+- `allergen_note` is the shop's own words, never checked by anyone. Show it as theirs.
+
+The menu is one response: there are no pages.
+
+### Menu events
+
+These are sent to the callback URL like the stock events, and signed the same way:
+
+| `type` | `data` |
+|---|---|
+| `menu.updated` | `{}`. Something on the menu changed: an item, a category, a price, a deal, an add-on, or an item hidden or shown. Fetch `GET /menu` again. Several quick edits send one event. |
+| `menu_item.availability_changed` | `{ "menu_item_id": 12, "available": false }`. One item ran out for today, or is back. |
+
+A paused connection gets no menu events. Fetch `GET /menu` after `connection.resumed`.
+
+### Ordering from the menu
+
+A food shop's `order.created` sends menu lines instead of product lines:
+
+```json
+"order_type": "delivery",
+"items": [
+  { "menu_item_id": 12, "option_ids": [32], "name": "Zinger burger, Large", "quantity": 2, "unit_price": "750.00" }
+]
+```
+
+These lines are checked the same way staff orders are, and a failed check returns `422` with `error.fields`:
+
+- **Item:** it must be on the website's menu and available.
+- **Add-ons:** `option_ids` must be options the item offers, with every required group chosen and no group over its limit.
+- **Price:** `unit_price` must be the item's price plus its options' prices. A changed price returns `422` on `items.N.unit_price`; fetch the menu again.
+- **Order type:** `order_type` is `delivery` (the default) or `takeaway`, as the shop offers them.
+- **Customer details:** a delivery needs `customer.phone` and `customer.address`, and a takeaway needs `customer.phone`.
+- **No mixing:** an order is either menu lines or product lines, not both.
+- **Delivery apps:** a delivery app's kitchen connection (Platform Orders) maps items by `external_sku` and doesn't take `menu_item_id`.
+
+Once staff accept, the order goes straight to the kitchen and is billed when it leaves:
+
+- `order.accepted`
+- `order.prepared`
+- `order.picked_up`
+- `order.rejected`
+
+These events each carry `{"external_order_id": "..."}`. The bill uses the shop's menu prices.
+
+### Public feed
+
+This is read-only and needs no token. The owner turns it on and gets a **feed key** (`pub_…`). The key isn't a secret: put it in your page's JavaScript. It opens no orders, no customers and no writes, and the owner can change it.
+
+- `GET https://hisabokitab.com/feed/v1/{feed_key}/menu.json`: the same body as `GET /menu`.
+- `GET https://hisabokitab.com/feed/v1/{feed_key}/catalog.json`: the published products, each as in `GET /products` plus `available`. A no-backend site has no prices of its own, so `price` is always the shop's selling price.
+
+**How it behaves:**
+
+- **CORS:** any site may call it (`Access-Control-Allow-Origin: *`).
+- **Caching:** answers are cached for 60 seconds.
+- **Rate limit:** each visitor may call it about 60 times a minute.
+- **Not found:** a removed or paused connection, a feed that's been turned off, or a replaced key returns `404`.
+
+### Hosted order page
+
+Turn it on to get a page we host for the shop at `https://hisabokitab.com/w/{feed_key}`. Link to it, or embed it:
+
+```html
+<iframe src="https://hisabokitab.com/w/pub_XXXX" style="width:100%;height:900px;border:0" title="Order online"></iframe>
+```
+
+**What the customer does:** picks from the menu (with add-ons) or from the published products. They give their name, mobile number and address, choose delivery or takeaway (pickup for a shop with no menu), and pay cash on delivery or collection.
+
+**What happens to the order:**
+
+- It arrives in the shop's Online Store Orders like any other.
+- A food shop's order goes to the kitchen once accepted.
+- Every line is priced again on our side.
+
+**Spam protection:**
+
+- A rate limit per visitor and per shop.
+- A hidden field that people never fill.
+- A form that has to be open for a few seconds before it can be sent.
+- At most 3 orders waiting per phone number.
+
+### Test orders
+
+**Send a test order** on the developer guide link sends a test order. It waits in Online Store Orders with a **Test** badge and can't be accepted. Rejecting it sends `order.rejected` to your callback, so you can check your event handling end to end.
+
+### Not in v1
+
+Items sold by weight (kg) aren't published. Quantities stay whole numbers.
+
+## Food businesses: orders into the kitchen (Food group P2)
+
+On a connection made from **Platform Orders** (`to_kitchen`, kept for delivery apps), an `order.created` follows the same contract as above. The shop's own website doesn't use this: it sends menu lines on its Online Store connection ("Your own website" above). A few things work differently:
+
+- **Matching.** Items are matched to the shop's menu items by `external_sku`. Unmatched items wait for the shop to match them; the match is remembered.
+- **Accepting.** The shop accepts within the connection's `accept_minutes`, or the connection accepts by itself (`auto_accept`). The order then goes to the kitchen. The sale is made when the order is picked up.
+- **Events sent to your `callback_url`:**
+  - `order.accepted`
+  - `order.prepared`
+  - `order.picked_up`
+  - `order.rejected` (as before)
+  - Each carries `{"external_order_id": "..."}`.

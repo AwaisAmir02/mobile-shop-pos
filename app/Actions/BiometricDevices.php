@@ -45,16 +45,17 @@ class BiometricDevices
     }
 
     /**
-     * The next free PIN in a shop. Members (member_no) and staff (attendance_pin)
-     * share one range, because a device knows everyone by PIN alone. Call
-     * inside a transaction.
+     * The next free PIN in a shop. Members (member_no), staff and students
+     * (attendance_pin) share one range, because a device knows everyone by
+     * PIN alone. Call inside a transaction.
      */
     public static function nextPin(int $shopId): int
     {
         $members = (int) Customer::withoutGlobalScopes()->where('shop_id', $shopId)->lockForUpdate()->max('member_no');
         $staff = (int) \App\Models\Employee::withoutGlobalScopes()->where('shop_id', $shopId)->lockForUpdate()->max('attendance_pin');
+        $students = (int) \App\Models\Student::withoutGlobalScopes()->where('shop_id', $shopId)->lockForUpdate()->max('attendance_pin');
 
-        return max($members, $staff) + 1;
+        return max($members, $staff, $students) + 1;
     }
 
     /** Gives a staff member their attendance PIN (once) and queues them on every active device. */
@@ -82,6 +83,50 @@ class BiometricDevices
         }
 
         return $queued;
+    }
+
+    /**
+     * Gives a student their PIN (once) and queues them on every active device,
+     * only with a guardian's consent on record (StudentCheckIns::sendToDevices).
+     */
+    public static function sendStudent(\App\Models\Student $student): int
+    {
+        $pin = DB::transaction(function () use ($student) {
+            $student = \App\Models\Student::withoutGlobalScopes()->whereKey($student->id)->lockForUpdate()->firstOrFail();
+
+            if ($student->attendance_pin === null) {
+                $student->forceFill(['attendance_pin' => self::nextPin($student->shop_id)])->save();
+            }
+
+            return (int) $student->attendance_pin;
+        });
+
+        $queued = 0;
+
+        foreach (self::devicesFor($student->shop_id) as $device) {
+            self::queue($device, Adms::userCommand($pin, $student->name));
+            $queued++;
+        }
+
+        if ($queued === 0) {
+            throw ValidationException::withMessages(['device' => 'No fingerprint device is set up yet. Add one under Fingerprint Devices.']);
+        }
+
+        return $queued;
+    }
+
+    /** Takes a student off every device (consent withdrawn, left, erased). Their PIN stays theirs, unused. */
+    public static function removeStudent(\App\Models\Student $student): void
+    {
+        if ($student->attendance_pin === null) {
+            return;
+        }
+
+        foreach (self::devicesFor($student->shop_id) as $device) {
+            self::queue($device, Adms::deleteUserCommand((int) $student->attendance_pin));
+        }
+
+        BiometricTemplate::withoutGlobalScopes()->where('shop_id', $student->shop_id)->where('pin', $student->attendance_pin)->delete();
     }
 
     /** Queues a member to be added (or renamed) on every active device of the shop. */
@@ -180,11 +225,13 @@ class BiometricDevices
         }
 
         $kept = 0;
+        // A child's fingerprint stays on the device only: never kept here.
+        $students = \App\Models\Student::withoutGlobalScopes()->where('shop_id', $device->shop_id)->whereNotNull('attendance_pin')->pluck('attendance_pin')->map(fn ($pin) => (int) $pin)->all();
 
         foreach ($records as $record) {
             $fields = $record['fields'];
 
-            if ($record['type'] !== 'FP' || ! ctype_digit((string) ($fields['PIN'] ?? '')) || ($fields['TMP'] ?? '') === '') {
+            if ($record['type'] !== 'FP' || ! ctype_digit((string) ($fields['PIN'] ?? '')) || ($fields['TMP'] ?? '') === '' || in_array((int) $fields['PIN'], $students, true)) {
                 continue;
             }
 

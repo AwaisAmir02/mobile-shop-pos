@@ -65,8 +65,9 @@ class ShopReportService
                 'units' => (int) ($categoryRows->get($category->slug)->units ?? 0),
             ]);
 
-        // Services, memberships and package sessions on the bill (Services group), only once there are any.
-        foreach (['service' => 'Services', 'membership' => 'Memberships & packages'] as $kind => $label) {
+        // Services, memberships and package sessions on the bill (Services group), and school fees
+        // on fee vouchers (Education group), only once there are any.
+        foreach (['service' => 'Services', 'membership' => 'Memberships & packages', 'fee' => 'Fees'] as $kind => $label) {
             if ($categoryRows->has($kind)) {
                 $categories->push(['slug' => $kind, 'label' => $label, 'revenue' => (float) $categoryRows->get($kind)->revenue, 'units' => (int) $categoryRows->get($kind)->units]);
             }

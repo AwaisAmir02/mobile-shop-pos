@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  */
 class CustomerDeposits
 {
-    public static function receive(Customer $customer, float $amount, string $date, ?string $method, ?int $shopAccountId, ?int $userId, ?Appointment $appointment = null, ?JobCard $jobCard = null, ?string $note = null): CustomerDeposit
+    public static function receive(Customer $customer, float $amount, string $date, ?string $method, ?int $shopAccountId, ?int $userId, ?Appointment $appointment = null, ?JobCard $jobCard = null, ?string $note = null, ?\App\Models\CateringEvent $cateringEvent = null, ?\App\Models\TableReservation $reservation = null): CustomerDeposit
     {
         $amount = round($amount, 2);
 
@@ -35,6 +35,9 @@ class CustomerDeposits
             'customer_id' => $customer->id,
             'appointment_id' => $appointment?->id,
             'job_card_id' => $jobCard?->id,
+            // Food group P2: an event's or a reservation's advance.
+            ...($cateringEvent !== null ? ['catering_event_id' => $cateringEvent->id] : []),
+            ...($reservation !== null ? ['table_reservation_id' => $reservation->id] : []),
             'amount' => $amount,
             'received_on' => $date,
             'payment_method' => $attributes['payment_method'],

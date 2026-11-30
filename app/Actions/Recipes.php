@@ -1,0 +1,274 @@
+<?php
+
+namespace App\Actions;
+
+use App\Enums\RecipeOwner;
+use App\Enums\RecordStatus;
+use App\Enums\SaleLineKind;
+use App\Models\DealItem;
+use App\Models\FoodIngredientUse;
+use App\Models\FoodOrderItem;
+use App\Models\MenuItem;
+use App\Models\Product;
+use App\Models\RecipeLine;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\StockIn;
+use App\Support\Quantity;
+use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Recipes and the stock they take (Food group P1): a menu item's recipe, an
+ * add-on's own recipe ("extra cheese"), a deal's parts, and a bakery
+ * product's recipe for one unit of it (ProductionRuns).
+ *
+ * Stock is taken when the bill is made (ServiceLines::record, for menu lines)
+ * or the production run is recorded, never when the kitchen ticket prints.
+ *
+ * NEVER BLOCK THE KITCHEN. A retail sale is refused when stock is short
+ * (CreateSale), because the shop is about to hand over goods it doesn't
+ * have. A kitchen has already cooked and served the food by the time it is
+ * billed, and its ingredient records are rarely exact (a sack of flour opened
+ * before its Stock In was typed), so refusing the bill would only stop the
+ * shop recording the money. So here, by the owner's decision (2026-11-28):
+ * what stock holds is taken, batch by batch, in the shop's sell order; what
+ * it doesn't hold is written down as a shortfall, valued at the ingredient's
+ * last cost, and shown on the food-cost report. A shortfall is never taken
+ * from stock (stock can't go below zero) and never posted: the bill's cost
+ * is what really left stock, so Inventory in the ledger keeps matching the
+ * batches. Expired batches are drawn like any other (the kitchen used them);
+ * the report lists them.
+ *
+ * Exactness: what a draw is worth is the batch's value before less its
+ * value after (each rounded once, as LedgerOpening::inventoryValue rounds
+ * them), not cost x quantity, so the ledger's Inventory and the batches agree
+ * to the paisa however many small draws there are. The menu line keeps that
+ * exact figure in sale_items.line_cost.
+ */
+class Recipes
+{
+    /**
+     * The ingredients that $quantity of a menu item takes, with its add-ons, as product id => quantity.
+     *
+     * @param  list<int>  $optionIds
+     * @return array<int, int|float>
+     */
+    public static function needsFor(?MenuItem $item, array $optionIds, int|float $quantity, int $depth = 0): array
+    {
+        $needs = [];
+
+        if ($item === null || $depth > 2) {
+            return $needs;
+        }
+
+        foreach (self::lines(RecipeOwner::MenuItem, [$item->id]) as $line) {
+            $needs[$line->product_id] = Quantity::add($needs[$line->product_id] ?? 0, Quantity::normalize((float) $line->quantity * (float) $quantity));
+        }
+
+        foreach (self::lines(RecipeOwner::ModifierOption, $optionIds) as $line) {
+            $needs[$line->product_id] = Quantity::add($needs[$line->product_id] ?? 0, Quantity::normalize((float) $line->quantity * (float) $quantity));
+        }
+
+        if ($item->is_deal) {
+            foreach (DealItem::withoutGlobalScopes()->where('deal_id', $item->id)->with(['menuItem' => fn ($q) => $q->withoutGlobalScopes()])->get() as $part) {
+                foreach (self::needsFor($part->menuItem, [], (int) $part->quantity * $quantity, $depth + 1) as $productId => $qty) {
+                    $needs[$productId] = Quantity::add($needs[$productId] ?? 0, $qty);
+                }
+            }
+        }
+
+        return $needs;
+    }
+
+    /** @return array<int, int|float> product id => quantity for $quantity units of a finished product */
+    public static function needsForProduct(Product $product, int|float|string $quantity): array
+    {
+        $needs = [];
+
+        foreach (self::lines(RecipeOwner::Product, [$product->id]) as $line) {
+            $needs[$line->product_id] = Quantity::add($needs[$line->product_id] ?? 0, Quantity::normalize((float) $line->quantity * (float) $quantity));
+        }
+
+        return $needs;
+    }
+
+    /**
+     * Replaces a recipe: [{product_id, quantity}], blank rows dropped. An
+     * ingredient must be one of the shop's stock products, and a finished
+     * product can't be its own ingredient.
+     *
+     * @param  list<array{product_id?: mixed, quantity?: mixed}>  $rows
+     */
+    public static function save(int $shopId, RecipeOwner $owner, int $ownerId, array $rows): void
+    {
+        $clean = [];
+
+        foreach (array_values($rows) as $i => $row) {
+            if (blank($row['product_id'] ?? null) && blank($row['quantity'] ?? null)) {
+                continue;
+            }
+
+            $product = Product::withoutGlobalScopes()->where('shop_id', $shopId)->find((int) ($row['product_id'] ?? 0));
+
+            if ($product === null) {
+                throw ValidationException::withMessages(["recipe.{$i}.product_id" => 'Choose an ingredient from your stock.']);
+            }
+
+            if ($owner === RecipeOwner::Product && $product->id === $ownerId) {
+                throw ValidationException::withMessages(["recipe.{$i}.product_id" => 'A product can\'t be made from itself.']);
+            }
+
+            $quantity = $row['quantity'] ?? null;
+
+            if (! is_numeric($quantity) || Quantity::compare($quantity, 0) <= 0 || ! Quantity::fitsScale($quantity)) {
+                throw ValidationException::withMessages(["recipe.{$i}.quantity" => 'How much of '.$product->name.' does it take? Above zero, up to 3 decimals.']);
+            }
+
+            $clean[$product->id] = Quantity::add($clean[$product->id] ?? 0, Quantity::normalize($quantity));
+        }
+
+        RecipeLine::withoutGlobalScopes()->where('shop_id', $shopId)->where('recipeable_type', $owner->value)->where('recipeable_id', $ownerId)->delete();
+
+        foreach ($clean as $productId => $quantity) {
+            RecipeLine::create(['shop_id' => $shopId, 'recipeable_type' => $owner, 'recipeable_id' => $ownerId, 'product_id' => $productId, 'quantity' => $quantity]);
+        }
+    }
+
+    /**
+     * After CreateSale saved a bill: each menu line takes its recipe from
+     * stock, and keeps the exact cost of what was taken (line_cost) and that
+     * cost per unit (cost_price, for the per-item reports). A line with no
+     * recipe costs nothing and takes nothing.
+     */
+    public static function takeForSale(Sale $sale): void
+    {
+        $items = SaleItem::withoutGlobalScopes()->where('sale_id', $sale->id)->where('line_kind', SaleLineKind::Menu->value)->orderBy('id')->get();
+        $date = Carbon::parse($sale->created_at)->toDateString();
+
+        foreach ($items as $item) {
+            $orderItem = $item->food_order_item_id !== null ? FoodOrderItem::withoutGlobalScopes()->find($item->food_order_item_id) : null;
+            $menuItem = $item->menu_item_id !== null ? MenuItem::withoutGlobalScopes()->find($item->menu_item_id) : null;
+            $cost = 0.0;
+
+            foreach (self::needsFor($menuItem, $orderItem?->optionIds() ?? [], Quantity::normalize($item->quantity)) as $productId => $quantity) {
+                $cost += self::take((int) $productId, $quantity, $sale->shop_id, $date, ['sale_id' => $sale->id, 'sale_item_id' => $item->id]);
+            }
+
+            $cost = round($cost, 2);
+            $item->forceFill([
+                'line_cost' => $cost,
+                'cost_price' => (float) $item->quantity > 0 ? round($cost / (float) $item->quantity, 2) : 0,
+            ])->save();
+        }
+    }
+
+    /** CancelSale: what the bill took goes back to the batches it came from. Shortfalls were never taken. */
+    public static function giveBackForSale(Sale $sale): void
+    {
+        self::giveBack(FoodIngredientUse::withoutGlobalScopes()->where('sale_id', $sale->id)->where('shortfall', false)->get());
+    }
+
+    /**
+     * Takes $quantity of an ingredient from stock (what it holds; the rest is a
+     * shortfall), writing a use row per batch. Returns what was taken is worth.
+     *
+     * @param  array{sale_id?: int, sale_item_id?: int, production_run_id?: int}  $for
+     */
+    public static function take(int $productId, int|float $quantity, int $shopId, string $date, array $for): float
+    {
+        $product = Product::withoutGlobalScopes()->where('shop_id', $shopId)->whereKey($productId)->lockForUpdate()->first();
+
+        if ($product === null) {
+            return 0.0;
+        }
+
+        $available = Quantity::compare($product->stock_quantity, 0) > 0 ? Quantity::normalize($product->stock_quantity) : 0;
+        $taking = Quantity::compare($quantity, $available) > 0 ? $available : Quantity::normalize($quantity);
+        $short = Quantity::subtract($quantity, $taking);
+        $value = 0.0;
+
+        if (Quantity::compare($taking, 0) > 0) {
+            $batchesBefore = Quantity::sum(StockIn::withoutGlobalScopes()->where('product_id', $product->id)->where('status', '!=', RecordStatus::Cancelled->value)->pluck('quantity_remaining'));
+            $uncoveredBefore = Quantity::subtract($product->stock_quantity, $batchesBefore);
+
+            foreach (ConsumeStockFifo::handle($product, $taking) as $allocation) {
+                $cost = $allocation['cost_price'];
+
+                if ($allocation['stock_in_id'] !== null) {
+                    $after = StockIn::withoutGlobalScopes()->whereKey($allocation['stock_in_id'])->value('quantity_remaining');
+                    $worth = Quantity::money($cost ?? 0, Quantity::add($after, $allocation['quantity'])) - Quantity::money($cost ?? 0, $after);
+                } else {
+                    $worth = Quantity::money($cost ?? 0, $uncoveredBefore) - Quantity::money($cost ?? 0, Quantity::subtract($uncoveredBefore, $allocation['quantity']));
+                }
+
+                $worth = round($worth, 2);
+                $value += $worth;
+
+                FoodIngredientUse::create($for + [
+                    'shop_id' => $shopId,
+                    'product_id' => $product->id,
+                    'stock_in_id' => $allocation['stock_in_id'],
+                    'quantity' => $allocation['quantity'],
+                    'cost_price' => $cost,
+                    'used_on' => $date,
+                ]);
+            }
+
+            $product->decrement('stock_quantity', $taking);
+        }
+
+        if (Quantity::compare($short, 0) > 0) {
+            FoodIngredientUse::create($for + [
+                'shop_id' => $shopId,
+                'product_id' => $product->id,
+                'stock_in_id' => null,
+                'quantity' => $short,
+                'cost_price' => self::lastCost($product),
+                'shortfall' => true,
+                'used_on' => $date,
+            ]);
+        }
+
+        return round($value, 2);
+    }
+
+    /**
+     * Puts taken stock back to the exact batch (or the product's own stock) it
+     * came from, the RestoreStockFifo rule, and deletes the use rows.
+     *
+     * @param  iterable<FoodIngredientUse>  $uses
+     */
+    public static function giveBack(iterable $uses): void
+    {
+        foreach ($uses as $use) {
+            if ($use->stock_in_id !== null) {
+                StockIn::withoutGlobalScopes()->whereKey($use->stock_in_id)->lockForUpdate()->first()?->increment('quantity_remaining', Quantity::normalize($use->quantity));
+            }
+
+            Product::withoutGlobalScopes()->whereKey($use->product_id)->lockForUpdate()->first()?->increment('stock_quantity', Quantity::normalize($use->quantity));
+        }
+
+        foreach ($uses as $use) {
+            $use->delete();
+        }
+    }
+
+    /** The cost a shortfall is valued at: the newest batch's, else the product's own. */
+    public static function lastCost(Product $product): ?float
+    {
+        $cost = StockIn::withoutGlobalScopes()->where('product_id', $product->id)->where('status', '!=', RecordStatus::Cancelled->value)->whereNotNull('cost_price')->orderByDesc('stock_date')->orderByDesc('id')->value('cost_price');
+
+        return $cost !== null ? (float) $cost : ($product->cost_price !== null ? (float) $product->cost_price : null);
+    }
+
+    /** @param  list<int>  $ownerIds */
+    protected static function lines(RecipeOwner $owner, array $ownerIds): \Illuminate\Support\Collection
+    {
+        if ($ownerIds === []) {
+            return collect();
+        }
+
+        return RecipeLine::withoutGlobalScopes()->where('recipeable_type', $owner->value)->whereIn('recipeable_id', $ownerIds)->orderBy('id')->get();
+    }
+}

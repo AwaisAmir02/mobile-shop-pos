@@ -16,6 +16,13 @@ enum SaleLineKind: string
     case Membership = 'membership';
     /** A session taken out of a package bought earlier: no charge on this bill. */
     case Package = 'package';
+    /** A school fee on a fee voucher (Education group): a head for a month, for one child (student_id). */
+    case Fee = 'fee';
+    /**
+     * A menu item on a food bill (Food group), or a cake order: not stock itself; its recipe's
+     * ingredients are taken when it is billed (App\Actions\Recipes) and line_cost holds what they cost.
+     */
+    case Menu = 'menu';
 
     public function label(): string
     {
@@ -24,6 +31,8 @@ enum SaleLineKind: string
             self::Service => 'Service',
             self::Membership => 'Membership',
             self::Package => 'From package',
+            self::Fee => 'Fee',
+            self::Menu => 'Menu item',
         };
     }
 
@@ -33,7 +42,7 @@ enum SaleLineKind: string
         return $this === self::Product;
     }
 
-    /** Returned for money without restocking. Memberships and package sessions are undone by cancelling the sale. */
+    /** Returned for money without restocking. Memberships, package sessions and fees are undone by cancelling the sale (fees: by reissuing the voucher). */
     public function isReturnable(): bool
     {
         return $this === self::Product || $this === self::Service;

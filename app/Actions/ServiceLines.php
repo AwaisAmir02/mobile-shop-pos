@@ -28,8 +28,12 @@ use Illuminate\Validation\ValidationException;
  * the ledger read it with no special case. product_type carries the kind, so a
  * category breakdown can show "Services" beside the product categories.
  *
- * Input line: kind (service|membership|package), service_item_id, membership_plan_id,
- * membership_id (package), name, unit_price, quantity, discount, performed_by.
+ * Input line: kind (service|membership|package|fee|menu), service_item_id, membership_plan_id,
+ * membership_id (package), name, unit_price, quantity, discount, performed_by;
+ * a fee also student_id, fee_head_id, fee_period (App\Actions\FeeVouchers);
+ * a menu line (Food group, App\Actions\FoodOrders and CakeOrders) also
+ * menu_item_id and food_order_item_id. A menu line is the one kind that does
+ * take stock: its recipe, by App\Actions\Recipes after the bill is saved.
  */
 class ServiceLines
 {
@@ -57,6 +61,8 @@ class ServiceLines
                 SaleLineKind::Service => self::serviceRow($line, $shopId, $key),
                 SaleLineKind::Membership => self::membershipRow($line, $shopId, $customerId, $key, $quantity),
                 SaleLineKind::Package => self::packageRow($line, $shopId, $customerId, $saleDate, $key, $quantity),
+                SaleLineKind::Fee => self::feeRow($line, $shopId, $customerId, $key),
+                SaleLineKind::Menu => self::menuRow($line, $shopId, $key),
                 default => throw ValidationException::withMessages([$key => 'That line isn\'t a service, a membership or a package session.']),
             };
 
@@ -88,9 +94,13 @@ class ServiceLines
         return ['items' => $items, 'subtotal' => round($subtotal, 2)];
     }
 
-    /** After the sale and its lines are saved: memberships bought on it start. */
+    /** After the sale and its lines are saved: memberships bought on it start, and menu lines take their recipes. */
     public static function record(Sale $sale, string $saleDate): void
     {
+        if (SaleItem::withoutGlobalScopes()->where('sale_id', $sale->id)->where('line_kind', SaleLineKind::Menu->value)->exists()) {
+            Recipes::takeForSale($sale);
+        }
+
         $items = SaleItem::withoutGlobalScopes()->where('sale_id', $sale->id)->where('line_kind', SaleLineKind::Membership->value)->orderBy('id')->get();
 
         foreach ($items as $item) {
@@ -126,6 +136,12 @@ class ServiceLines
 
         Appointments::billCancelled($sale);
         JobCards::billCancelled($sale);
+        FeeVouchers::billCancelled($sale);
+        // Food group: the ingredients go back, the order opens again, a collected cake is ready again.
+        Recipes::giveBackForSale($sale);
+        FoodOrders::billCancelled($sale);
+        CakeOrders::billCancelled($sale);
+        CateringEvents::billCancelled($sale);
     }
 
     /** Whether the sale has any line that isn't goods. */
@@ -164,6 +180,68 @@ class ServiceLines
         }
 
         return round($total, 2);
+    }
+
+    /**
+     * A school fee (Education group, only from App\Actions\FeeVouchers): its
+     * name ("Tuition fee · Nov 2026", never the child's name), price, and the
+     * child, head and month it bills. The child must be one of this family's.
+     */
+    protected static function feeRow(array $line, int $shopId, ?int $customerId, string $key): array
+    {
+        $name = mb_substr(trim((string) ($line['name'] ?? '')), 0, 255);
+        $price = round((float) ($line['unit_price'] ?? 0), 2);
+        $studentId = ! empty($line['student_id']) ? (int) $line['student_id'] : null;
+
+        if ($name === '' || $price < 0) {
+            throw ValidationException::withMessages([$key => 'A fee needs a name and an amount.']);
+        }
+
+        if ($studentId !== null && ! \App\Models\Student::withoutGlobalScopes()->where('shop_id', $shopId)->where('customer_id', $customerId)->whereKey($studentId)->exists()) {
+            throw ValidationException::withMessages([$key => "That child isn't in this family."]);
+        }
+
+        return [
+            'product_name' => $name,
+            'service_item_id' => null,
+            'membership_plan_id' => null,
+            'membership_id' => null,
+            'unit_price' => $price,
+            'student_id' => $studentId,
+            'fee_head_id' => ! empty($line['fee_head_id']) ? (int) $line['fee_head_id'] : null,
+            'fee_period' => $line['fee_period'] ?? null,
+            'batch_id' => ! empty($line['batch_id']) ? (int) $line['batch_id'] : null,
+        ];
+    }
+
+    /**
+     * A menu item or a cake (Food group, only from FoodOrders and CakeOrders):
+     * its name with the add-ons chosen, its price, and the menu item and order
+     * line whose recipe Recipes takes once the bill is saved.
+     */
+    protected static function menuRow(array $line, int $shopId, string $key): array
+    {
+        $name = mb_substr(trim((string) ($line['name'] ?? '')), 0, 255);
+        $price = round((float) ($line['unit_price'] ?? 0), 2);
+        $menuItemId = ! empty($line['menu_item_id']) ? (int) $line['menu_item_id'] : null;
+
+        if ($name === '' || $price < 0) {
+            throw ValidationException::withMessages([$key => 'A menu line needs a name and a price.']);
+        }
+
+        if ($menuItemId !== null && ! \App\Models\MenuItem::withoutGlobalScopes()->where('shop_id', $shopId)->whereKey($menuItemId)->exists()) {
+            throw ValidationException::withMessages([$key => 'That item isn\'t on your menu.']);
+        }
+
+        return [
+            'product_name' => $name,
+            'service_item_id' => null,
+            'membership_plan_id' => null,
+            'membership_id' => null,
+            'unit_price' => $price,
+            'menu_item_id' => $menuItemId,
+            'food_order_item_id' => ! empty($line['food_order_item_id']) ? (int) $line['food_order_item_id'] : null,
+        ];
     }
 
     protected static function serviceRow(array $line, int $shopId, string $key): array

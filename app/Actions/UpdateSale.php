@@ -32,6 +32,11 @@ class UpdateSale
                 throw new \RuntimeException('A cancelled sale cannot be edited.');
             }
 
+            // A food bill's charges and recipe stock come from its order: billed again from there, not edited.
+            if ($sale->food_order_id !== null || $sale->source === \App\Enums\SaleSource::FoodOrder) {
+                throw ValidationException::withMessages(['lines' => 'This is a food bill, so it can\'t be edited here. Cancel it and bill the order again instead.']);
+            }
+
             // Services carry who did them, memberships and package sessions; an edit rebuilds every line.
             if (ServiceLines::on($sale)) {
                 throw ValidationException::withMessages(['lines' => 'This bill has services or memberships on it, so it can\'t be edited. Cancel it and ring it up again instead.']);

@@ -286,8 +286,9 @@ class MoneyFlow
                 $this->bucketFor($row->payment_method, $row->shop_account_id, null),
                 (float) $row->net_amount,
                 'sale',
-                'Courier payout CS-'.str_pad((string) $row->id, 6, '0', STR_PAD_LEFT),
-                ['courier-settlements.show', $row->id],
+                // Food group: the shop's own rider handing cash in is the same settlement, shown as theirs.
+                ($row->courier === \App\Enums\CourierKey::OwnRider->value ? 'Rider cash handed in CS-' : 'Courier payout CS-').str_pad((string) $row->id, 6, '0', STR_PAD_LEFT),
+                $row->courier === \App\Enums\CourierKey::OwnRider->value ? ['riders.index', null] : ['courier-settlements.show', $row->id],
                 $row->id,
             ))->all();
     }

@@ -47,9 +47,19 @@ Route::middleware('throttle:site')->group(function () {
 
 // A customer's own ledger at a private link (no login), and paying it with the shop's own JazzCash.
 Route::get('k/{token}', [\App\Http\Controllers\CustomerLedgerController::class, 'show'])->middleware('throttle:60,1')->name('customer-ledger.show');
+// Food group P2: a table's QR ordering page. No login; the code scopes it to one table (GuestOrders).
+Route::get('t/{token}', [\App\Http\Controllers\TableOrderController::class, 'show'])->where('token', '[A-Za-z0-9]{20,40}')->middleware('throttle:60,1')->name('table-order.show');
+Route::post('t/{token}/order', [\App\Http\Controllers\TableOrderController::class, 'order'])->where('token', '[A-Za-z0-9]{20,40}')->middleware('throttle:10,1')->name('table-order.order');
 Route::post('k/{token}/pay', [\App\Http\Controllers\CustomerLedgerController::class, 'pay'])->middleware('throttle:10,1')->name('customer-ledger.pay');
+// Education group: a parent opens their child's attendance with a code sent to the family's phone (App\Support\ParentAccess).
+Route::post('k/{token}/code', [\App\Http\Controllers\CustomerLedgerController::class, 'parentCode'])->middleware('throttle:5,1')->name('customer-ledger.parent-code');
+Route::post('k/{token}/verify', [\App\Http\Controllers\CustomerLedgerController::class, 'parentVerify'])->middleware('throttle:10,1')->name('customer-ledger.parent-verify');
+Route::get('k/{token}/report-card/{exam}/{student}', [\App\Http\Controllers\CustomerLedgerController::class, 'reportCard'])->whereNumber(['exam', 'student'])->middleware('throttle:20,1')->name('customer-ledger.report-card');
 // O9: the own-website API's developer docs (docs/channel-api-v1.md), public so a shop's developer can work alone.
 Route::get('developers/store-api', fn () => view('developers.store-api', ['html' => \Illuminate\Support\Str::markdown(file_get_contents(base_path('docs/channel-api-v1.md')), ['html_input' => 'escape', 'allow_unsafe_links' => false])]))->name('developers.store-api');
+// The developer guide's share link for one own-website connection: no token or secret on it, a test order button.
+Route::get('developers/website/{token}', [\App\Http\Controllers\DeveloperGuideController::class, 'show'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('developers.website');
+Route::post('developers/website/{token}/test-order', [\App\Http\Controllers\DeveloperGuideController::class, 'testOrder'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:3,10')->name('developers.website.test-order');
 // O7: one order's JazzCash link; O8: a delivered parcel's feedback page. Token-only, like /k/.
 Route::get('o/{token}', [\App\Http\Controllers\OrderPaymentController::class, 'show'])->middleware('throttle:60,1')->name('order-payment.show');
 Route::post('o/{token}/pay', [\App\Http\Controllers\OrderPaymentController::class, 'pay'])->middleware('throttle:10,1')->name('order-payment.pay');
@@ -207,6 +217,69 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('job-cards', 'job-cards.index')->name('job-cards.index')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('job-cards/create', 'job-cards.create')->name('job-cards.create')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('job-cards/{jobCard}', 'job-cards.show')->name('job-cards.show')->whereNumber('jobCard')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
+
+        // Education group: shop.tool 404s unless the shop is a school, college or academy (App\Enums\EducationTool).
+        // A teacher limited to their own classes is narrowed further inside each screen (App\Support\ClassScope).
+        Volt::route('students', 'students.index')->name('students.index')->middleware(['shop.access:students', 'shop.tool:students']);
+        Volt::route('students/{student}', 'students.show')->name('students.show')->whereNumber('student')->middleware(['shop.access:students', 'shop.tool:students']);
+        Volt::route('classes', 'classes.index')->name('classes.index')->middleware(['shop.access:students', 'shop.tool:students']);
+        Volt::route('families/{customer}', 'families.show')->name('families.show')->whereNumber('customer')->middleware(['shop.access:students,fee-vouchers,fee-setup', 'shop.tool:students']);
+        Volt::route('student-attendance', 'student-attendance.index')->name('student-attendance.index')->middleware(['shop.access:student-attendance', 'shop.tool:student_attendance']);
+        Volt::route('fee-vouchers', 'fee-vouchers.index')->name('fee-vouchers.index')->middleware(['shop.access:fee-vouchers,fee-setup', 'shop.tool:fees']);
+        Volt::route('fee-vouchers/{voucher}', 'fee-vouchers.show')->name('fee-vouchers.show')->whereNumber('voucher')->middleware(['shop.access:fee-vouchers,fee-setup', 'shop.tool:fees']);
+        Volt::route('fee-setup', 'fee-setup.index')->name('fee-setup.index')->middleware(['shop.access:fee-setup', 'shop.tool:fees']);
+        // A student's photo: private (the local disk), only for the school's own staff who may see that student.
+        Route::get('students/{student}/photo', function (\App\Models\Student $student) {
+            abort_unless($student->shop_id === auth()->user()->shop_id && \App\Support\ClassScope::allows(auth()->user(), $student->class_section_id), 404);
+            $disk = \Illuminate\Support\Facades\Storage::disk(\App\Actions\Students::PHOTO_DISK);
+            abort_if($student->photo_path === null || ! $disk->exists($student->photo_path), 404);
+
+            return $disk->response($student->photo_path, 'student-'.$student->admission_no.'.'.pathinfo($student->photo_path, PATHINFO_EXTENSION), ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
+        })->name('students.photo')->whereNumber('student')->middleware(['shop.access:students', 'shop.tool:students']);
+        // Education P2: ID cards and certificates (PDFs, App\Services\*PdfService), exams, timetable, transport, batches.
+        Route::get('students/{student}/id-card', function (\App\Models\Student $student, \App\Services\StudentCardPdfService $cards) {
+            abort_unless($student->shop_id === auth()->user()->shop_id && \App\Support\ClassScope::allows(auth()->user(), $student->class_section_id), 404);
+
+            return $cards->download($student);
+        })->name('students.id-card')->whereNumber('student')->middleware(['shop.access:students', 'shop.tool:students']);
+        Route::get('student-certificates/{certificate}', function (\App\Models\StudentCertificate $certificate, \App\Services\StudentCertificatePdfService $pdf) {
+            abort_unless($certificate->shop_id === auth()->user()->shop_id, 404);
+            abort_if(\App\Support\ClassScope::limited(auth()->user()), 403);
+
+            return $pdf->download($certificate);
+        })->name('students.certificate')->whereNumber('certificate')->middleware(['shop.access:students', 'shop.tool:students']);
+        Volt::route('exams', 'exams.index')->name('exams.index')->middleware(['shop.access:exams', 'shop.tool:exams']);
+        Volt::route('exams/{exam}', 'exams.show')->name('exams.show')->whereNumber('exam')->middleware(['shop.access:exams', 'shop.tool:exams']);
+        Volt::route('timetable', 'timetable.index')->name('timetable.index')->middleware(['shop.access:timetable', 'shop.tool:timetable']);
+        Volt::route('transport', 'transport.index')->name('transport.index')->middleware(['shop.access:transport', 'shop.tool:transport']);
+        Volt::route('batches', 'batches.index')->name('batches.index')->middleware(['shop.access:batches', 'shop.tool:batches']);
+
+        // Food group P1: orders and the floor, the kitchen, the menu, setup, riders, bakery production and cake orders.
+        Volt::route('food-orders', 'food-orders.index')->name('food-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:food_orders']);
+        Volt::route('food-orders/{order}', 'food-orders.show')->name('food-orders.show')->whereNumber('order')->middleware(['shop.access:food-orders', 'shop.tool:food_orders']);
+        // Printed from the browser (App\Services\FoodPrintService): a kitchen ticket and an 80mm bill.
+        Route::get('food-orders/{order}/kot/{kot}', fn (\App\Models\FoodOrder $order, int $kot, \App\Services\FoodPrintService $print) => $print->kot($order, $kot))
+            ->name('food-orders.kot')->whereNumber(['order', 'kot'])->middleware(['shop.access:food-orders,kitchen', 'shop.tool:food_orders']);
+        Route::get('food-orders/receipt/{sale}', fn (\App\Models\Sale $sale, \App\Services\FoodPrintService $print) => $print->receipt($sale))
+            ->name('food-orders.receipt')->whereNumber('sale')->middleware(['shop.access:food-orders', 'shop.tool:food_orders']);
+        Volt::route('kitchen', 'kitchen.index')->name('kitchen.index')->middleware(['shop.access:kitchen', 'shop.tool:kitchen']);
+        Volt::route('menu', 'menu.index')->name('menu.index')->middleware(['shop.access:menu', 'shop.tool:menu']);
+        Volt::route('food-setup', 'food-setup.index')->name('food-setup.index')->middleware(['shop.access:settings', 'shop.tool:food_orders']);
+        Volt::route('riders', 'riders.index')->name('riders.index')->middleware(['shop.access:food-orders', 'shop.tool:riders']);
+        Volt::route('production', 'production.index')->name('production.index')->middleware(['shop.access:production', 'shop.tool:production']);
+        Volt::route('cake-orders', 'cake-orders.index')->name('cake-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:cake_orders']);
+        Volt::route('food-reports', 'food-reports.index')->name('food-reports.index')->middleware(['shop.access:reports', 'shop.tool:food_orders']);
+
+        // Food group P2: catering, reservations, printers, delivery platforms, the table QR posters.
+        Volt::route('catering', 'catering.index')->name('catering.index')->middleware(['shop.access:catering', 'shop.tool:catering']);
+        Volt::route('catering/{event}', 'catering.show')->name('catering.show')->whereNumber('event')->middleware(['shop.access:catering', 'shop.tool:catering']);
+        Route::get('catering/{event}/quote', fn (\App\Models\CateringEvent $event, \App\Services\CateringQuotePdfService $quotes) => $quotes->download($event))
+            ->name('catering.quote')->whereNumber('event')->middleware(['shop.access:catering', 'shop.tool:catering']);
+        Volt::route('reservations', 'reservations.index')->name('reservations.index')->middleware(['shop.access:food-orders', 'shop.tool:reservations']);
+        Volt::route('printers', 'printers.index')->name('printers.index')->middleware(['shop.access:settings', 'shop.tool:food_orders']);
+        Volt::route('platform-orders', 'platform-orders.index')->name('platform-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:platforms']);
+        Route::get('food-setup/tables/{table}/qr', fn (\App\Models\DiningTable $table, \App\Services\TableQrPdfService $posters) => $posters->download($table))
+            ->name('food-setup.table-qr')->whereNumber('table')->middleware(['shop.access:settings', 'shop.tool:qr_ordering']);
 
         Volt::route('balance-loads', 'balance-loads.create')->name('balance-loads.index')->middleware('shop.access:balance-loads');
         Volt::route('balance-loads/history', 'balance-loads.history')->name('balance-loads.history')->middleware('shop.access:balance-loads');

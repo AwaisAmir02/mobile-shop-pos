@@ -42,7 +42,7 @@ class StoreWebhookController extends Controller
             return StoreApiController::error('connection_paused', 'This connection is paused. Stop selling until it resumes.', 403);
         }
 
-        $validator = Validator::make($data, StoreOrders::rules($data));
+        $validator = StoreOrders::validator($connection, $data);
 
         if ($validator->fails()) {
             return $this->invalid($validator->errors()->toArray());

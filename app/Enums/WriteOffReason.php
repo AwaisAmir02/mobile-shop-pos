@@ -9,6 +9,10 @@ enum WriteOffReason: string
     case Lost = 'lost';
     case CountCorrection = 'count_correction';
     case Other = 'other';
+    // Food group: kept apart so food cost reads them separately. Offered only to food shops (offeredTo).
+    case Wastage = 'wastage';
+    case StaffMeal = 'staff_meal';
+    case Complimentary = 'complimentary';
 
     public function label(): string
     {
@@ -18,6 +22,22 @@ enum WriteOffReason: string
             self::Lost => 'Lost or stolen',
             self::CountCorrection => 'Count correction',
             self::Other => 'Other',
+            self::Wastage => 'Kitchen wastage',
+            self::StaffMeal => 'Staff meal',
+            self::Complimentary => 'Given free (complimentary)',
         };
+    }
+
+    /**
+     * The reasons a shop picks from: the food ones only for a food business,
+     * so every other shop's write-off form is as it was.
+     *
+     * @return list<self>
+     */
+    public static function offeredTo(?\App\Models\Shop $shop): array
+    {
+        $food = [self::Wastage, self::StaffMeal, self::Complimentary];
+
+        return $shop?->isFood() ? self::cases() : array_values(array_filter(self::cases(), fn (self $reason) => ! in_array($reason, $food, true)));
     }
 }

@@ -98,13 +98,16 @@ class Entitlements
                 ->selectRaw('COUNT(*) - COUNT(product_group_id) + COUNT(DISTINCT product_group_id) as aggregate')
                 ->value('aggregate'),
             LimitKey::StaffUsers => User::where('shop_id', $shop->id)->where('is_owner', false)->where('is_active', true)->count(),
-            LimitKey::SalesPerMonth => Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->where('status', '!=', SaleStatus::Cancelled->value)->whereBetween('created_at', [$start, $end])->count(),
+            // A school's fee vouchers don't count: they are its monthly bills, not counter sales (owner, 2026-11-28).
+            // Nor do a food business's bills (owner, 2026-11-28): a kitchen makes hundreds a day.
+            LimitKey::SalesPerMonth => $shop->isFood() ? 0 : Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->where('status', '!=', SaleStatus::Cancelled->value)->where('source', '!=', \App\Enums\SaleSource::FeeVoucher->value)->whereBetween('created_at', [$start, $end])->count(),
             LimitKey::WhatsAppMessagesPerMonth => CustomerNotification::withoutGlobalScopes()->where('shop_id', $shop->id)->where('status', NotificationStatus::Sent->value)->whereBetween('created_at', [$start, $end])->count(),
             LimitKey::Branches => Branch::withoutGlobalScopes()->where('shop_id', $shop->id)->whereNull('archived_at')->count(),
             // Orders the customer placed (Confirm tapped) this month, whatever the shop did with them.
             LimitKey::WhatsAppOrdersPerMonth => WhatsAppOrder::withoutGlobalScopes()->where('shop_id', $shop->id)->whereBetween('submitted_at', [$start, $end])->count(),
             // Accepted, not received: an order the customer already bought is always stored.
-            LimitKey::OnlineOrdersPerMonth => StoreOrder::withoutGlobalScopes()->where('shop_id', $shop->id)->where('status', StoreOrderStatus::Accepted->value)->whereBetween('decided_at', [$start, $end])->count(),
+            // A food business's platform orders don't count either (Food group P2).
+            LimitKey::OnlineOrdersPerMonth => $shop->isFood() ? 0 : StoreOrder::withoutGlobalScopes()->where('shop_id', $shop->id)->where('status', StoreOrderStatus::Accepted->value)->whereBetween('decided_at', [$start, $end])->count(),
             LimitKey::MarketingPostsPerMonth => MarketingPost::withoutGlobalScopes()->where('shop_id', $shop->id)->where('kind', '!=', PostKind::QrCode->value)->whereBetween('created_at', [$start, $end])->count(),
         };
     }

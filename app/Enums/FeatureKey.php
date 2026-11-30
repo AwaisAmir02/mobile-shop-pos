@@ -20,9 +20,11 @@ enum FeatureKey: string
     case Ledger = 'ledger';
     case OnlineStore = 'online_store';
     case Couriers = 'couriers';
+    /** Schools: exam results sent to parents on WhatsApp automatically when published (otherwise by a button). */
+    case ResultAlerts = 'result_alerts';
 
     /** The order of the switches on the admin shop page; a case not listed goes last. */
-    protected const ADMIN_ORDER = [self::Barcode, self::Variants, self::MeasuredUnits, self::ExpiryTracking, self::PurchaseOrders, self::Payroll, self::Ledger, self::Branding, self::Services, self::WhatsAppOrdering, self::WhatsAppMessaging, self::OnlineStore, self::Couriers, self::Social, self::Ads];
+    protected const ADMIN_ORDER = [self::Barcode, self::Variants, self::MeasuredUnits, self::ExpiryTracking, self::PurchaseOrders, self::Payroll, self::Ledger, self::Branding, self::Services, self::WhatsAppOrdering, self::WhatsAppMessaging, self::OnlineStore, self::Couriers, self::ResultAlerts, self::Social, self::Ads];
 
     /**
      * Whether plans and add-ons decide this feature. One that isn't is free
@@ -49,7 +51,7 @@ enum FeatureKey: string
      */
     public static function pricingOrder(): array
     {
-        $order = [self::WhatsAppOrdering, self::WhatsAppMessaging, self::Social, self::Ads, self::OnlineStore, self::Couriers, self::PurchaseOrders, self::Payroll, self::Services, self::Barcode, self::Import, self::Branding];
+        $order = [self::WhatsAppOrdering, self::WhatsAppMessaging, self::Social, self::Ads, self::OnlineStore, self::Couriers, self::PurchaseOrders, self::Payroll, self::Services, self::Barcode, self::Import, self::Branding, self::ResultAlerts];
 
         return collect(self::planCases())
             ->sortBy(fn (self $feature) => ($position = array_search($feature, $order, true)) === false ? PHP_INT_MAX : $position)
@@ -76,6 +78,7 @@ enum FeatureKey: string
             self::Ledger => 'Double-entry ledger',
             self::OnlineStore => 'Online store connection',
             self::Couriers => 'Courier booking',
+            self::ResultAlerts => 'Automatic exam results on WhatsApp',
         };
     }
 
@@ -124,6 +127,7 @@ enum FeatureKey: string
             self::Payroll => ['Payroll', 'Staff records, salary advances, monthly payslips and payslip PDFs. Paid salaries appear in Expenses. When off, history stays readable and no new payroll can be run.', 'Payroll'],
             self::Ledger => ['Double-Entry Ledger', 'Posts the shop\'s records to a journal for a Trial Balance. Existing screens, dues and reports are unaffected. Off by default. Turning it off freezes the ledger read-only, and restarting needs a new setup.', 'Double-entry ledger'],
             self::Couriers => ['Courier Booking', 'Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked.', 'Courier booking'],
+            self::ResultAlerts => ['Automatic Exam Results', "Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead.", 'Automatic exam results'],
             self::OnlineStore => ['Online Store', 'Lets the shop connect its own online store through the API: publish products and live stock, and receive orders. When off, connections pause and the store is told to stop selling. Stock and sales are unaffected.', 'Online store'],
         };
 

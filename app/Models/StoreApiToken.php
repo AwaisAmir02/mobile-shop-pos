@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Only a hash is kept, so a token is shown once and can't be recovered from a leaked database or backup. */
 class StoreApiToken extends Model
 {
-    public const SCOPES = ['catalog:read', 'inventory:read', 'orders:read'];
+    public const SCOPES = ['catalog:read', 'inventory:read', 'orders:read', 'menu:read'];
 
     protected $fillable = [
         'store_connection_id',

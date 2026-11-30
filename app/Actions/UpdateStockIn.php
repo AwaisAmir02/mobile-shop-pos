@@ -25,6 +25,10 @@ class UpdateStockIn
                 throw new \RuntimeException('A cancelled stock-in entry cannot be edited.');
             }
 
+            if ($entry->production_run_id !== null) {
+                throw ValidationException::withMessages(['quantity' => 'This stock was made in-house, so it can\'t be edited here. Undo it from Production and record it again.']);
+            }
+
             if (Buybacks::forStockIn($entry->id)) {
                 throw ValidationException::withMessages(['quantity' => 'This stock is a used phone bought from a customer, so it can\'t be edited here. Cancel the buyback and record it again.']);
             }

@@ -57,7 +57,7 @@ class ProfitReport implements ScreenReport
         $discounts = $this->salesInRange(Sale::query())->pluck('discount_amount', 'id');
 
         $perSale = $this->query()
-            ->selectRaw('sale_id, SUM(line_total) as lines_total, SUM(CASE WHEN cost_price IS NULL THEN 0 ELSE line_total END) as costed_total, SUM(CASE WHEN cost_price IS NULL THEN 0 ELSE ROUND(cost_price * quantity, 2) END) as cogs, SUM(CASE WHEN cost_price IS NULL THEN 1 ELSE 0 END) as no_cost_lines')
+            ->selectRaw('sale_id, SUM(line_total) as lines_total, SUM(CASE WHEN cost_price IS NULL THEN 0 ELSE line_total END) as costed_total, SUM(CASE WHEN cost_price IS NULL THEN 0 ELSE COALESCE(line_cost, ROUND(cost_price * quantity, 2)) END) as cogs, SUM(CASE WHEN cost_price IS NULL THEN 1 ELSE 0 END) as no_cost_lines')
             ->groupBy('sale_id')
             ->toBase()
             ->get();
@@ -83,6 +83,12 @@ class ProfitReport implements ScreenReport
         // and keeps Sales Revenue equal to the sum of sales.total.
         $deliveryCharges = round((float) $this->salesInRange(Sale::query())->sum('delivery_charge'), 2);
         $costedRevenue += $deliveryCharges;
+
+        // Food group: a service charge is earned the same way; sales tax worked out of tax-inclusive
+        // prices is in the lines but isn't the shop's. Tax added on top and tips were never in the lines.
+        $serviceCharges = round((float) $this->salesInRange(Sale::query())->sum('service_charge'), 2);
+        $inclusiveTax = round((float) $this->salesInRange(Sale::query())->where('tax_inclusive', true)->sum('tax_amount'), 2);
+        $costedRevenue += $serviceCharges - $inclusiveTax;
 
         // Returns count on the day the goods came back: their value comes off
         // revenue and the cost they were sold at comes off cost of goods.
@@ -161,7 +167,7 @@ class ProfitReport implements ScreenReport
     public function byProduct(): array
     {
         return $this->query()
-            ->selectRaw('product_id, product_name, unit, SUM(quantity) as quantity_sold, SUM(line_total) as sales, SUM(CASE WHEN cost_price IS NULL THEN 0 ELSE line_total END) as costed_sales, SUM(CASE WHEN cost_price IS NULL THEN 0 ELSE ROUND(cost_price * quantity, 2) END) as cogs, SUM(CASE WHEN cost_price IS NULL THEN 1 ELSE 0 END) as no_cost_lines')
+            ->selectRaw('product_id, product_name, unit, SUM(quantity) as quantity_sold, SUM(line_total) as sales, SUM(CASE WHEN cost_price IS NULL THEN 0 ELSE line_total END) as costed_sales, SUM(CASE WHEN cost_price IS NULL THEN 0 ELSE COALESCE(line_cost, ROUND(cost_price * quantity, 2)) END) as cogs, SUM(CASE WHEN cost_price IS NULL THEN 1 ELSE 0 END) as no_cost_lines')
             ->groupBy('product_id', 'product_name', 'unit')
             ->toBase()
             ->get()

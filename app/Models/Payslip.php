@@ -39,6 +39,8 @@ class Payslip extends Model
         'advance_recovery',
         'salary_cost',
         'net_pay',
+        // Food group: the part of net pay that is tips (paid from Tips Owed to Staff, not a salary cost).
+        'tips_paid',
         'status',
         'active_marker',
         'paid_on',
@@ -49,7 +51,7 @@ class Payslip extends Model
         'cancel_reason',
     ];
 
-    protected $attributes = ['status' => 'draft', 'active_marker' => 1];
+    protected $attributes = ['status' => 'draft', 'active_marker' => 1, 'tips_paid' => 0];
 
     public static function bootBelongsToBranch(): void {}
 
@@ -67,6 +69,7 @@ class Payslip extends Model
             'advance_recovery' => 'decimal:2',
             'salary_cost' => 'decimal:2',
             'net_pay' => 'decimal:2',
+            'tips_paid' => 'decimal:2',
             'status' => PayslipStatus::class,
             'paid_on' => 'date',
             'cancelled_at' => 'datetime',

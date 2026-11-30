@@ -22,6 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('api')->group(base_path('routes/store-webhooks.php'));
             // Fingerprint devices (ADMS): fixed paths at the site root, stateless.
             Route::middleware('api')->group(base_path('routes/iclock.php'));
+            // The kitchen print agent (Food group P2): it calls out with its token, stateless.
+            Route::middleware('api')->group(base_path('routes/print-agent.php'));
+            // The shop's own website: its public feed and the hosted order page, stateless so any site can use them.
+            Route::middleware('api')->group(base_path('routes/website.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

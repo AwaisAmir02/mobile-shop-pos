@@ -59,6 +59,7 @@ class LedgerSources
         'courier_settlement' => ['model' => \App\Models\CourierSettlement::class, 'builder' => Builders\CourierSettlementBuilder::class],
         'customer_deposit' => ['model' => \App\Models\CustomerDeposit::class, 'builder' => Builders\CustomerDepositBuilder::class],
         'gift_voucher' => ['model' => \App\Models\GiftVoucher::class, 'builder' => Builders\GiftVoucherBuilder::class],
+        'production_run' => ['model' => \App\Models\ProductionRun::class, 'builder' => Builders\ProductionRunBuilder::class],
     ];
 
     /** @var array<class-string<Model>, array{0: string, 1: string}> child model => [document key, foreign key] */

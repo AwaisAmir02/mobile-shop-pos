@@ -40,21 +40,23 @@ class BusinessGroupPickerTest extends TestCase
         return User::where('email', $email)->sole()->shop;
     }
 
-    public function test_step_one_offers_exactly_the_four_built_groups(): void
+    public function test_step_one_offers_exactly_the_six_built_groups(): void
     {
-        $this->assertSame(['retail', 'wholesale', 'online', 'service_trades'], array_map(fn ($g) => $g->value, BusinessGroup::cases()));
+        $this->assertSame(['retail', 'wholesale', 'online', 'service_trades', 'education', 'food'], array_map(fn ($g) => $g->value, BusinessGroup::cases()));
 
         $html = Livewire::test('signup.form')->html();
 
-        $this->assertSame(4, substr_count($html, 'data-business-group='));
+        $this->assertSame(6, substr_count($html, 'data-business-group='));
         $this->assertStringContainsString('Services &amp; appointments', $html);
+        $this->assertStringContainsString('Schools &amp; academies', $html);
+        $this->assertStringContainsString('Food &amp; restaurants', $html);
         $this->assertStringContainsString('What kind of business are you?', $html);
         $this->assertStringContainsString('Shops (Retail)', $html);
         $this->assertStringContainsString('Wholesale / Distribution', $html);
         $this->assertStringContainsString('Online seller', $html);
         $this->assertSame(0, substr_count($html, 'data-business-type='), 'Sub-types appear only after a group is picked.');
 
-        foreach (['Bakery', 'Food', 'Education', 'Services', 'Company'] as $hidden) {
+        foreach (['Bakery', 'Services', 'Company'] as $hidden) {
             $this->assertStringNotContainsString('data-business-group="'.strtolower($hidden).'"', $html);
         }
         $this->assertStringNotContainsString('Bakery &amp; sweets', $html);
@@ -108,12 +110,13 @@ class BusinessGroupPickerTest extends TestCase
         $component = Livewire::test('signup.form');
         $this->travel(5)->seconds();
 
-        foreach (['bakery', 'online_seller'] as $legacy) {
+        // Bakery is offered again, in the Food group (2026-11-28); the catch-all online seller is still retired.
+        foreach (['online_seller'] as $legacy) {
             $this->fill($component)->set('businessCategory', $legacy)->call('submit')->assertHasErrors(['businessCategory' => 'in']);
         }
 
         session([\App\Http\Controllers\Auth\SocialLoginController::PENDING_KEY => ['provider' => 'google', 'provider_user_id' => 'g-1', 'email' => 'sana@example.pk', 'name' => 'Sana']]);
-        Livewire::test('signup.complete')->set('shopName', 'Sweet Bites')->set('businessCategory', 'bakery')->set('phone', '0321 5556667')
+        Livewire::test('signup.complete')->set('shopName', 'Sweet Bites')->set('businessCategory', 'online_seller')->set('phone', '0321 5556667')
             ->call('submit')->assertHasErrors(['businessCategory' => 'in']);
 
         Mail::assertNothingSent();
@@ -134,7 +137,7 @@ class BusinessGroupPickerTest extends TestCase
             }
         }
 
-        $this->assertSame(16, $n);
+        $this->assertSame(23, $n);
     }
 
     public function test_the_google_completion_page_uses_the_same_picker(): void
@@ -142,7 +145,7 @@ class BusinessGroupPickerTest extends TestCase
         session([\App\Http\Controllers\Auth\SocialLoginController::PENDING_KEY => ['provider' => 'google', 'provider_user_id' => 'g-1', 'email' => 'sana@example.pk', 'name' => 'Sana']]);
 
         $component = Livewire::test('signup.complete');
-        $this->assertSame(4, substr_count($component->html(), 'data-business-group='));
+        $this->assertSame(6, substr_count($component->html(), 'data-business-group='));
 
         $component->set('shopName', 'Sana Traders')->set('businessGroup', 'wholesale')->set('businessCategory', 'trader')->set('phone', '0321 5556667')
             ->call('submit')->assertHasNoErrors();
@@ -152,12 +155,14 @@ class BusinessGroupPickerTest extends TestCase
 
     public function test_shops_on_a_retired_sub_type_still_work(): void
     {
-        $shop = Shop::create(['name' => 'Old Bakery', 'business_category' => 'bakery']);
+        $shop = Shop::create(['name' => 'Old Online Seller', 'business_category' => 'online_seller']);
         $owner = User::factory()->create(['shop_id' => $shop->id]);
 
-        $this->assertNull(BusinessCategory::Bakery->group());
+        $this->assertNull(BusinessCategory::OnlineSeller->group());
+        // A shop that already was a bakery is a bakery in the Food group now.
+        $this->assertSame(BusinessGroup::Food, BusinessCategory::Bakery->group());
         $this->actingAs($owner);
-        Livewire::test('settings.modules')->assertSee('Bakery & sweets');
+        Livewire::test('settings.modules')->assertSee('Online seller (Daraz / social media)');
     }
 
     public function test_both_signup_password_fields_have_a_show_hide_button(): void

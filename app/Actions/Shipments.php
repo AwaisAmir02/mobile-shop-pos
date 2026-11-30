@@ -230,15 +230,18 @@ class Shipments
         }
 
         $sale->loadMissing('items');
+        // Daraz, or a delivery platform (Food group P2): whoever holds the money until the payout.
+        $driver = \App\Models\StoreConnection::withoutGlobalScopes()->find($order->store_connection_id)?->driver;
+        $courier = $driver?->courierKey() ?? CourierKey::Daraz;
 
         return Shipment::create([
             'shop_id' => $sale->shop_id,
             'courier_connection_id' => null,
-            'courier' => CourierKey::Daraz,
+            'courier' => $courier,
             'sale_id' => $sale->id,
             'store_order_id' => $order->id,
             'reference' => $sale->invoiceNumber(),
-            'consignee_name' => mb_substr((string) ($order->customer_name ?: 'Daraz buyer'), 0, 100),
+            'consignee_name' => mb_substr((string) ($order->customer_name ?: $courier->label().' buyer'), 0, 100),
             'consignee_phone' => mb_substr(self::localPhone((string) $order->customer_phone), 0, 20),
             'consignee_address' => mb_substr((string) $order->delivery_address, 0, 300),
             'city' => mb_substr((string) $order->delivery_area, 0, 60),
@@ -250,7 +253,7 @@ class Shipments
             'description' => mb_substr($sale->items->pluck('product_name')->unique()->take(3)->implode(', '), 0, 250),
             'tracking_number' => mb_substr($order->external_order_id, 0, 60),
             'status' => ShipmentStatus::InTransit,
-            'courier_status' => 'With Daraz',
+            'courier_status' => 'With '.$courier->label(),
             'events' => [],
             'booked_by' => $userId,
             'booked_at' => now(),

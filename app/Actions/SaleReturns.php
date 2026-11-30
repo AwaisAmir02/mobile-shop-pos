@@ -203,6 +203,11 @@ class SaleReturns
                 throw ValidationException::withMessages(['lines' => 'A cancelled sale can\'t have returns.']);
             }
 
+            // Food is eaten, not returned; a refund would also leave its service charge and tax behind.
+            if ($sale->source === \App\Enums\SaleSource::FoodOrder) {
+                throw ValidationException::withMessages(['lines' => 'This is a food bill: take it back by cancelling the bill (its ingredients go back to stock) instead of a return.']);
+            }
+
             $shop = Shop::findOrFail($sale->shop_id);
             $date = $returnDate ?: BatchExpiry::today();
 

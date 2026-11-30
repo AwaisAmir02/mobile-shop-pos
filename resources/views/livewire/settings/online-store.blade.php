@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\StoreConnections;
+use App\Actions\WebsiteOrders;
+use App\Models\MenuItem;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Product;
 use App\Models\ShopAccount;
@@ -45,12 +47,12 @@ new class extends Component
 
     public function mount(): void
     {
-        $this->select(StoreConnection::notRemoved()->ownApi()->orderBy('id')->value('id'));
+        $this->select(StoreConnection::ownWebsite()->orderBy('id')->value('id'));
     }
 
     public function select(?int $id): void
     {
-        $connection = $id === null ? null : StoreConnection::notRemoved()->ownApi()->find($id);
+        $connection = $id === null ? null : StoreConnection::ownWebsite()->find($id);
 
         $this->selectedId = $connection?->id;
         $this->safetyBuffer = $connection?->safety_buffer ?? 0;
@@ -62,7 +64,7 @@ new class extends Component
 
     protected function selected(): StoreConnection
     {
-        return StoreConnection::notRemoved()->ownApi()->findOrFail($this->selectedId);
+        return StoreConnection::ownWebsite()->findOrFail($this->selectedId);
     }
 
     public function updatedSearch(): void
@@ -118,7 +120,7 @@ new class extends Component
     {
         StoreConnections::remove($this->selected());
         $this->hideCredentials();
-        $this->select(StoreConnection::notRemoved()->ownApi()->orderBy('id')->value('id'));
+        $this->select(StoreConnection::ownWebsite()->orderBy('id')->value('id'));
         $this->toastSuccess('Connection removed. Its token no longer works.');
     }
 
@@ -184,9 +186,51 @@ new class extends Component
         }
     }
 
+    public function turnOnFeed(): void
+    {
+        StoreConnections::setFeed($this->selected(), true);
+        $this->toastSuccess('Public feed on. Its address goes in your website\'s page.');
+    }
+
+    public function turnOffFeed(): void
+    {
+        StoreConnections::setFeed($this->selected(), false);
+        $this->toastSuccess('Public feed and order page off.');
+    }
+
+    public function newFeedKey(): void
+    {
+        StoreConnections::newFeedKey($this->selected());
+        $this->toastSuccess('New feed key. The old addresses have stopped working: update your website.');
+    }
+
+    public function setOrderPage(bool $on): void
+    {
+        StoreConnections::setOrderPage($this->selected(), $on);
+        $this->toastSuccess($on ? 'Order page on.' : 'Order page off.');
+    }
+
+    public function shareGuide(): void
+    {
+        StoreConnections::shareGuide($this->selected());
+        $this->toastSuccess('Link ready. Send it to whoever builds your website.');
+    }
+
+    public function stopGuide(): void
+    {
+        StoreConnections::stopGuide($this->selected());
+        $this->toastSuccess('The link has stopped working.');
+    }
+
+    public function sendTestOrder(): void
+    {
+        $order = WebsiteOrders::sendTest($this->selected());
+        $this->toastSuccess('Test order '.$order->external_order_id.' is waiting in Online Store Orders.');
+    }
+
     public function with(): array
     {
-        $connection = $this->selectedId === null ? null : StoreConnection::notRemoved()->ownApi()->find($this->selectedId);
+        $connection = $this->selectedId === null ? null : StoreConnection::ownWebsite()->find($this->selectedId);
 
         $products = $connection === null ? null : Product::publishableOnline()
             ->when($this->search !== '', fn ($query) => $query->where('name', 'like', '%'.$this->search.'%'))
@@ -194,7 +238,7 @@ new class extends Component
             ->paginate(25);
 
         return [
-            'connections' => StoreConnection::notRemoved()->ownApi()->orderBy('id')->get(),
+            'connections' => StoreConnection::ownWebsite()->orderBy('id')->get(),
             'accounts' => ShopAccount::query()->orderBy('name')->get(),
             'recentEvents' => $connection === null ? collect() : StoreEvent::where('store_connection_id', $connection->id)->latest('id')->limit(10)->get(),
             'connection' => $connection,
@@ -202,7 +246,8 @@ new class extends Component
             'products' => $products,
             'rows' => $connection === null ? collect() : StoreProduct::where('store_connection_id', $connection->id)->whereIn('product_id', $products->pluck('id'))->get()->keyBy('product_id'),
             'publishedCount' => $connection === null ? 0 : StoreProduct::where('store_connection_id', $connection->id)->where('published', true)->count(),
-            'excludedCount' => Product::whereNull('archived_at')->count() - Product::publishableOnline()->count(),
+            'menuCount' => $connection !== null && Auth::user()->shop?->isFood() ? MenuItem::query()->onWebsite()->count() : null,
+            'excludedCount' =>Product::whereNull('archived_at')->count() - Product::publishableOnline()->count(),
         ];
     }
 }; ?>
@@ -336,6 +381,59 @@ new class extends Component
                     @endforeach
                 </div>
             @endif
+        </x-ui.card>
+
+        <x-ui.card title="Your website" description="For a website with no backend of its own: a public feed of what you sell, and an order page we host. Neither shows your customers or takes payments." data-website-tools>
+            <div class="space-y-5 text-sm">
+                @if ($menuCount !== null)
+                    <p class="text-ink-muted">{{ number_format($menuCount) }} menu items are on your website. Every active item is, unless you hide it on <a href="{{ route('menu.index') }}" wire:navigate class="font-semibold text-link hover:underline">Menu</a>. Items finished for today show as unavailable.</p>
+                @endif
+
+                <div>
+                    <p class="font-semibold text-ink">Public feed</p>
+                    @if ($connection->feed_key)
+                        <p class="mt-1 text-ink-muted">Read-only, refreshed every minute, safe to put in your website's page.</p>
+                        <ul class="mt-2 space-y-1 text-xs">
+                            @if ($menuCount !== null)<li>Menu: <code class="break-all">{{ route('website-feed.menu', $connection->feed_key) }}</code></li>@endif
+                            <li>Products: <code class="break-all">{{ route('website-feed.catalog', $connection->feed_key) }}</code></li>
+                        </ul>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            <x-ui.button size="sm" variant="secondary" wire:click="newFeedKey" confirm="Make a new feed key? The current addresses stop working straight away.">New key</x-ui.button>
+                            <x-ui.button size="sm" variant="secondary" wire:click="turnOffFeed" confirm="Turn off the public feed? The order page goes off too.">Turn off</x-ui.button>
+                        </div>
+                    @else
+                        <div class="mt-2"><x-ui.button size="sm" variant="secondary" wire:click="turnOnFeed">Turn on public feed</x-ui.button></div>
+                    @endif
+                </div>
+
+                <div class="border-t border-line pt-4">
+                    <p class="font-semibold text-ink">Order page</p>
+                    <p class="mt-1 text-ink-muted">A page we host where customers order {{ $menuCount !== null ? 'from your menu' : 'your published products' }} and pay cash on delivery or collection. Orders arrive in Online Store Orders.</p>
+                    @if ($connection->order_page && $connection->feed_key)
+                        <p class="mt-2 text-xs"><a href="{{ route('website-order.show', $connection->feed_key) }}" target="_blank" rel="noopener" class="break-all font-semibold text-link">{{ route('website-order.show', $connection->feed_key) }}</a></p>
+                        <code class="mt-2 block break-all text-xs">{{ '<iframe src="'.route('website-order.show', $connection->feed_key).'" style="width:100%;height:900px;border:0" title="Order online"></iframe>' }}</code>
+                        <div class="mt-2"><x-ui.button size="sm" variant="secondary" wire:click="setOrderPage(false)">Turn off order page</x-ui.button></div>
+                    @else
+                        <div class="mt-2"><x-ui.button size="sm" variant="secondary" wire:click="setOrderPage(true)">Turn on order page</x-ui.button></div>
+                    @endif
+                </div>
+
+                <div class="border-t border-line pt-4">
+                    <p class="font-semibold text-ink">Developer guide</p>
+                    <p class="mt-1 text-ink-muted">One page for whoever builds your website, with this connection filled in and ready-made code. It never shows your API token or signing secret: give those yourself.</p>
+                    @if ($connection->guide_token)
+                        <p class="mt-2 text-xs"><a href="{{ route('developers.website', $connection->guide_token) }}" target="_blank" rel="noopener" class="break-all font-semibold text-link">{{ route('developers.website', $connection->guide_token) }}</a></p>
+                    @endif
+                    <div class="mt-2 flex flex-wrap gap-2">
+                        @if ($connection->guide_token)
+                            <x-ui.button size="sm" variant="secondary" wire:click="stopGuide">Stop sharing</x-ui.button>
+                        @else
+                            <x-ui.button size="sm" variant="secondary" wire:click="shareGuide">Share link</x-ui.button>
+                        @endif
+                        <x-ui.button size="sm" variant="secondary" wire:click="sendTestOrder">Send a test order</x-ui.button>
+                    </div>
+                </div>
+            </div>
         </x-ui.card>
 
         <x-ui.card title="Published products" description="Only ticked products reach the store. The store's own code for a product is optional.">

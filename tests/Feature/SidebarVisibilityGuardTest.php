@@ -188,6 +188,21 @@ class SidebarVisibilityGuardTest extends TestCase
             'online-orders-decide' => [[]],
             'buybacks' => [['Used Phone Buyback' => '/buybacks']],
             'buybacks-cancel' => [[]],
+            // Education group: tool-gated, so nothing on this (non-school) shop.
+            'students' => [[]],
+            'student-attendance' => [[]],
+            'fee-vouchers' => [[]],
+            'fee-setup' => [[]],
+            'exams' => [[]],
+            'timetable' => [[]],
+            'transport' => [[]],
+            'batches' => [[]],
+            // Food group: tool-gated, so nothing on this (non-food) shop.
+            'food-orders' => [[]],
+            'kitchen' => [[]],
+            'menu' => [[]],
+            'production' => [[]],
+            'catering' => [[]],
         ];
     }
 

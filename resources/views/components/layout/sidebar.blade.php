@@ -31,6 +31,28 @@
             ['label' => 'Check-ins', 'route' => 'check-ins.index', 'icon' => 'identification', 'group' => 'sell', 'permission' => 'customers', 'tool' => \App\Enums\ServiceTradeTool::CheckIns, 'active' => ['check-ins.*', 'biometric-devices.*']],
             ['label' => 'Gift Vouchers', 'route' => 'gift-vouchers.index', 'icon' => 'receipt', 'group' => 'sell', 'permission' => 'sales', 'tool' => \App\Enums\ServiceTradeTool::GiftVouchers],
             ['label' => 'Broadcasts', 'route' => 'broadcasts.index', 'icon' => 'megaphone', 'group' => 'sell', 'permission' => 'customers', 'tool' => \App\Enums\ServiceTradeTool::Broadcasts, 'hint' => 'One message to many'],
+            ['label' => 'Students', 'route' => 'students.index', 'icon' => 'customers', 'group' => 'school', 'permission' => 'students', 'tool' => \App\Enums\EducationTool::Students, 'hint' => 'Families, classes, admissions', 'active' => ['students.*', 'classes.*', 'families.*']],
+            ['label' => 'Attendance', 'route' => 'student-attendance.index', 'icon' => 'clipboard', 'group' => 'school', 'permission' => 'student-attendance', 'tool' => \App\Enums\EducationTool::StudentAttendance, 'hint' => 'Mark a class for the day'],
+            ['label' => 'Fee Vouchers', 'route' => 'fee-vouchers.index', 'icon' => 'receipt', 'group' => 'school', 'permission' => ['fee-vouchers', 'fee-setup'], 'tool' => \App\Enums\EducationTool::Fees, 'hint' => 'Issue, collect, defaulters', 'active' => ['fee-vouchers.*', 'fee-setup.*']],
+            ['label' => 'Exams', 'route' => 'exams.index', 'icon' => 'chart', 'group' => 'school', 'permission' => 'exams', 'tool' => \App\Enums\EducationTool::Exams, 'hint' => 'Marks, results, report cards', 'active' => ['exams.*']],
+            ['label' => 'Timetable', 'route' => 'timetable.index', 'icon' => 'calendar', 'group' => 'school', 'permission' => 'timetable', 'tool' => \App\Enums\EducationTool::Timetable, 'hint' => 'The week per section'],
+            ['label' => 'Batches', 'route' => 'batches.index', 'icon' => 'layers', 'group' => 'school', 'permission' => 'batches', 'tool' => \App\Enums\EducationTool::Batches, 'hint' => 'Subjects, fees, teacher share'],
+            ['label' => 'Transport', 'route' => 'transport.index', 'icon' => 'truck', 'group' => 'school', 'permission' => 'transport', 'tool' => \App\Enums\EducationTool::Transport, 'hint' => 'Routes and riders'],
+            // Teachers clock in on the Services group's staff attendance, as it is; service businesses reach it from Staff.
+            ['label' => 'Staff Attendance', 'route' => 'staff-attendance.index', 'icon' => 'briefcase', 'group' => 'school', 'permission' => 'users', 'tool' => \App\Enums\ServiceTradeTool::StaffAttendance, 'businessGroup' => \App\Enums\BusinessGroup::Education],
+            // Food group P1.
+            ['label' => 'Food Orders', 'route' => 'food-orders.index', 'icon' => 'clipboard', 'group' => 'food', 'permission' => 'food-orders', 'tool' => \App\Enums\FoodTool::Orders, 'hint' => 'Tables, counter and delivery', 'active' => ['food-orders.*']],
+            ['label' => 'Kitchen', 'route' => 'kitchen.index', 'icon' => 'bolt', 'group' => 'food', 'permission' => 'kitchen', 'tool' => \App\Enums\FoodTool::Kitchen, 'hint' => 'What to cook now'],
+            ['label' => 'Riders', 'route' => 'riders.index', 'icon' => 'truck', 'group' => 'food', 'permission' => 'food-orders', 'tool' => \App\Enums\FoodTool::Riders, 'hint' => 'Deliveries and the cash back'],
+            ['label' => 'Reservations', 'route' => 'reservations.index', 'icon' => 'calendar', 'group' => 'food', 'permission' => 'food-orders', 'tool' => \App\Enums\FoodTool::Reservations, 'hint' => 'Table bookings'],
+            ['label' => 'Platform Orders', 'route' => 'platform-orders.index', 'icon' => 'link', 'group' => 'food', 'permission' => 'food-orders', 'tool' => \App\Enums\FoodTool::Platforms, 'hint' => 'Delivery apps into the kitchen'],
+            ['label' => 'Catering', 'route' => 'catering.index', 'icon' => 'briefcase', 'group' => 'food', 'permission' => 'catering', 'tool' => \App\Enums\FoodTool::Catering, 'hint' => 'Events, quotes, per head', 'active' => ['catering.*']],
+            ['label' => 'Cake Orders', 'route' => 'cake-orders.index', 'icon' => 'calendar', 'group' => 'food', 'permission' => 'food-orders', 'tool' => \App\Enums\FoodTool::CakeOrders, 'hint' => 'Booked ahead, with the advance'],
+            ['label' => 'Menu', 'route' => 'menu.index', 'icon' => 'layers', 'group' => 'food', 'permission' => 'menu', 'tool' => \App\Enums\FoodTool::Menu, 'hint' => 'Items, add-ons, deals, recipes'],
+            ['label' => 'Production', 'route' => 'production.index', 'icon' => 'cube', 'group' => 'food', 'permission' => 'production', 'tool' => \App\Enums\FoodTool::Production, 'hint' => 'Made in-house, into stock'],
+            ['label' => 'Food Reports', 'route' => 'food-reports.index', 'icon' => 'chart', 'group' => 'food', 'permission' => 'reports', 'tool' => \App\Enums\FoodTool::Orders, 'hint' => 'Items, food cost, tax, tips'],
+            ['label' => 'Food Setup', 'route' => 'food-setup.index', 'icon' => 'cog', 'group' => 'food', 'permission' => 'settings', 'tool' => \App\Enums\FoodTool::Orders, 'hint' => 'Tax, service charge, tables'],
+            ['label' => 'Staff Attendance', 'route' => 'staff-attendance.index', 'icon' => 'briefcase', 'group' => 'food', 'permission' => 'users', 'tool' => \App\Enums\ServiceTradeTool::StaffAttendance, 'businessGroup' => \App\Enums\BusinessGroup::Food],
             ['label' => 'Repairs', 'route' => 'repairs.history', 'icon' => 'wrench', 'group' => 'sell', 'permission' => 'repairs'],
             ['label' => 'Services', 'route' => 'services.history', 'icon' => 'sparkles', 'group' => 'sell', 'permission' => 'services'],
             ['label' => 'Service Menu', 'route' => 'service-menu.index', 'icon' => 'sparkles', 'group' => 'stock', 'permission' => 'products', 'tool' => \App\Enums\ServiceTradeTool::ServiceMenu, 'hint' => 'Services, memberships, packages'],
@@ -75,6 +97,8 @@
         ])->filter(fn ($item) => $user && (($item['everyone'] ?? false) || (($item['owner'] ?? false) ? $user->is_owner : collect((array) $item['permission'])->contains(fn ($p) => $user->hasAccessTo($p)))))
             // Wholesale P2 and Online P1 screens: only for the trades that use them (BusinessCategory::wholesaleTools, onlineTools).
             ->reject(fn ($item) => isset($item['tool']) && ! $user?->shop?->usesTool($item['tool']))
+            // A link only one kind of business sees, though another uses the same tool.
+            ->reject(fn ($item) => isset($item['businessGroup']) && $user?->shop?->business_category?->group() !== $item['businessGroup'])
             ->reject(fn ($item) => $item['route'] === 'services.history' && ! $user?->shop?->services_enabled)
             ->reject(fn ($item) => $item['route'] === 'buybacks.index' && ! $user?->shop?->sellsDevices())
             ->reject(fn ($item) => $item['route'] === 'ledger.trial-balance' && ! $user?->shop?->ledger_enabled)
@@ -130,10 +154,14 @@
         'scale' => 'M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 01-2.031.352 5.988 5.988 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L18.75 4.971zm-16.5.52c.99-.203 1.99-.377 3-.52m0 0l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.989 5.989 0 01-2.031.352 5.989 5.989 0 01-2.031-.352c-.483-.174-.711-.703-.59-1.202L5.25 4.971z',
         'lifebuoy' => 'M16.712 4.33a9.027 9.027 0 011.652 1.306c.51.51.944 1.064 1.306 1.652M16.712 4.33l-3.448 4.138m3.448-4.138a9.014 9.014 0 00-9.424 0M19.67 7.288l-4.138 3.448m4.138-3.448a9.014 9.014 0 010 9.424m-4.138-5.976a3.736 3.736 0 00-.88-1.388 3.737 3.737 0 00-1.388-.88m2.268 2.268a3.765 3.765 0 010 2.528m-2.268-4.796a3.765 3.765 0 00-2.528 0m4.796 4.796c-.181.506-.475.982-.88 1.388a3.736 3.736 0 01-1.388.88m2.268-2.268l4.138 3.448m0 0a9.027 9.027 0 01-1.306 1.652c-.51.51-1.064.944-1.652 1.306m0 0l-3.448-4.138m3.448 4.138a9.014 9.014 0 01-9.424 0m5.976-4.138a3.765 3.765 0 01-2.528 0m0 0a3.736 3.736 0 01-1.388-.88 3.737 3.737 0 01-.88-1.388m2.268 2.268L7.288 19.67m0 0a9.024 9.024 0 01-1.652-1.306 9.027 9.027 0 01-1.306-1.652m0 0l4.138-3.448M4.33 16.712a9.014 9.014 0 010-9.424m4.138 5.976a3.765 3.765 0 010-2.528m0 0c.181-.506.475-.982.88-1.388a3.736 3.736 0 011.388-.88m-2.268 2.268L4.33 7.288m6.406 1.18L7.288 4.33m0 0a9.024 9.024 0 00-1.652 1.306A9.025 9.025 0 004.33 7.288',
         'search' => 'M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z',
+        'calendar' => 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5',
+        'layers' => 'M6.429 9.75L2.25 12l4.179 2.25m0-4.5l5.571 3 5.571-3m-11.142 0L2.25 7.5 12 2.25l9.75 5.25-4.179 2.25m0 0L21.75 12l-4.179 2.25m0 0l4.179 2.25L12 21.75 2.25 16.5l4.179-2.25m11.142 0l-5.571 3-5.571-3',
         'truck' => 'M8.25 18.75a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 01-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 00-3.213-9.193 2.056 2.056 0 00-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 00-10.026 0 1.106 1.106 0 00-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12',
     ];
 
     $groupLabels = [
+        'school' => 'School',
+        'food' => 'Food',
         'sell' => 'Sell',
         'stock' => 'Stock',
         'counter' => 'Counter services',

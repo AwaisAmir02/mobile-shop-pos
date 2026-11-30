@@ -40,11 +40,17 @@ class StoreConnection extends Model
         'shop_account_id',
         'created_by',
         'removed_at',
+        'to_kitchen',
+        'auto_accept',
+        'accept_minutes',
+        'feed_key',
+        'order_page',
+        'guide_token',
     ];
 
     protected $hidden = ['signing_secret', 'previous_signing_secret', 'credentials'];
 
-    protected $attributes = ['driver' => 'api'];
+    protected $attributes = ['driver' => 'api', 'to_kitchen' => false, 'auto_accept' => false, 'accept_minutes' => 8, 'order_page' => false];
 
     protected static function booted(): void
     {
@@ -55,6 +61,10 @@ class StoreConnection extends Model
     {
         return [
             'driver' => StoreDriver::class,
+            'to_kitchen' => 'boolean',
+            'auto_accept' => 'boolean',
+            'accept_minutes' => 'integer',
+            'order_page' => 'boolean',
             'credentials' => 'encrypted:array',
             'settings' => 'array',
             'connected_at' => 'datetime',
@@ -88,6 +98,12 @@ class StoreConnection extends Model
     public function scopeOwnApi(Builder $query): void
     {
         $query->where('driver', StoreDriver::Api->value);
+    }
+
+    /** The shop's own website: an API connection that isn't a delivery app's kitchen connection, and not removed. */
+    public function scopeOwnWebsite(Builder $query): void
+    {
+        $query->where('driver', StoreDriver::Api->value)->where('to_kitchen', false)->whereNull('removed_at');
     }
 
     /**
@@ -127,9 +143,20 @@ class StoreConnection extends Model
     {
         $shop = Shop::find($this->shop_id);
 
+        // A food shop's delivery platform (Food group P2): its own tool, nothing from the plan.
+        if ($this->to_kitchen) {
+            return (bool) $shop?->usesTool(\App\Enums\FoodTool::Platforms);
+        }
+
         return $this->driver->isMarketplace()
             ? (bool) $shop?->usesTool(\App\Enums\OnlineTool::Marketplace)
             : (bool) $shop?->online_store_enabled;
+    }
+
+    /** Accepted orders become food orders in the kitchen, not sales straight away (App\Actions\PlatformOrders). */
+    public function sendsToKitchen(): bool
+    {
+        return (bool) $this->to_kitchen;
     }
 
     public function credential(string $key): ?string

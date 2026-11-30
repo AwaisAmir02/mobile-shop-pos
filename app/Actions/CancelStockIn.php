@@ -26,6 +26,11 @@ class CancelStockIn
                 throw new \RuntimeException('This stock-in entry has already been cancelled.');
             }
 
+            // A bakery's own production: undone from Production, which gives its ingredients back.
+            if ($entry->production_run_id !== null) {
+                throw ValidationException::withMessages(['cancelReason' => 'This stock was made in-house. Undo it from Production instead, so its ingredients go back to stock.']);
+            }
+
             // A used phone's batch goes with its buyback record.
             if (! $fromBuyback && Buybacks::forStockIn($entry->id)) {
                 throw ValidationException::withMessages(['quantity' => 'This stock is a used phone bought from a customer. Cancel it from Used Phone Buyback instead.']);

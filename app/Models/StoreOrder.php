@@ -49,6 +49,11 @@ class StoreOrder extends Model
         'fulfillment_updated_at',
         'cancel_flagged_at',
         'cancel_reason',
+        'accept_by',
+        'food_order_id',
+        'platform_status',
+        'to_kitchen',
+        'order_type',
     ];
 
     protected $attributes = ['status' => 'pending'];
@@ -65,6 +70,9 @@ class StoreOrder extends Model
             'decided_at' => 'datetime',
             'fulfillment_updated_at' => 'datetime',
             'cancel_flagged_at' => 'datetime',
+            'accept_by' => 'datetime',
+            'to_kitchen' => 'boolean',
+            'is_test' => 'boolean',
         ];
     }
 

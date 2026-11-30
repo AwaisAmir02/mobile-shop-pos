@@ -67,8 +67,9 @@ class AdmsController extends Controller
         $saved = 0;
 
         foreach (Adms::punches($body) as $punch) {
-            // A staff member's PIN is attendance; anyone else's is a member check-in.
+            // A staff member's PIN is attendance, a student's marks the day (schools); anyone else's is a member check-in.
             $staff = \App\Actions\StaffAttendance::fromDevice($device, $punch['pin'], $punch['at']);
+            $staff ??= \App\Actions\StudentCheckIns::fromDevice($device, $punch['pin'], $punch['at']);
             $saved += ($staff ?? (CheckIns::fromDevice($device, $punch['pin'], $punch['at']) !== null)) ? 1 : 0;
         }
 
