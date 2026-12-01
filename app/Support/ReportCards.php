@@ -58,6 +58,7 @@ final class ReportCards
             ],
             'Stock & purchasing' => [
                 ['Stock in hand', 'Every product\'s stock today, its value at cost and selling price, by category.', 'reports.stock', 'box', $stock && $can('products')],
+                ['Stock movements', 'Every change to stock: received, sold, returned, written off or adjusted, and by whom.', 'reports.stock-movements', 'table', $stock && $can('products')],
                 ['Purchase report', 'What was bought, by vendor, product or receipt, with paid and owed for the period.', 'reports.purchases', 'receipt', $stock && $can('stock-ins')],
                 ['Stock In receipts', 'Goods received, what they cost and what is still owed to vendors.', 'stock-ins.history', 'box', $stock && $can('stock-ins')],
                 ['Expiring & expired stock', 'Batches past or near their expiry date, valued at cost.', 'stock-ins.expiry', 'clock', $stock && $can('stock-ins') && $shop?->expiry_tracking_enabled],

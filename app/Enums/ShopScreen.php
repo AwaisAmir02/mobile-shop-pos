@@ -8,6 +8,8 @@ enum ShopScreen: string
 {
     case Dashboard = 'dashboard';
     case Products = 'products';
+    // Adjust stock with a reason (Round A): staff need it granted, as with Sales: Edit / Cancel.
+    case StockAdjust = 'stock-adjust';
     case StockIns = 'stock-ins';
     case Vendors = 'vendors';
     case Customers = 'customers';
@@ -87,6 +89,7 @@ enum ShopScreen: string
         return match ($this) {
             self::Dashboard => 'Dashboard',
             self::Products => 'Products',
+            self::StockAdjust => 'Products: Adjust Stock',
             self::StockIns => 'Stock In',
             self::Vendors => 'Vendors',
             self::Customers => 'Customers',
@@ -166,6 +169,7 @@ enum ShopScreen: string
         return match ($this) {
             self::Dashboard => 'dashboard',
             self::Products => 'products.index',
+            self::StockAdjust => 'products.index',
             self::StockIns => 'stock-ins.index',
             self::Vendors => 'vendors.index',
             self::Customers => 'customers.index',
@@ -255,7 +259,7 @@ enum ShopScreen: string
     public static function grouped(?Shop $shop = null): array
     {
         $groups = [
-            'Core' => [self::Dashboard, self::Products, self::Customers, self::Reports, self::PartyLedger],
+            'Core' => [self::Dashboard, self::Products, self::StockAdjust, self::Customers, self::Reports, self::PartyLedger],
             'Inventory & Sales' => [self::StockIns, self::StockInsEditCancel, self::Buybacks, self::BuybacksCancel, self::PurchaseOrders, self::ReceiveGoods, self::VendorInvoices, self::VendorInvoicesApprove, self::Vendors, self::Sales, self::SalesEditCancel, self::SalesReturns, self::SalesViewCostPrice, self::Promotions, self::SimSales, self::SimSalesEditCancel],
             'Financial Services' => [self::BalanceLoads, self::BalanceLoadsEditCancel, self::WalletLoads, self::WalletLoadsEditCancel, self::Bills, self::BillsEditCancel, self::Repairs, self::RepairsEditCancel, self::NadraVerifications, self::NadraVerificationsEditCancel, self::Udhaar, self::Expenses, self::ExpensesEditCancel, self::Services, self::ServicesEditCancel],
             'Online Selling' => [self::WhatsAppOrders, self::WhatsAppOrdersDecide, self::OnlineOrders, self::OnlineOrdersDecide, self::WhatsAppMessages, self::Marketing, self::MarketingAnalytics, self::MarketingAds],

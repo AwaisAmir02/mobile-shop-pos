@@ -8,6 +8,7 @@ use App\Models\FoodIngredientUse;
 use App\Models\Product;
 use App\Models\ProductionRun;
 use App\Models\StockIn;
+use App\Enums\StockMovementKind;
 use App\Support\BatchExpiry;
 use App\Support\Quantity;
 use Illuminate\Support\Facades\DB;
@@ -74,9 +75,9 @@ class ProductionRuns
             $batchValue = Quantity::money($unitCost, $quantity);
 
             $product = Product::withoutGlobalScopes()->whereKey($product->id)->lockForUpdate()->firstOrFail();
-            $product->increment('stock_quantity', Quantity::normalize($quantity));
+            $pending = StockMovements::change($product, Quantity::normalize($quantity));
 
-            StockIn::create([
+            $batch = StockIn::create([
                 'shop_id' => $shopId,
                 'product_id' => $product->id,
                 'vendor_id' => null,
@@ -94,6 +95,10 @@ class ProductionRuns
                 'stock_date' => $madeOn,
                 'expiry_date' => filled($expiryDate) ? $expiryDate : null,
                 'note' => 'Made in-house (production #'.$run->id.')',
+            ]);
+
+            $pending->log(StockMovementKind::Production, $run, $madeOn, $userId, [
+                ['quantity' => $batch->quantity, 'stock_in_id' => $batch->id, 'cost_price' => $batch->cost_price],
             ]);
 
             $run->update(['total_cost' => $cost, 'shortfall_cost' => $shortfall]);
@@ -123,7 +128,14 @@ class ProductionRuns
 
             if ($batch !== null) {
                 $batch->update(['status' => RecordStatus::Cancelled, 'quantity_remaining' => 0, 'cancelled_at' => now(), 'cancelled_by' => $userId, 'cancel_reason' => 'Production cancelled']);
-                Product::withoutGlobalScopes()->whereKey($run->product_id)->lockForUpdate()->first()?->decrement('stock_quantity', Quantity::normalize($run->quantity));
+                $made = Product::withoutGlobalScopes()->whereKey($run->product_id)->lockForUpdate()->first();
+
+                if ($made !== null) {
+                    $out = Quantity::subtract(0, $run->quantity);
+                    StockMovements::move($made, $out, StockMovementKind::ProductionCancelled, $run, BatchExpiry::today(), $userId, [
+                        ['quantity' => $out, 'stock_in_id' => $batch->id, 'cost_price' => $batch->cost_price],
+                    ], filled($reason) ? mb_substr(trim($reason), 0, 255) : null);
+                }
             }
 
             Recipes::giveBack(FoodIngredientUse::withoutGlobalScopes()->where('production_run_id', $run->id)->where('shortfall', false)->get());

@@ -2,10 +2,12 @@
 
 namespace App\Actions;
 
+use App\Enums\StockMovementKind;
 use App\Models\Product;
 use App\Models\SaleItem;
 use App\Models\StockIn;
 use App\Support\Quantity;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 
 class RestoreStockFifo
@@ -15,11 +17,12 @@ class RestoreStockFifo
      * (or directly to the product's stock_quantity for a legacy/unbatched
      * item), mirroring the batch it was originally consumed from rather
      * than re-running FIFO. Caller must already be inside a transaction.
+     * Each item is a stock movement of $kind on $source (StockMovements).
      *
-     * @param  Collection<int, SaleItem>  $items
+     * @param  Collection<int, SaleItem|\App\Models\StockWriteOffItem>  $items
      * @return array<int, string> product names that could not be restocked because the product no longer exists
      */
-    public static function handle(Collection $items): array
+    public static function handle(Collection $items, StockMovementKind $kind, Model $source, string $movedOn, ?int $userId): array
     {
         $skipped = [];
 
@@ -50,7 +53,10 @@ class RestoreStockFifo
                 continue;
             }
 
-            $product->increment('stock_quantity', Quantity::normalize($item->quantity));
+            $quantity = Quantity::normalize($item->quantity);
+            StockMovements::move($product, $quantity, $kind, $source, $movedOn, $userId, [
+                ['quantity' => $quantity, 'stock_in_id' => $item->stock_in_id, 'cost_price' => $item->cost_price, 'line_id' => $item->id],
+            ]);
         }
 
         return $skipped;
@@ -65,7 +71,7 @@ class RestoreStockFifo
      *
      * @return bool false when the product or its batch no longer exists
      */
-    public static function restoreFromItem(SaleItem $item, int|float|string $quantity): bool
+    public static function restoreFromItem(SaleItem $item, int|float|string $quantity, StockMovementKind $kind, Model $source, string $movedOn, ?int $userId, ?int $lineId = null): bool
     {
         if ($item->product_id === null) {
             return false;
@@ -89,7 +95,9 @@ class RestoreStockFifo
         }
 
         $batch?->increment('quantity_remaining', $quantity);
-        $product->increment('stock_quantity', $quantity);
+        StockMovements::move($product, $quantity, $kind, $source, $movedOn, $userId, [
+            ['quantity' => $quantity, 'stock_in_id' => $item->stock_in_id, 'cost_price' => $item->cost_price, 'line_id' => $lineId ?? $item->id],
+        ]);
 
         return true;
     }

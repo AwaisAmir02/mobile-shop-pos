@@ -14,6 +14,7 @@ use App\Models\ModuleRevision;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Enums\StockMovementKind;
 use App\Models\SaleReturn;
 use App\Models\SaleReturnItem;
 use App\Models\Scopes\ExcludesCancelledScope;
@@ -470,7 +471,10 @@ class SaleReturns
                         throw ValidationException::withMessages(['cancelReason' => "The {$item->product_name} taken back on this return has been sold again, so the return can't be cancelled."]);
                     }
 
-                    $product->decrement('stock_quantity', Quantity::normalize($item->quantity));
+                    $out = Quantity::subtract(0, $item->quantity);
+                    StockMovements::move($product, $out, StockMovementKind::SaleReturnCancelled, $return, BatchExpiry::today(), $userId, [
+                        ['quantity' => $out, 'stock_in_id' => $item->stock_in_id, 'cost_price' => $item->cost_price, 'line_id' => $item->id],
+                    ], filled($reason) ? $reason : null);
                     $touched[$product->id] = $item->stock_in_id === null || ($touched[$product->id] ?? false);
                 }
             }
@@ -562,7 +566,7 @@ class SaleReturns
             return;
         }
 
-        if (! RestoreStockFifo::restoreFromItem($row, $quantity)) {
+        if (! RestoreStockFifo::restoreFromItem($row, $quantity, StockMovementKind::SaleReturn, $return, $date, $userId, $item->id)) {
             $item->update(['restocked' => false]);
 
             return;

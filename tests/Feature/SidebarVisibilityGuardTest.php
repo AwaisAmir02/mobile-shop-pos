@@ -130,6 +130,7 @@ class SidebarVisibilityGuardTest extends TestCase
         return [
             'dashboard' => [['Dashboard' => '/dashboard']],
             'products' => [['Products' => '/products']],
+            'stock-adjust' => [[]],
             'stock-ins' => [['Stock In' => '/stock-ins/history']],
             'vendors' => [['Vendors' => '/vendors']],
             'customers' => [['Customers' => '/customers']],

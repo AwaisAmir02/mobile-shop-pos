@@ -27,6 +27,14 @@ class StockInBuilder implements EntryBuilder
             return [];
         }
 
+        // Stock found on Adjust stock: nothing bought or owed, it's worth what it was valued at.
+        if ($document->adjustment_reason !== null) {
+            return $document->status === RecordStatus::Cancelled ? [] : [
+                Line::debit(Chart::INVENTORY, (float) ($document->total_cost ?? 0), $document->stock_date, $document->branch_id),
+                Line::credit(Chart::ADJUSTMENTS, (float) ($document->total_cost ?? 0), $document->stock_date, $document->branch_id),
+            ];
+        }
+
         $vendor = $document->vendor_id;
         $branch = $document->branch_id;
         $lines = [];

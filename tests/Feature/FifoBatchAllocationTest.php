@@ -166,7 +166,7 @@ class FifoBatchAllocationTest extends TestCase
         $item1 = SaleItem::create(['shop_id' => $shop->id, 'sale_id' => $sale->id, 'product_id' => $product->id, 'stock_in_id' => $old->id, 'product_name' => 'Cable', 'product_type' => 'accessory', 'unit_price' => 500, 'quantity' => 5, 'discount_amount' => 0, 'line_total' => 2500]);
         $item2 = SaleItem::create(['shop_id' => $shop->id, 'sale_id' => $sale->id, 'product_id' => $product->id, 'stock_in_id' => $new->id, 'product_name' => 'Cable', 'product_type' => 'accessory', 'unit_price' => 700, 'quantity' => 2, 'discount_amount' => 0, 'line_total' => 1400]);
 
-        RestoreStockFifo::handle($sale->items()->get());
+        RestoreStockFifo::handle($sale->items()->get(), \App\Enums\StockMovementKind::SaleCancelled, $sale, now()->toDateString(), $owner->id);
 
         $this->assertSame(5, $old->fresh()->quantity_remaining);
         $this->assertSame(5, $new->fresh()->quantity_remaining);
@@ -179,7 +179,7 @@ class FifoBatchAllocationTest extends TestCase
         $sale = Sale::create(['shop_id' => $shop->id, 'user_id' => $owner->id, 'subtotal' => 100, 'discount_amount' => 0, 'total' => 100]);
         SaleItem::create(['shop_id' => $shop->id, 'sale_id' => $sale->id, 'product_id' => $product->id, 'stock_in_id' => null, 'product_name' => 'Cable', 'product_type' => 'accessory', 'unit_price' => 100, 'quantity' => 2, 'discount_amount' => 0, 'line_total' => 200]);
 
-        RestoreStockFifo::handle($sale->items()->get());
+        RestoreStockFifo::handle($sale->items()->get(), \App\Enums\StockMovementKind::SaleCancelled, $sale, now()->toDateString(), $owner->id);
 
         $this->assertSame(5, $product->fresh()->stock_quantity);
     }

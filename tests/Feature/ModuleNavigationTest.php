@@ -79,7 +79,7 @@ class ModuleNavigationTest extends TestCase
         $this->assertEqualsCanonicalizing([
             'reports.screens', 'reports.sales', 'profit.index', 'sales.history', 'reports.sales-returns', 'reports.promotions',
             'sales.installments', 'sales.warranty', 'buybacks.index',
-            'reports.stock', 'reports.purchases', 'stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs', 'purchase-returns.index',
+            'reports.stock', 'reports.stock-movements', 'reports.purchases', 'stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs', 'purchase-returns.index',
             'purchase-orders.receipts', 'purchase-orders.invoices',
             'party-ledger.index', 'udhaar.index', 'store-credit.index', 'payroll.history',
             'cash-balances.index', 'ledger.profit-and-loss', 'ledger.balance-sheet', 'ledger.trial-balance', 'ledger.cash-book', 'expenses.index',

@@ -100,6 +100,9 @@ class Product extends Model
             }
         });
 
+        // Stock it starts with (the form, quick-create, an import) is its opening movement.
+        static::created(fn (Product $product) => \App\Actions\StockMovements::opening($product));
+
         static::updated(function (Product $product) {
             if ($product->archived_at !== null && $product->stock_quantity > 0) {
                 $product->archived_at = null;

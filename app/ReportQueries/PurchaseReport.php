@@ -21,10 +21,11 @@ use Illuminate\Support\Collection;
  *
  * Every figure is for the period's own stock-in lines, not all time: Owed is
  * what those lines still owe today, Paid is the rest of their cost. Goods made
- * in-house (production runs) are moved from ingredients, not bought, so they
- * are left out. A receipt is the lines saved together on one Stock In or one
- * goods receipt (stock_ins.receipt_id); older lines, saved before receipts were
- * kept, stand as a receipt of their own.
+ * in-house (production runs) are moved from ingredients, not bought, and stock
+ * found on Adjust stock was never bought either, so both are left out. A
+ * receipt is the lines saved together on one Stock In or one goods receipt
+ * (stock_ins.receipt_id); older lines, saved before receipts were kept, stand
+ * as a receipt of their own.
  */
 class PurchaseReport
 {
@@ -43,6 +44,7 @@ class PurchaseReport
         return StockIn::query()
             ->inCurrentBranch()
             ->whereNull('stock_ins.production_run_id')
+            ->whereNull('stock_ins.adjustment_reason')
             ->when($this->from, fn ($q) => $q->whereDate('stock_date', '>=', $this->from))
             ->when($this->to, fn ($q) => $q->whereDate('stock_date', '<=', $this->to))
             ->when($this->vendorId !== '', fn ($q) => $q->where('vendor_id', $this->vendorId))

@@ -176,6 +176,7 @@ class Shop extends Model
             'ledger_ready_at' => 'datetime',
             'ledger_frozen_at' => 'datetime',
             'ledger_epoch' => 'integer',
+            'stock_tracked_from' => 'date',
             'whatsapp_ordering_enabled' => 'boolean',
             'whatsapp_messaging_enabled' => 'boolean',
             'social_enabled' => 'boolean',
@@ -211,6 +212,10 @@ class Shop extends Model
             if ($shop->wasChanged('online_store_enabled')) {
                 StoreEvents::featureSwitched($shop);
             }
+        });
+
+        static::creating(function (Shop $shop) {
+            $shop->stock_tracked_from ??= \App\Support\BatchExpiry::today();
         });
 
         static::created(function (Shop $shop) {

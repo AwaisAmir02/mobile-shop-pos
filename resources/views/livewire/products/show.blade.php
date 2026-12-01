@@ -23,6 +23,13 @@ new #[Layout('layouts.app')] class extends Component
     #[Url]
     public string $tab = 'overview';
 
+    /** Adjust stock (products.adjust-stock) changed the count: show the new one. */
+    #[\Livewire\Attributes\On('stock-adjusted')]
+    public function stockAdjusted(): void
+    {
+        $this->product->refresh();
+    }
+
     public function mount(Product $product): void
     {
         $this->product = $product->load('group');
@@ -125,6 +132,12 @@ new #[Layout('layouts.app')] class extends Component
                     ])
                 >{{ $label }}</button>
             @endforeach
+        </div>
+    @endif
+
+    @if (auth()->user()->hasAccessTo('stock-adjust') && $product->type !== 'sim')
+        <div class="mb-4 flex justify-end" data-page-actions>
+            <livewire:products.adjust-stock :product-id="$product->id" :open="request()->boolean('adjust')" />
         </div>
     @endif
 

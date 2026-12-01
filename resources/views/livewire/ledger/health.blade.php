@@ -32,6 +32,8 @@ new #[Layout('layouts.app')] #[Title('Ledger Health')] class extends Component
             'shop' => $shop,
             'checks' => $shop->ledger_ready_at ? $report->checks() : [],
             'counts' => $report->counts(),
+            // The stock movement log proved the same way: each product's movements add up to its stock.
+            'stockMismatches' => (new \App\ReportQueries\StockMovementHealth($shop->id))->mismatches(),
         ];
     }
 }; ?>
@@ -74,4 +76,13 @@ new #[Layout('layouts.app')] #[Title('Ledger Health')] class extends Component
             @endforeach
         </x-ui.table>
     @endif
+
+    <div class="mt-6 rounded-xl border px-4 py-3 text-sm {{ $stockMismatches->isEmpty() ? 'border-success/20 bg-success-soft text-success' : 'border-warning/20 bg-warning-soft text-warning' }}" data-stock-movement-health>
+        @if ($stockMismatches->isEmpty())
+            Stock movements: every product's movements add up to its stock.
+        @else
+            <p class="font-semibold">Stock movements: {{ $stockMismatches->count() }} {{ str('product')->plural($stockMismatches->count()) }} out of step with the log</p>
+            <p class="mt-1">{{ $stockMismatches->take(10)->map(fn ($row) => $row->name.' (stock '.\App\Support\Quantity::plain($row->stock).', log '.\App\Support\Quantity::plain($row->logged).')')->implode(', ') }}</p>
+        @endif
+    </div>
 </div>

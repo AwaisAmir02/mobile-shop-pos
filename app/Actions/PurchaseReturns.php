@@ -44,6 +44,7 @@ class PurchaseReturns
 
         return DB::transaction(function () use ($vendorId, $lines, $reason, $note, $returnDate, $userId) {
             $items = [];
+            $pendingStock = [];
             $total = 0.0;
 
             foreach ($lines as $stockInId => $quantity) {
@@ -66,7 +67,7 @@ class PurchaseReturns
                     throw ValidationException::withMessages(["lines.{$stockInId}" => $e->errors()['quantity'] ?? ['Not enough left in that batch.']]);
                 }
 
-                $product->decrement('stock_quantity', $quantity);
+                $pendingStock[] = StockMovements::change($product, Quantity::subtract(0, $quantity));
                 $value = Quantity::money($batch->cost_price, $quantity);
                 $total += $value;
 
@@ -90,8 +91,11 @@ class PurchaseReturns
                 'user_id' => $userId,
             ]);
 
-            foreach ($items as $item) {
-                $return->items()->create($item + ['shop_id' => $return->shop_id]);
+            foreach ($items as $i => $item) {
+                $line = $return->items()->create($item + ['shop_id' => $return->shop_id]);
+                $pendingStock[$i]->log(\App\Enums\StockMovementKind::PurchaseReturn, $return, $returnDate, $userId, [
+                    ['quantity' => Quantity::subtract(0, $line->quantity), 'stock_in_id' => $line->stock_in_id, 'cost_price' => $line->cost_price, 'line_id' => $line->id],
+                ]);
             }
 
             VendorCredits::issue($vendorId, round($total, 2), VendorCreditSource::DebitNote, $return->id, $userId, $return->number().': '.$return->reasonLabel(), true, array_column($items, 'stock_in_id'));
@@ -122,7 +126,11 @@ class PurchaseReturns
                     $batch->increment('quantity_remaining', Quantity::normalize($item->quantity));
                 }
 
-                $product?->increment('stock_quantity', Quantity::normalize($item->quantity));
+                if ($product !== null) {
+                    StockMovements::move($product, Quantity::normalize($item->quantity), \App\Enums\StockMovementKind::PurchaseReturnCancelled, $return, \App\Support\BatchExpiry::today(), $userId, [
+                        ['quantity' => Quantity::normalize($item->quantity), 'stock_in_id' => $item->stock_in_id, 'cost_price' => $item->cost_price, 'line_id' => $item->id],
+                    ]);
+                }
             }
 
             $return->update(['status' => RecordStatus::Cancelled, 'cancelled_at' => now(), 'cancelled_by' => $userId]);

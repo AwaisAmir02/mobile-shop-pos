@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\SalePaymentMethod;
+use App\Enums\StockMovementKind;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Sale;
@@ -48,6 +49,8 @@ class CreateSale
             $redemptions = [];
             // Only the register asks; WhatsApp and online orders sell at their own prices.
             $running = null;
+            // [PendingStockMovement, first item index, after its last] per product line, logged once the items exist.
+            $pendingStock = [];
 
             foreach ($lines as $line) {
                 $productQuery = Product::whereKey($line['product_id']);
@@ -89,6 +92,7 @@ class CreateSale
 
                 // The pack it was sold in (strip, box…), when the line was whole packs.
                 $pack = SaleItem::packAttributes($line['pack_name'] ?? null, $line['pack_size'] ?? null, $quantity);
+                $firstItem = count($allItemsData);
 
                 foreach ($subLines as $subLine) {
                     $subtotal += $subLine['line_total'];
@@ -100,7 +104,7 @@ class CreateSale
                     ], $pack, SaleItem::warrantyAttributesFor($product), $tier);
                 }
 
-                $product->decrement('stock_quantity', $quantity);
+                $pendingStock[] = [StockMovements::change($product, Quantity::subtract(0, $quantity)), $firstItem, count($allItemsData)];
             }
 
             // Services, memberships and package sessions (Services group): lines with no stock.
@@ -150,8 +154,17 @@ class CreateSale
             $sale->created_at = Carbon::parse($saleDate)->setTimeFrom(now());
             $sale->save();
 
+            $createdItems = [];
+
             foreach ($allItemsData as $itemData) {
-                $sale->items()->create(array_merge($itemData, ['shop_id' => $sale->shop_id]));
+                $createdItems[] = $sale->items()->create(array_merge($itemData, ['shop_id' => $sale->shop_id]));
+            }
+
+            foreach ($pendingStock as [$pending, $from, $to]) {
+                $pending->log(StockMovementKind::Sale, $sale, Carbon::parse($saleDate)->toDateString(), $userId, array_map(
+                    fn (SaleItem $item) => ['quantity' => Quantity::subtract(0, $item->quantity), 'stock_in_id' => $item->stock_in_id, 'cost_price' => $item->cost_price, 'line_id' => $item->id],
+                    array_slice($createdItems, $from, $to - $from),
+                ));
             }
 
             if ($delivery !== null) {

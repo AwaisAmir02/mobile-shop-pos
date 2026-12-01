@@ -44,6 +44,14 @@ return [
             'intro' => 'Every product\'s stock today and what it is worth at cost and at selling price, with a total for each category. Pick Low stock or Out of stock to see what to reorder. Stock is the whole shop\'s, not one branch\'s.',
         ],
         [
+            'id' => 'stock-movements',
+            'heading' => 'Stock movements',
+            'intro' => 'Every change to stock: received, sold, returned, written off, made, used in a recipe or adjusted, each on its document\'s own date, with the batch, the cost and who entered it. Pick one product to see its stock at the start and end of the period. Stock from before tracking started can\'t be shown: the report says Not available instead.',
+            'items' => [
+                ['label' => 'Balance After', 'text' => 'The product\'s stock right after that row was entered.'],
+            ],
+        ],
+        [
             'id' => 'promotions',
             'heading' => 'Promotions',
             'intro' => 'For each promotion used in the period: how many invoices it was on, what those lines sold for, and the discount it gave.',

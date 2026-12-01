@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Promotion;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Enums\StockMovementKind;
 use App\Models\SaleRevision;
 use App\Models\Scopes\ExcludesCancelledSalesScope;
 use App\Support\BatchExpiry;
@@ -83,10 +84,11 @@ class UpdateSale
             $alreadyHeld = $sale->items->whereNotNull('stock_in_id')->groupBy('stock_in_id')
                 ->map(fn ($items) => Quantity::sum($items->pluck('quantity')))->all();
 
-            RestoreStockFifo::handle($sale->items);
+            RestoreStockFifo::handle($sale->items, StockMovementKind::SaleEdit, $sale, $sale->created_at->toDateString(), $userId);
 
             $subtotal = 0.0;
             $newItemsData = [];
+            $pendingStock = [];
 
             foreach ($lines as $line) {
                 if ($line['product_id'] === null) {
@@ -147,6 +149,7 @@ class UpdateSale
                 $subLines = Promotions::priceLine($product, $overridePrice, (float) $line['discount'], $allocations, null, $keptPromotion);
                 // Still whole packs after the edit: it keeps the pack it was sold in.
                 $pack = SaleItem::packAttributes($line['pack_name'] ?? $previous?->pack_name, $line['pack_size'] ?? $previous?->pack_size, $quantity);
+                $firstItem = count($newItemsData);
 
                 foreach ($subLines as $subLine) {
                     $subtotal += $subLine['line_total'];
@@ -169,7 +172,7 @@ class UpdateSale
                     ] + SaleItem::warrantyAttributesFor($product, $previousByProduct->get($product->id));
                 }
 
-                $product->decrement('stock_quantity', $quantity);
+                $pendingStock[] = [StockMovements::change($product, Quantity::subtract(0, $quantity)), $firstItem, count($newItemsData)];
             }
 
             // Whole paisas, so "less than already paid" can't trip on float noise.
@@ -194,8 +197,17 @@ class UpdateSale
 
             $sale->items()->delete();
 
+            $createdItems = [];
+
             foreach ($newItemsData as $itemData) {
-                $sale->items()->create($itemData);
+                $createdItems[] = $sale->items()->create($itemData);
+            }
+
+            foreach ($pendingStock as [$pending, $from, $to]) {
+                $pending->log(StockMovementKind::SaleEdit, $sale, Carbon::parse($saleDate)->toDateString(), $userId, array_map(
+                    fn (SaleItem $item) => ['quantity' => Quantity::subtract(0, $item->quantity), 'stock_in_id' => $item->stock_in_id, 'cost_price' => $item->cost_price, 'line_id' => $item->id],
+                    array_slice($createdItems, $from, $to - $from),
+                ));
             }
 
             $sale->fill([

@@ -66,6 +66,7 @@ enum ShopModule: string
     public function screens(): array
     {
         return match ($this) {
+            self::Products => [ShopScreen::Products, ShopScreen::StockAdjust],
             self::StockIns => [ShopScreen::StockIns, ShopScreen::StockInsEditCancel],
             self::Buybacks => [ShopScreen::Buybacks, ShopScreen::BuybacksCancel],
             self::PurchaseOrders => [ShopScreen::PurchaseOrders, ShopScreen::ReceiveGoods, ShopScreen::VendorInvoices, ShopScreen::VendorInvoicesApprove],

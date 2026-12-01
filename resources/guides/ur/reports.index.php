@@ -44,6 +44,14 @@ return [
             'intro' => 'Har product ka aaj ka stock aur us ki qeemat cost par aur bechne ki qeemat par, har category ke total ke saath. Low stock ya Out of stock chun kar dekhein kya mangwana hai. Stock poori shop ka hai, kisi ek branch ka nahi.',
         ],
         [
+            'id' => 'stock-movements',
+            'heading' => 'Stock movements',
+            'intro' => 'Stock ki har tabdeeli: aaya, bika, wapas hua, write-off hua, banaya gaya, recipe mein laga ya adjust hua, har ek apne document ki tareekh par, batch, cost aur darj karne wale ke saath. Ek product chun kar muddat ke shuru aur aakhir ka stock dekhein. Tracking shuru hone se pehle ka stock nahin dikh sakta: report wahan Not available likhti hai.',
+            'items' => [
+                ['label' => 'Balance After', 'text' => 'Woh row darj hone ke foran baad product ka stock.'],
+            ],
+        ],
+        [
             'id' => 'promotions',
             'heading' => 'Promotions',
             'intro' => 'Is muddat mein istemal hui har promotion: kitni invoices par lagi, un lines ki sale kitni hui, aur kitni chhoot di.',

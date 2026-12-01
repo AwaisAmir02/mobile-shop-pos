@@ -20,6 +20,7 @@ return [
             'items' => [
                 ['label' => 'Selling price', 'text' => 'Register abhi yeh qeemat lagata hai. Yeh agle bikne wale batch se aati hai.'],
                 ['label' => 'In stock', 'text' => 'Aap ke paas kitne hain.'],
+                ['label' => 'Adjust stock', 'text' => 'Ginti set karein, ya kuch jorein ya ghatayein, wajah ke saath. Kam ho to agle bikne wale batches se write-off hota hai; zyada ho to aap ki batayi cost par naya batch banta hai (warna sab se naye batch ki cost). Har tabdeeli Stock Movements report mein nazar aati hai.', 'needs' => 'stock-adjust'],
                 ['label' => 'Cost price', 'text' => 'Agla bikne wala batch aap ko kitne ka para.', 'needs' => 'sales-view-cost-price'],
                 ['label' => 'Sold, last 30 days', 'text' => 'Pichhle 30 din mein kitne bike.', 'needs' => 'sales'],
                 ['label' => 'Details', 'text' => 'Category, brand, unit, barcode waghera, jaise product mein likhe hain.'],

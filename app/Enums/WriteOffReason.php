@@ -34,6 +34,17 @@ enum WriteOffReason: string
      *
      * @return list<self>
      */
+    /**
+     * Why stock goes up on Adjust stock (StockAdjustments): a count that found
+     * more, or something else, said in the note.
+     *
+     * @return list<self>
+     */
+    public static function forIncrease(): array
+    {
+        return [self::CountCorrection, self::Other];
+    }
+
     public static function offeredTo(?\App\Models\Shop $shop): array
     {
         $food = [self::Wastage, self::StaffMeal, self::Complimentary];

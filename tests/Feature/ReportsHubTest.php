@@ -28,7 +28,7 @@ class ReportsHubTest extends TestCase
     private const EVERYONE = ['reports.screens', 'reports.sales', 'sales.history', 'party-ledger.index', 'udhaar.index', 'cash-balances.index', 'expenses.index'];
 
     /** A shop that keeps stock adds these. */
-    private const STOCK = ['profit.index', 'reports.sales-returns', 'reports.promotions', 'reports.stock', 'reports.purchases', 'stock-ins.history', 'stock-ins.write-offs', 'store-credit.index'];
+    private const STOCK = ['profit.index', 'reports.sales-returns', 'reports.promotions', 'reports.stock', 'reports.stock-movements', 'reports.purchases', 'stock-ins.history', 'stock-ins.write-offs', 'store-credit.index'];
 
     private const DEVICES = ['sales.installments', 'sales.warranty', 'buybacks.index'];
 

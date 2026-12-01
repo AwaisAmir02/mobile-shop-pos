@@ -59,6 +59,7 @@ final class Guide
         'reports.purchases' => ['reports.index', 'purchases'],
         'reports.sales-returns' => ['reports.index', 'sales-returns'],
         'reports.stock' => ['reports.index', 'stock'],
+        'reports.stock-movements' => ['reports.index', 'stock-movements'],
         'reports.promotions' => ['reports.index', 'promotions'],
         'reports.client-visits' => ['reports.index', 'services'],
         'reports.appointments' => ['reports.index', 'services'],

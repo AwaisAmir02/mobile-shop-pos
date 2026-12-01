@@ -354,6 +354,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('reports/purchases', 'reports.purchases')->name('reports.purchases')->middleware(['shop.access:reports', 'shop.access:stock-ins']);
         Volt::route('reports/sales-returns', 'reports.sales-returns')->name('reports.sales-returns')->middleware(['shop.access:reports', 'shop.access:sales-returns']);
         Volt::route('reports/stock', 'reports.stock')->name('reports.stock')->middleware(['shop.access:reports', 'shop.access:products']);
+        Volt::route('reports/stock-movements', 'reports.stock-movements')->name('reports.stock-movements')->middleware(['shop.access:reports', 'shop.access:products']);
         Volt::route('reports/promotions', 'reports.promotions')->name('reports.promotions')->middleware(['shop.access:reports', 'shop.access:promotions']);
         Volt::route('reports/client-visits', 'reports.client-visits')->name('reports.client-visits')->middleware(['shop.access:reports', 'shop.access:customers', 'shop.tool:client_notes']);
         Volt::route('reports/appointments', 'reports.appointments')->name('reports.appointments')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:appointments']);

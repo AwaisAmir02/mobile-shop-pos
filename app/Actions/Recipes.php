@@ -13,6 +13,8 @@ use App\Models\Product;
 use App\Models\RecipeLine;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Enums\StockMovementKind;
+use App\Support\BatchExpiry;
 use App\Models\StockIn;
 use App\Support\Quantity;
 use Carbon\Carbon;
@@ -187,6 +189,7 @@ class Recipes
         $taking = Quantity::compare($quantity, $available) > 0 ? $available : Quantity::normalize($quantity);
         $short = Quantity::subtract($quantity, $taking);
         $value = 0.0;
+        $slices = [];
 
         if (Quantity::compare($taking, 0) > 0) {
             $batchesBefore = Quantity::sum(StockIn::withoutGlobalScopes()->where('product_id', $product->id)->where('status', '!=', RecordStatus::Cancelled->value)->pluck('quantity_remaining'));
@@ -213,9 +216,11 @@ class Recipes
                     'cost_price' => $cost,
                     'used_on' => $date,
                 ]);
+
+                $slices[] = ['quantity' => Quantity::subtract(0, $allocation['quantity']), 'stock_in_id' => $allocation['stock_in_id'], 'cost_price' => $cost, 'line_id' => $for['sale_item_id'] ?? null];
             }
 
-            $product->decrement('stock_quantity', $taking);
+            StockMovements::move($product, Quantity::subtract(0, $taking), StockMovementKind::RecipeUse, self::documentFor($for, $product), $date, auth()->id(), $slices);
         }
 
         if (Quantity::compare($short, 0) > 0) {
@@ -246,12 +251,29 @@ class Recipes
                 StockIn::withoutGlobalScopes()->whereKey($use->stock_in_id)->lockForUpdate()->first()?->increment('quantity_remaining', Quantity::normalize($use->quantity));
             }
 
-            Product::withoutGlobalScopes()->whereKey($use->product_id)->lockForUpdate()->first()?->increment('stock_quantity', Quantity::normalize($use->quantity));
+            $product = Product::withoutGlobalScopes()->whereKey($use->product_id)->lockForUpdate()->first();
+
+            if ($product !== null) {
+                $back = Quantity::normalize($use->quantity);
+                StockMovements::move($product, $back, StockMovementKind::RecipeReturned, self::documentFor($use->only(['sale_id', 'production_run_id']), $product), BatchExpiry::today(), auth()->id(), [
+                    ['quantity' => $back, 'stock_in_id' => $use->stock_in_id, 'cost_price' => $use->cost_price, 'line_id' => $use->sale_item_id],
+                ]);
+            }
         }
 
         foreach ($uses as $use) {
             $use->delete();
         }
+    }
+
+    /** The bill or production run an ingredient was taken for, for its stock movement; the ingredient itself if neither is left. */
+    protected static function documentFor(array $for, Product $product): \Illuminate\Database\Eloquent\Model
+    {
+        return match (true) {
+            ! empty($for['sale_id']) => Sale::withoutGlobalScopes()->find($for['sale_id']) ?? $product,
+            ! empty($for['production_run_id']) => \App\Models\ProductionRun::withoutGlobalScopes()->find($for['production_run_id']) ?? $product,
+            default => $product,
+        };
     }
 
     /** The cost a shortfall is valued at: the newest batch's, else the product's own. */

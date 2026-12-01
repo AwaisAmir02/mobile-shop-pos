@@ -20,6 +20,7 @@ return [
             'items' => [
                 ['label' => 'Selling price', 'text' => 'The price the register charges now. It comes from the batch that sells next.'],
                 ['label' => 'In stock', 'text' => 'How many you have.'],
+                ['label' => 'Adjust stock', 'text' => 'Set the count, or add or take some away, with a reason. Less is written off from the batches that would sell next; more comes in as a batch at the cost you give (the newest batch\'s, unless you change it). Every change shows on the Stock Movements report.', 'needs' => 'stock-adjust'],
                 ['label' => 'Cost price', 'text' => 'What the next batch to sell cost you.', 'needs' => 'sales-view-cost-price'],
                 ['label' => 'Sold, last 30 days', 'text' => 'How many were sold in the last 30 days.', 'needs' => 'sales'],
                 ['label' => 'Details', 'text' => 'Category, brand, unit, barcode and the rest, as entered on the product.'],

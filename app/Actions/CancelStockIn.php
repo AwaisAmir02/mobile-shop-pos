@@ -4,10 +4,12 @@ namespace App\Actions;
 
 use App\Enums\RecordStatus;
 use App\Enums\RevisionAction;
+use App\Enums\StockMovementKind;
 use App\Models\ModuleRevision;
 use App\Models\Product;
 use App\Models\Scopes\ExcludesCancelledScope;
 use App\Models\StockIn;
+use App\Support\BatchExpiry;
 use App\Support\Quantity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -71,7 +73,9 @@ class CancelStockIn
                 $product = Product::whereKey($entry->product_id)->lockForUpdate()->first();
 
                 if ($product !== null) {
-                    $product->decrement('stock_quantity', $entry->quantity);
+                    StockMovements::move($product, Quantity::subtract(0, $entry->quantity), StockMovementKind::StockInCancelled, $entry, BatchExpiry::today(), $userId, [
+                        ['quantity' => Quantity::subtract(0, $entry->quantity), 'stock_in_id' => $entry->id, 'cost_price' => $entry->cost_price],
+                    ], $reason !== '' ? $reason : null);
                     $reversed = true;
                 }
             }

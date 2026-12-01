@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\StockMovementKind;
 use App\Enums\WriteOffReason;
 use App\Models\Product;
 use App\Models\StockIn;
@@ -18,13 +19,13 @@ use Illuminate\Validation\ValidationException;
  */
 class CreateStockWriteOff
 {
-    public static function handle(Product $product, mixed $quantity, WriteOffReason $reason, ?string $note, ?int $userId, string $date, ?int $stockInId = null): StockWriteOff
+    public static function handle(Product $product, mixed $quantity, WriteOffReason $reason, ?string $note, ?int $userId, string $date, ?int $stockInId = null, StockMovementKind $kind = StockMovementKind::WriteOff): StockWriteOff
     {
         if ($reason === WriteOffReason::Other && blank($note)) {
             throw ValidationException::withMessages(['note' => 'Say what happened when the reason is Other.']);
         }
 
-        return DB::transaction(function () use ($product, $quantity, $reason, $note, $userId, $date, $stockInId) {
+        return DB::transaction(function () use ($product, $quantity, $reason, $note, $userId, $date, $stockInId, $kind) {
             $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
 
             $product->unit->assertQuantity($quantity, 'quantity', $product->name);
@@ -38,7 +39,7 @@ class CreateStockWriteOff
                 ? ConsumeStockFifo::handleFromBatch($product, self::batchOf($product, $stockInId), $quantity)
                 : ConsumeStockFifo::handle($product, $quantity);
 
-            $product->decrement('stock_quantity', $quantity);
+            $pending = StockMovements::change($product, Quantity::subtract(0, $quantity));
 
             $hasCost = collect($allocations)->contains(fn (array $allocation) => $allocation['cost_price'] !== null);
 
@@ -55,8 +56,10 @@ class CreateStockWriteOff
                 'total_cost' => $hasCost ? collect($allocations)->sum(fn (array $allocation) => Quantity::money($allocation['cost_price'] ?? 0, $allocation['quantity'])) : null,
             ]);
 
+            $items = [];
+
             foreach ($allocations as $allocation) {
-                $writeOff->items()->create([
+                $items[] = $writeOff->items()->create([
                     'shop_id' => $product->shop_id,
                     'product_id' => $product->id,
                     'stock_in_id' => $allocation['stock_in_id'],
@@ -65,6 +68,11 @@ class CreateStockWriteOff
                     'cost_price' => $allocation['cost_price'],
                 ]);
             }
+
+            $pending->log($kind, $writeOff, $date, $userId, array_map(
+                fn ($item) => ['quantity' => Quantity::subtract(0, $item->quantity), 'stock_in_id' => $item->stock_in_id, 'cost_price' => $item->cost_price, 'line_id' => $item->id],
+                $items,
+            ), $reason->label().(filled($note) ? ': '.$note : ''));
 
             return $writeOff;
         });

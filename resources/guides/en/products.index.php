@@ -63,6 +63,7 @@ return [
                 ['label' => 'Shelf Life (days)', 'text' => 'Optional. Fills in the expiry date for you on Stock In.', 'feature' => 'expiry_tracking'],
                 ['label' => 'Barcode', 'text' => 'Optional. Type or scan the barcode printed on the box, or press Generate for a new one.', 'feature' => 'barcode'],
                 ['label' => 'Editing a product with stock', 'text' => 'Once stock has come in through Stock In, the price comes from those batches, so the price boxes are locked. Change the price on the Stock In entry instead.'],
+                ['label' => 'Adjust stock', 'text' => 'Stock Qty is only typed when a product is added. After that, change it with Adjust stock on the product\'s page, with a reason, so every change is on record.', 'needs' => 'stock-adjust'],
             ],
         ],
     ],

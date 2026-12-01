@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Enums;
+
+/**
+ * Why a product's stock moved (stock_movements.kind). Every change to
+ * products.stock_quantity writes a row of one of these (App\Actions\StockMovements).
+ * A cancellation is its own kind, a reversing row, never an edit of the first.
+ */
+enum StockMovementKind: string
+{
+    case Opening = 'opening';
+    case StockIn = 'stock_in';
+    case StockInEdit = 'stock_in_edit';
+    case StockInCancelled = 'stock_in_cancelled';
+    case Sale = 'sale';
+    case SaleEdit = 'sale_edit';
+    case SaleCancelled = 'sale_cancelled';
+    case SaleReturn = 'sale_return';
+    case SaleReturnCancelled = 'sale_return_cancelled';
+    case PurchaseReturn = 'purchase_return';
+    case PurchaseReturnCancelled = 'purchase_return_cancelled';
+    case WriteOff = 'write_off';
+    case WriteOffCancelled = 'write_off_cancelled';
+    case Production = 'production';
+    case ProductionCancelled = 'production_cancelled';
+    case RecipeUse = 'recipe_use';
+    case RecipeReturned = 'recipe_returned';
+    case Adjustment = 'adjustment';
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Opening => 'Opening stock',
+            self::StockIn => 'Stock in',
+            self::StockInEdit => 'Stock in edited',
+            self::StockInCancelled => 'Stock in cancelled',
+            self::Sale => 'Sale',
+            self::SaleEdit => 'Sale edited',
+            self::SaleCancelled => 'Sale cancelled',
+            self::SaleReturn => 'Sales return',
+            self::SaleReturnCancelled => 'Sales return cancelled',
+            self::PurchaseReturn => 'Returned to vendor',
+            self::PurchaseReturnCancelled => 'Return to vendor cancelled',
+            self::WriteOff => 'Write-off',
+            self::WriteOffCancelled => 'Write-off cancelled',
+            self::Production => 'Made in-house',
+            self::ProductionCancelled => 'Production cancelled',
+            self::RecipeUse => 'Used in a recipe',
+            self::RecipeReturned => 'Recipe use undone',
+            self::Adjustment => 'Stock adjustment',
+        };
+    }
+}

@@ -80,7 +80,7 @@ class CancelSale
             }
 
             // Only goods go back into stock; a service line has no product to restock.
-            $skipped = RestoreStockFifo::handle($sale->items->filter(fn ($item) => $item->line_kind === null || $item->line_kind->isProduct()));
+            $skipped = RestoreStockFifo::handle($sale->items->filter(fn ($item) => $item->line_kind === null || $item->line_kind->isProduct()), \App\Enums\StockMovementKind::SaleCancelled, $sale, \App\Support\BatchExpiry::today(), $userId);
             $skippedNames = array_unique($skipped);
 
             $restocked = $sale->items

@@ -51,6 +51,8 @@ class StockIn extends Model
         'production_run_id',
         // The lines saved together on one Stock In share their first line's id (Purchase Report).
         'receipt_id',
+        // Stock found on Adjust stock (WriteOffReason value): no purchase, no vendor, nothing owed.
+        'adjustment_reason',
     ];
 
     protected $attributes = ['unit' => 'piece'];

@@ -43,7 +43,7 @@ class CancelStockWriteOff
                 ])->all(),
             ];
 
-            $skipped = RestoreStockFifo::handle($writeOff->items);
+            $skipped = RestoreStockFifo::handle($writeOff->items, \App\Enums\StockMovementKind::WriteOffCancelled, $writeOff, \App\Support\BatchExpiry::today(), $userId);
 
             $writeOff->update([
                 'status' => RecordStatus::Cancelled,

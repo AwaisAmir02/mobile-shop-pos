@@ -793,13 +793,12 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
             $product->fill([
                 'variant_label' => $this->variantLabel,
                 'name' => ProductGroupService::fullName($product->group->name, $this->variantLabel),
-                'stock_quantity' => $this->stock_quantity,
             ]);
         } else {
             $product->fill([
                 'type' => $this->type,
                 'name' => $this->name,
-                'stock_quantity' => $this->stock_quantity,
+                ...($this->editingId ? [] : ['stock_quantity' => $this->stock_quantity]),
                 'unit' => $this->formUnit(),
                 'details' => $this->detailsForType(),
             ]);
@@ -1683,9 +1682,22 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
                         </div>
                     @endif
 
-                    <x-ui.field :label="$formUnit->allowsDecimals() ? 'Stock Qty ('.$formUnit->symbol().')' : 'Stock Qty'" name="stock_quantity" for="stock_quantity" class="sm:max-w-xs">
-                        <x-ui.input wire:model="stock_quantity" id="stock_quantity" type="number" :step="$formUnit->inputStep()" min="0" />
-                    </x-ui.field>
+                    @if ($editingId)
+                        {{-- After it's added, stock changes only through Adjust stock, with a reason (StockAdjustments). --}}
+                        <div class="sm:max-w-xs" data-stock-readonly>
+                            <p class="text-sm font-medium text-ink">Stock Qty</p>
+                            <p class="mt-1 flex items-center gap-3 text-sm text-ink">
+                                <span class="font-semibold tabular-nums">{{ $formUnit->amount($stock_quantity) }}</span>
+                                @if (auth()->user()->hasAccessTo('stock-adjust'))
+                                    <a href="{{ route('products.show', ['product' => $editingId, 'adjust' => 1]) }}" wire:navigate class="font-semibold text-link hover:underline">Adjust stock</a>
+                                @endif
+                            </p>
+                        </div>
+                    @else
+                        <x-ui.field :label="$formUnit->allowsDecimals() ? 'Stock Qty ('.$formUnit->symbol().')' : 'Stock Qty'" name="stock_quantity" for="stock_quantity" class="sm:max-w-xs">
+                            <x-ui.input wire:model="stock_quantity" id="stock_quantity" type="number" :step="$formUnit->inputStep()" min="0" />
+                        </x-ui.field>
+                    @endif
 
                     @if ($barcodeEnabled)
                         <x-ui.field label="Barcode" name="barcode" for="barcode" help="Optional — type or scan one, or generate a unique one">

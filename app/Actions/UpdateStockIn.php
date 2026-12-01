@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\RevisionAction;
+use App\Enums\StockMovementKind;
 use App\Models\ModuleRevision;
 use App\Models\Product;
 use App\Models\Scopes\ExcludesCancelledScope;
@@ -71,13 +72,18 @@ class UpdateStockIn
             }
 
             $newQuantityRemaining = $entry->quantity_remaining;
+            $newStockDate = \Carbon\Carbon::parse($fields['stock_date'])->toDateString();
+            $dateChanged = $newStockDate !== $snapshot['stock_date'];
+            $pending = null;
 
             if ($entry->product_id === null) {
                 $newQuantityRemaining = $newQuantity;
-            } elseif ($delta !== 0) {
+            } elseif ($delta !== 0 || $dateChanged) {
                 $product = Product::whereKey($entry->product_id)->lockForUpdate()->first();
 
-                if ($product === null) {
+                if ($product === null && $delta === 0) {
+                    // Only the date moved, and there is no product left to log it on.
+                } elseif ($product === null) {
                     throw ValidationException::withMessages([
                         'quantity' => 'The product on this stock-in entry no longer exists, so its quantity cannot be changed.',
                     ]);
@@ -85,8 +91,12 @@ class UpdateStockIn
 
                 $change = Quantity::fromThousandths(abs($delta));
 
-                if ($delta > 0) {
-                    $product->increment('stock_quantity', $change);
+                if ($product === null) {
+                    // See above: nothing to change.
+                } elseif ($delta === 0) {
+                    $pending = StockMovements::change($product, 0);
+                } elseif ($delta > 0) {
+                    $pending = StockMovements::change($product, $change);
                     $newQuantityRemaining = Quantity::add($newQuantityRemaining, $change);
                 } else {
                     if (Quantity::compare($entry->quantity_remaining, $change) < 0) {
@@ -99,7 +109,7 @@ class UpdateStockIn
                         ]);
                     }
 
-                    $product->decrement('stock_quantity', $change);
+                    $pending = StockMovements::change($product, Quantity::subtract(0, $change));
                     $newQuantityRemaining = Quantity::subtract($newQuantityRemaining, $change);
                 }
             }
@@ -126,6 +136,12 @@ class UpdateStockIn
                 ...(array_key_exists('expiry_date', $fields) ? ['expiry_date' => $fields['expiry_date']] : []),
                 ...(array_key_exists('batch_number', $fields) ? ['batch_number' => CreateStockIn::batchNumber($fields['batch_number'])] : []),
                 'note' => $fields['note'],
+            ]);
+
+            // The batch as it was comes off on its old date and goes back as it is now on its new one.
+            $pending?->log(StockMovementKind::StockInEdit, $entry, $newStockDate, $userId, [
+                ['quantity' => Quantity::subtract(0, $snapshot['quantity']), 'stock_in_id' => $entry->id, 'cost_price' => $snapshot['cost_price'], 'moved_on' => $snapshot['stock_date']],
+                ['quantity' => $newQuantity, 'stock_in_id' => $entry->id, 'cost_price' => $entry->cost_price],
             ]);
 
             ModuleRevision::create([

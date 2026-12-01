@@ -63,6 +63,7 @@ return [
                 ['label' => 'Shelf Life (days)', 'text' => 'Zaroori nahin. Stock In par expiry date khud bhar deta hai.', 'feature' => 'expiry_tracking'],
                 ['label' => 'Barcode', 'text' => 'Zaroori nahin. Dabbe par chhapa barcode likhein ya scan karein, ya naye ke liye Generate dabayein.', 'feature' => 'barcode'],
                 ['label' => 'Editing a product with stock', 'text' => 'Stock In se maal aane ke baad qeemat batches se aati hai, is liye qeemat ke box band ho jate hain. Qeemat Stock In ki entry par badlein.'],
+                ['label' => 'Adjust stock', 'text' => 'Stock Qty sirf product banate waqt likha jata hai. Us ke baad product ke page par Adjust stock se, wajah ke saath, badlein, taake har tabdeeli record mein rahe.', 'needs' => 'stock-adjust'],
             ],
         ],
     ],
