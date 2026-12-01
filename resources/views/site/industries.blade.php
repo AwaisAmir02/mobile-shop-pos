@@ -1,5 +1,5 @@
-<x-site.layout title="Business Software for Every Industry in Pakistan" description="HisabOKitab for shops, wholesalers and distributors, online and Daraz sellers, and service businesses like salons, gyms and workshops — each set up with the screens that trade needs." :breadcrumbs="[['Home', route('home')], ['Industries', route('site.industries')]]">
-    <x-site.page-hero eyebrow="Industries" title="Set up for the business you actually run" lead="Shops, wholesalers, online sellers and service businesses: tell us what you do when you sign up, and HisabOKitab switches on the screens your trade needs — and leaves out the ones it doesn’t." />
+<x-site.layout title="Business Software for Every Industry in Pakistan" description="HisabOKitab for shops, wholesalers, online sellers, salons, gyms and workshops, schools and academies, and restaurants and bakeries — each set up with the screens that trade needs." :breadcrumbs="[['Home', route('home')], ['Industries', route('site.industries')]]">
+    <x-site.page-hero eyebrow="Industries" title="Set up for the business you actually run" lead="Shops, wholesalers, online sellers, service businesses, schools and food businesses: tell us what you do when you sign up, and HisabOKitab switches on the screens your trade needs — and leaves out the ones it doesn’t." />
 
     <h2 class="sr-only">Businesses HisabOKitab is built for</h2>
     @foreach (\App\Support\SiteIndustries::menu() as $i => $group)

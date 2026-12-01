@@ -136,6 +136,19 @@ class SiteFeaturePagesTest extends TestCase
         $this->assertSame('spa', SiteIndustries::partnerOf('salon'));
         $this->assertSame('personal-training', SiteIndustries::partnerOf('gym'));
         $this->get('/industries/service-businesses')->assertSee('Runs together with Spas')->assertSee('Runs together with Gyms');
+
+        // School ↔ Academy, and a restaurant with both of its partners on its own page and its group card.
+        $this->assertSame(['academy'], SiteIndustries::partnersOf('school'));
+        $this->assertSame(['school'], SiteIndustries::partnersOf('academy'));
+        $this->assertSame([], SiteIndustries::partnersOf('college'));
+        $this->assertSame(['bakeries-sweets', 'catering-events'], SiteIndustries::partnersOf('restaurants'));
+        $this->get('/industries/restaurants')
+            ->assertSee('href="'.route('site.industry', 'bakeries-sweets').'" class="inline-flex items-center gap-1.5', false)
+            ->assertSee('href="'.route('site.industry', 'catering-events').'" class="inline-flex items-center gap-1.5', false)
+            ->assertSee('See Bakeries &amp; Sweet Shops', false)
+            ->assertSee('See Catering &amp; Events', false);
+        $this->get('/industries/food-restaurants')->assertSee('Runs together with Bakeries or Caterers')->assertSee('Runs together with Restaurants');
+        $this->get('/industries/schools-academies')->assertSee('Runs together with Academies')->assertSee('Runs together with Schools');
     }
 
     public function test_each_business_type_page_shows_its_features_under_its_group(): void
@@ -198,7 +211,8 @@ class SiteFeaturePagesTest extends TestCase
 
     public function test_groups_not_yet_proven_on_live_shops_say_new_on_every_page(): void
     {
-        foreach (['online-sellers', 'service-businesses'] as $groupSlug) {
+        // Schools and Food were built after Online and Services and aren't proven on live shops either.
+        foreach (['online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants'] as $groupSlug) {
             $group = SiteIndustries::findGroup($groupSlug);
             $this->assertSame('New', $group['badge']);
             $this->get('/industries/'.$groupSlug)->assertSee('role="note"', false)->assertSee($group['notice']);
@@ -213,6 +227,8 @@ class SiteFeaturePagesTest extends TestCase
         $this->get('/industries/daraz-seller')->assertSee('haven’t been run on a real seller’s file yet');
         $this->get('/industries/gym')->assertSee('It hasn’t run on a real device yet');
         $this->get('/industries/online-brand')->assertSee('haven’t connected a live store yet');
+        $this->get('/industries/school')->assertSee('Fingerprint check-in hasn’t run on a real device yet');
+        $this->get('/industries/restaurants')->assertSee('The Windows print agent hasn’t run on a real kitchen printer yet')->assertSee('aren’t connected to us yet');
 
         foreach (['retail-shops', 'wholesale-distribution'] as $groupSlug) {
             $this->get('/industries/'.$groupSlug)->assertDontSee('role="note"', false);
@@ -232,6 +248,97 @@ class SiteFeaturePagesTest extends TestCase
 
         // The distributor page states the gap plainly instead.
         $this->get('/industries/distributor')->assertSee('There’s no order-booker mobile app or van stock count yet');
+    }
+
+    /**
+     * Food and Education copy, wherever it appears on the site, describes only what is built: no tax-authority
+     * link or compliance (food tax uses the shop's own rates), no food-safety badge, no live delivery-app
+     * partnership, no legal pages that don't exist, and none of the parts left for later.
+     */
+    public function test_food_and_education_copy_claims_only_what_is_built(): void
+    {
+        $paths = ['/', '/features', '/industries', '/pricing', '/about'];
+        foreach (SiteIndustries::slugs() as $slug) {
+            $paths[] = '/industries/'.$slug;
+        }
+        foreach (array_keys(SiteFeatures::all()) as $slug) {
+            $paths[] = '/features/'.$slug;
+        }
+
+        $claims = [
+            // Tax: own rates only; no PRA / SRB / KPRA / FBR link, e-invoicing or fiscal receipts.
+            'compliant', 'compliance', 'certified', 'certification', 'approved by', 'fiscal', 'e-invoicing', 'e-invoice',
+            'fbr integrat', 'pra integrat', 'srb integrat', 'kpra integrat', 'fbr-integrated', 'pra-integrated', 'tax-ready', 'pos id',
+            // Food safety: allergen notes are the shop's own words.
+            'food safety', 'food-safety', 'pfa', 'halal certif', 'allergen-free', 'allergen checked',
+            // Delivery apps: the connection exists, no app has connected yet.
+            'foodpanda integration', 'connected to foodpanda', 'foodpanda partner', 'official foodpanda', 'live on foodpanda', 'syncs with foodpanda', 'cheetay integration', 'bykea integration',
+            // Not built yet.
+            'equal split', 'split equally', 'pay online on the order page', 'offline mode', '1bill', 'menu sync', 'self-booking',
+            'import students', 'student import',
+            // No Terms of Service or Privacy Policy page exists anywhere yet.
+            'privacy policy', 'terms of service', 'terms and conditions', 'terms & conditions', 'terms of use', 'gdpr', 'dpa ',
+        ];
+
+        foreach ($paths as $path) {
+            $html = $this->get($path)->assertOk()->getContent();
+            $text = strtolower(html_entity_decode(strip_tags($html)));
+            foreach ($claims as $claim) {
+                $this->assertStringNotContainsString($claim, $text, "$path claims “{$claim}”");
+            }
+            $this->assertStringNotContainsString('/privacy', $html, "$path links a privacy page that doesn't exist");
+            $this->assertStringNotContainsString('/terms', $html, "$path links a terms page that doesn't exist");
+        }
+
+        // Where a gap matters, the page says so plainly instead.
+        $this->get('/industries/food-restaurants')
+            ->assertSee('doesn’t connect to or file anything with a tax department')
+            ->assertSee('Delivery apps such as foodpanda aren’t connected to us yet');
+        $this->get('/')->assertSee('HisabOKitab doesn’t file anything with a tax department');
+        $this->get('/industries/home-kitchens')->assertSee('Customers pay cash on delivery or at pickup for now');
+
+        // Plan-gated parts say which plans: payroll, result alerts and the online store connection.
+        $this->get('/industries/schools-academies')->assertSee('paid through payroll on plans that include it')->assertSee('On plans that include result alerts');
+        $this->get('/industries/food-restaurants')->assertSee('On plans with the online store connection');
+        $this->get('/industries/home-kitchens')->assertSee('On plans with the online store connection');
+
+        // The own-website round is on the capability page too.
+        $this->get('/features/online-store')->assertSee('An order page we host')->assertSee('Menus for restaurants');
+    }
+
+    public function test_every_industry_icon_is_drawn_and_education_and_food_have_their_own(): void
+    {
+        $source = file_get_contents(resource_path('views/components/site/icon.blade.php'));
+        preg_match_all("#^\s+'([a-z0-9-]+)' => '#m", $source, $matches);
+        $drawn = $matches[1];
+        $this->assertSame($drawn, array_values(array_unique($drawn)), 'An icon is defined twice.');
+
+        $pages = [...SiteIndustries::groups(), ...SiteIndustries::all()];
+        foreach ($pages as $slug => $page) {
+            $this->assertContains($page['icon'], $drawn, "$slug uses an icon that isn't drawn");
+            foreach ([...$page['items'], ...($page['spotlights'] ?? [])] as $item) {
+                if (count($item) === 3) {
+                    $this->assertContains($item[0], $drawn, "$slug: {$item[1]}");
+                }
+            }
+        }
+        foreach (SiteFeatures::all() as $slug => $feature) {
+            foreach ($feature['items'] as [$icon, $title]) {
+                $this->assertContains($icon, $drawn, "feature $slug: $title");
+            }
+        }
+
+        // Every group has its own icon, and no Education or Food page borrows another group's.
+        $groupIcons = array_column(SiteIndustries::groups(), 'icon');
+        $this->assertSame($groupIcons, array_values(array_unique($groupIcons)));
+        $elsewhere = collect(SiteIndustries::all())->reject(fn (array $page) => in_array($page['group'], ['schools-academies', 'food-restaurants'], true))->pluck('icon')->all();
+        foreach (['schools-academies', 'food-restaurants'] as $groupSlug) {
+            foreach (SiteIndustries::pagesIn($groupSlug) as $slug => $page) {
+                $this->assertNotContains($page['icon'], [...$elsewhere, ...$groupIcons], "$slug reuses another page's icon");
+            }
+        }
+        $icons = collect([...SiteIndustries::pagesIn('schools-academies'), ...SiteIndustries::pagesIn('food-restaurants')])->pluck('icon')->all();
+        $this->assertSame($icons, array_values(array_unique($icons)));
     }
 
     public function test_the_old_mobile_shop_feature_url_moves_permanently_under_shops(): void
@@ -331,8 +438,18 @@ class SiteFeaturePagesTest extends TestCase
         $this->assertStringContainsString('<a href="'.route('site.industries').'" class="hover:text-brand-700">All industries</a>', $footer);
         $this->assertStringContainsString('salons, gyms and workshops', $footer);
 
-        $this->get('/')->assertSee('Does it work for salons, gyms and workshops?')->assertSee('Can a wholesaler or distributor use it?');
-        $this->get('/about')->assertSee('workshops, salons, spas, gyms and trainers');
+        $this->assertStringContainsString('schools and academies, and restaurants, bakeries and caterers', $footer);
+
+        $this->get('/')->assertSee('Does it work for salons, gyms and workshops?')->assertSee('Can a wholesaler or distributor use it?')
+            ->assertSee('Can a school or academy use it?')->assertSee('Does it work for restaurants and bakeries?')
+            ->assertSee('Six kinds of business.')->assertDontSee('Four kinds of business.');
+        $this->get('/about')->assertSee('workshops, salons, spas, gyms and trainers')->assertSee('restaurants, home kitchens, bakeries and caterers');
+
+        // Six groups sit in even rows of three: the mega-menu, the home cards and the features trade cards.
+        $this->assertStringContainsString('grid min-h-0 grid-cols-3 gap-2', $html);
+        $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-3', $whoItsFor);
+        $features = str($this->get('/features')->getContent())->after('id="services"')->before('id="control"')->toString();
+        $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-3', $features);
     }
 
     public function test_pricing_names_counter_services_plainly_and_lists_every_groups_tools(): void
@@ -349,8 +466,13 @@ class SiteFeaturePagesTest extends TestCase
             ->assertSee('Delivery charges, courier payouts &amp; RTO returns for online sellers', false)
             ->assertSee('Appointments, staff commission &amp; memberships for salons, spas &amp; gyms', false)
             ->assertSee('Job cards with estimates for repair workshops')
-            ->assertSee('Is there a separate plan for wholesalers, online sellers or salons?')
-            ->assertSee('appointments, job cards and memberships for service businesses');
+            ->assertSee('Fee vouchers, defaulters &amp; attendance for schools &amp; academies', false)
+            ->assertSee('Batches &amp; teacher fee share for academies', false)
+            ->assertSee('Tables, kitchen tickets, recipes &amp; your own tax rates for restaurants', false)
+            ->assertSee('Production &amp; cake orders for bakeries, per-head quotes for caterers', false)
+            ->assertSee('Is there a separate plan for wholesalers, online sellers, salons, schools or restaurants?')
+            ->assertSee('appointments, job cards and memberships for service businesses')
+            ->assertSee('tables, kitchen tickets and recipes for restaurants');
 
         // The rename is site copy only: the plan data keeps its own label.
         $this->assertSame('Services module', \App\Enums\FeatureKey::Services->label());

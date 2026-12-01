@@ -2,7 +2,8 @@
     // One business type's page (SiteIndustries::all()), under its group in the breadcrumb.
     $group = \App\Support\SiteIndustries::findGroup($page['group']);
     $groupUrl = route('site.industry', $page['group']);
-    $partner = \App\Support\SiteIndustries::partnerOf($slug);
+    // Every trade this one may run together with: a restaurant pairs with both a bakery and a caterer.
+    $partners = array_map(fn (string $partner) => [$partner, \App\Support\SiteIndustries::find($partner)], \App\Support\SiteIndustries::partnersOf($slug));
     $siblings = array_diff_key(\App\Support\SiteIndustries::pagesIn($page['group']), [$slug => true]);
 @endphp
 
@@ -24,20 +25,25 @@
         </div>
     </section>
 
-    @if ($partner !== null && ! empty($page['pair']))
-        @php($partnerPage = \App\Support\SiteIndustries::find($partner))
+    @if ($partners !== [] && ! empty($page['pair']))
         <section>
             <div class="mx-auto max-w-5xl px-4 pb-24 sm:px-6 lg:px-8">
                 <div class="flex flex-col gap-6 rounded-3xl border border-brand-100 bg-brand-50/60 p-8 sm:flex-row sm:items-center" data-reveal>
                     <div class="flex shrink-0 -space-x-2" aria-hidden="true">
                         <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-brand-600 shadow-sm ring-1 ring-brand-100"><x-site.icon :name="$page['icon']" /></span>
-                        <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-accent-600 shadow-sm ring-1 ring-brand-100"><x-site.icon :name="$partnerPage['icon']" /></span>
+                        @foreach ($partners as [, $partnerPage])
+                            <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-accent-600 shadow-sm ring-1 ring-brand-100"><x-site.icon :name="$partnerPage['icon']" /></span>
+                        @endforeach
                     </div>
                     <div class="flex-1">
                         <h2 class="text-lg font-semibold text-slate-900">{{ $page['pair'][0] }}</h2>
                         <p class="mt-1 text-slate-600">{{ $page['pair'][1] }}</p>
                     </div>
-                    <a href="{{ route('site.industry', $partner) }}" class="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800">See {{ $partnerPage['name'] }} <x-site.icon name="arrow-right" class="h-4 w-4" /></a>
+                    <div class="flex shrink-0 flex-col gap-2">
+                        @foreach ($partners as [$partner, $partnerPage])
+                            <a href="{{ route('site.industry', $partner) }}" class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:text-brand-800">See {{ $partnerPage['name'] }} <x-site.icon name="arrow-right" class="h-4 w-4" /></a>
+                        @endforeach
+                    </div>
                 </div>
             </div>
         </section>

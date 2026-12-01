@@ -3,7 +3,7 @@
 @php
     $brand = config('branding.name');
     $pageTitle = $title ? $title.' | '.$brand : 'POS & Business Management Software in Pakistan | '.$brand;
-    $metaDescription = $description ?? 'POS, inventory and accounts software for shops, wholesalers, online sellers and service businesses in Pakistan: sales, stock, udhaar, cash, payroll and WhatsApp orders in one app.';
+    $metaDescription = $description ?? 'POS, inventory and accounts software for shops, wholesalers, online sellers, service businesses, schools and restaurants in Pakistan: sales, stock, udhaar, cash, payroll and WhatsApp in one app.';
     $links = [
         ['route' => 'site.features', 'label' => 'Features'],
         ['route' => 'site.industries', 'label' => 'Industries'],
@@ -168,7 +168,7 @@
                                 <div id="{{ $menu['id'] }}" class="invisible absolute inset-x-4 top-full z-50 translate-y-1 pt-1 opacity-0 sm:inset-x-6 lg:inset-x-8 transition duration-150 group-data-[open]:visible group-data-[open]:translate-y-0 group-data-[open]:opacity-100">
                                     <div class="flex max-h-[calc(100vh-5.5rem)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-brand-950/15 ring-1 ring-slate-900/5">
                                         @if (isset($menu['columns']))
-                                            <div class="grid min-h-0 grid-cols-4 gap-2 overflow-y-auto overscroll-contain p-3">
+                                            <div class="grid min-h-0 grid-cols-3 gap-2 overflow-y-auto overscroll-contain p-3">
                                                 @foreach ($menu['columns'] as $column)
                                                     <div class="min-w-0">
                                                         <a href="{{ $column['url'] }}" @class(['flex items-center gap-3 rounded-xl p-3 transition hover:bg-slate-50', 'bg-brand-50' => $column['url'] === $currentUrl]) @if ($column['url'] === $currentUrl) aria-current="page" @endif>
@@ -276,7 +276,7 @@
             <div class="mx-auto grid grid-cols-1 max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-2 lg:grid-cols-6 lg:px-8">
                 <div class="lg:col-span-2">
                     <img src="{{ $logo1x }}" srcset="{{ $logo1x }} 1x, {{ $logo2x }} 2x" alt="{{ $brand }}" class="h-9 w-auto" width="144" height="38" loading="lazy">
-                    <p class="mt-4 max-w-sm text-sm leading-6 text-slate-600">Business management software for Pakistan — POS, inventory and accounts for kiryana stores, pharmacies, mobile shops and clothing &amp; shoe shops, wholesalers and distributors, online and Daraz sellers, and salons, gyms and workshops. {{ config('branding.slogan') }}</p>
+                    <p class="mt-4 max-w-sm text-sm leading-6 text-slate-600">Business management software for Pakistan — POS, inventory and accounts for kiryana stores, pharmacies, mobile shops and clothing &amp; shoe shops, wholesalers and distributors, online and Daraz sellers, salons, gyms and workshops, schools and academies, and restaurants, bakeries and caterers. {{ config('branding.slogan') }}</p>
                 </div>
                 <div>
                     <h2 class="text-sm font-semibold text-slate-900">Features</h2>

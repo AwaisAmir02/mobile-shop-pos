@@ -61,6 +61,15 @@ class MarketingSiteTest extends TestCase
             'industry: spa' => ['/industries/spa', 'Spa & Beauty Clinic Software: Bookings & Packages | HisabOKitab'],
             'industry: gym' => ['/industries/gym', 'Gym Management Software Pakistan: Fees & Biometric | HisabOKitab'],
             'industry: personal-training' => ['/industries/personal-training', 'Personal Trainer & Fitness Studio Software | HisabOKitab'],
+            'industry: schools-academies' => ['/industries/schools-academies', 'Education Software for Schools, Colleges & Academies | HisabOKitab'],
+            'industry: school' => ['/industries/school', 'School Management Software Pakistan: Fees & Results | HisabOKitab'],
+            'industry: college' => ['/industries/college', 'College Management Software Pakistan: Fees & Attendance | HisabOKitab'],
+            'industry: academy' => ['/industries/academy', 'Academy Management Software Pakistan: Batches & Fees | HisabOKitab'],
+            'industry: food-restaurants' => ['/industries/food-restaurants', 'Restaurant & Food Business Software in Pakistan | HisabOKitab'],
+            'industry: restaurants' => ['/industries/restaurants', 'Restaurant POS Pakistan: Tables, KOT, QR & Split Bills | HisabOKitab'],
+            'industry: home-kitchens' => ['/industries/home-kitchens', 'Home Kitchen & Cloud Kitchen Software Pakistan | HisabOKitab'],
+            'industry: bakeries-sweets' => ['/industries/bakeries-sweets', 'Bakery POS Software Pakistan: Production & Cake Orders | HisabOKitab'],
+            'industry: catering-events' => ['/industries/catering-events', 'Catering Management Software Pakistan: Quotes & Events | HisabOKitab'],
         ];
     }
 

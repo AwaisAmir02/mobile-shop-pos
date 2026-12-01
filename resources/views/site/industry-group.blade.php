@@ -19,7 +19,7 @@
             <x-site.section-heading eyebrow="Pick your business" :title="'Made for '.\Illuminate\Support\Str::lower($group['name'])" />
             <div @class(['mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2', 'lg:grid-cols-4' => count($pages) === 4, 'lg:grid-cols-3' => count($pages) !== 4])>
                 @foreach ($pages as $pageSlug => $page)
-                    @php($partner = \App\Support\SiteIndustries::partnerOf($pageSlug))
+                    @php($partners = array_map(fn (string $partner) => \App\Support\SiteIndustries::find($partner)['short'], \App\Support\SiteIndustries::partnersOf($pageSlug)))
                     <a href="{{ route('site.industry', $pageSlug) }}" class="group flex flex-col rounded-2xl border border-slate-200 bg-white p-6 transition duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lg hover:shadow-brand-950/5" data-reveal style="--reveal-delay: {{ ($loop->index % 4) * 70 }}ms">
                         <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><x-site.icon :name="$page['icon']" /></span>
                         <h3 class="mt-4 text-lg font-semibold text-slate-900 group-hover:text-brand-700">{{ $page['name'] }}</h3>
@@ -29,8 +29,8 @@
                                 <li class="flex gap-2"><x-site.icon name="check" class="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />{{ $itemTitle }}</li>
                             @endforeach
                         </ul>
-                        @if ($partner !== null)
-                            <p class="mt-4 text-xs font-medium text-slate-500">Runs together with {{ \App\Support\SiteIndustries::find($partner)['short'] }}</p>
+                        @if ($partners !== [])
+                            <p class="mt-4 text-xs font-medium text-slate-500">Runs together with {{ \Illuminate\Support\Arr::join($partners, ', ', ' or ') }}</p>
                         @endif
                         <span class="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700">See every feature <x-site.icon name="arrow-right" class="h-4 w-4 transition group-hover:translate-x-0.5" /></span>
                     </a>

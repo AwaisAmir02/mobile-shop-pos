@@ -33,8 +33,8 @@
         ['Who pays for Meta ads?', 'Ads are billed by Meta directly to your own ad account. HisabOKitab never charges you for ad spend, and you confirm the maximum spend before any ad goes live.'],
         ['Can I run more than one branch?', 'Yes. Each plan includes a set number of branches, and you can add more with a monthly or yearly branch add-on. Products, customers and stock are shared by every branch; each branch records its own sales, stock-ins, udhaar and expenses, and you see them side by side.'],
         ['Can I keep using WhatsApp Business on my phone?', 'Yes. Your number stays usable in the WhatsApp Business app while HisabOKitab handles chatbot orders and messages.'],
-        ['Do returns, store credit and promotions cost extra?', 'No. Returns with credit notes, store credit, exchanges, promotions and pack selling are part of every plan, along with the tools for your kind of business: warranty, instalments and buybacks for mobile shops, the prescription register for pharmacies, trade prices, credit limits and cheques for wholesalers, courier payouts and returns for online sellers, and appointments, job cards and memberships for service businesses.'],
-        ['Is there a separate plan for wholesalers, online sellers or salons?', 'No. Choose the plan that fits your size; the tools for your kind of business come with it. Tell us what you do when you sign up and we switch on the right screens.'],
+        ['Do returns, store credit and promotions cost extra?', 'No. Returns with credit notes, store credit, exchanges, promotions and pack selling are part of every plan, along with the tools for your kind of business: warranty, instalments and buybacks for mobile shops, the prescription register for pharmacies, trade prices, credit limits and cheques for wholesalers, courier payouts and returns for online sellers, appointments, job cards and memberships for service businesses, fee vouchers, exams and timetables for schools, and tables, kitchen tickets and recipes for restaurants.'],
+        ['Is there a separate plan for wholesalers, online sellers, salons, schools or restaurants?', 'No. Choose the plan that fits your size; the tools for your kind of business come with it. Tell us what you do when you sign up and we switch on the right screens.'],
         ...($addonsAnswer !== '' ? [['Do purchase orders and payroll cost extra?', $addonsAnswer]] : []),
         ['Is my shop’s data private?', 'Yes. Every shop’s records are isolated from every other shop, and staff only see the screens you allow.'],
     ];
@@ -64,6 +64,12 @@
         'Appointments, staff commission & memberships for salons, spas & gyms',
         'Job cards with estimates for repair workshops',
         'Staff attendance by PIN or QR badge for service businesses',
+        'Fee vouchers, defaulters & attendance for schools & academies',
+        'Exams, report cards, timetables & transport for schools',
+        'Batches & teacher fee share for academies',
+        'Tables, kitchen tickets, recipes & your own tax rates for restaurants',
+        'Table QR ordering & bookings for restaurants',
+        'Production & cake orders for bakeries, per-head quotes for caterers',
         'Guide on every screen in Roman Urdu & English',
         'Help & support tickets',
     ];

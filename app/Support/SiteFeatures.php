@@ -320,10 +320,12 @@ class SiteFeatures
                     ['layers', 'Pause any time', 'Pausing stops stock updates but still lets customer cancellations through; resuming sends a full stock refresh.'],
                     ['receipt', 'Documented API', 'A versioned REST API with signed webhooks, documented for your store’s developer.'],
                     ['globe', 'Shopify & WooCommerce', 'Online sellers connect a Shopify or WooCommerce store from Settings, with no developer: stock changes in HisabOKitab update the store.'],
+                    ['link', 'An order page we host', 'No website? Switch on an order page we host and share its link: your in-stock products, or a restaurant’s menu, for delivery or pickup.'],
+                    ['fire', 'Menus for restaurants', 'A restaurant’s menu, with deals and add-ons, goes to its website, and website orders go into the kitchen once staff accept them.'],
                 ],
                 'mockup' => null,
                 'spotlights' => [
-                    ['Shopify, WooCommerce or your own site', 'Online sellers on Shopify or WooCommerce connect from Settings in a few clicks, with no developer. Any other website connects through the API, which needs your store’s developer.'],
+                    ['Shopify, WooCommerce or your own site', 'Online sellers on Shopify or WooCommerce connect from Settings in a few clicks, with no developer. Any other website connects through the API, which needs your store’s developer — and the hosted order page needs no website at all.'],
                 ],
                 'related' => ['stock', 'pos', 'whatsapp-ordering'],
             ],
