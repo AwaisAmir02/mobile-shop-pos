@@ -3,6 +3,7 @@
 namespace App\ReportQueries;
 
 use App\Enums\QuantityUnit;
+use App\Enums\SaleSource;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Services\TableExportService;
@@ -21,7 +22,10 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * Cancelled sales are excluded, and sales follow the branch switcher, both by
  * Sale's own global scopes. Sales Revenue here always equals the sum of
- * sales.total, the same figure the Dashboard calls Sales Revenue.
+ * sales.total, the same figure the Dashboard calls Sales Revenue, except for
+ * a school's fee vouchers: they are Sales underneath, but fees aren't goods,
+ * and their lines carry a cost of 0, so counting them would show every fee as
+ * 100% profit. They are left out here as on the Sales report (SalesReport).
  */
 class ProfitReport implements ScreenReport
 {
@@ -36,6 +40,7 @@ class ProfitReport implements ScreenReport
     protected function salesInRange(Builder $query): Builder
     {
         return $query
+            ->where('source', '!=', SaleSource::FeeVoucher->value)
             ->when($this->from, fn ($q) => $q->whereDate('created_at', '>=', $this->from))
             ->when($this->to, fn ($q) => $q->whereDate('created_at', '<=', $this->to));
     }

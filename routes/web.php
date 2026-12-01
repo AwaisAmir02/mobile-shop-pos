@@ -349,6 +349,17 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('reports', 'reports.hub')->name('reports.index')->middleware('shop.access:reports');
         Volt::route('reports/screens', 'reports.index')->name('reports.screens')->middleware('shop.access:reports');
         Volt::route('gross-profit', 'reports.profit')->name('profit.index')->middleware('shop.access:reports');
+        // Reports on the hub (App\Support\ReportCards): the reports permission, plus the screen each one reads.
+        Volt::route('reports/sales', 'reports.sales')->name('reports.sales')->middleware(['shop.access:reports', 'shop.access:sales']);
+        Volt::route('reports/purchases', 'reports.purchases')->name('reports.purchases')->middleware(['shop.access:reports', 'shop.access:stock-ins']);
+        Volt::route('reports/sales-returns', 'reports.sales-returns')->name('reports.sales-returns')->middleware(['shop.access:reports', 'shop.access:sales-returns']);
+        Volt::route('reports/stock', 'reports.stock')->name('reports.stock')->middleware(['shop.access:reports', 'shop.access:products']);
+        Volt::route('reports/promotions', 'reports.promotions')->name('reports.promotions')->middleware(['shop.access:reports', 'shop.access:promotions']);
+        Volt::route('reports/client-visits', 'reports.client-visits')->name('reports.client-visits')->middleware(['shop.access:reports', 'shop.access:customers', 'shop.tool:client_notes']);
+        Volt::route('reports/appointments', 'reports.appointments')->name('reports.appointments')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:appointments']);
+        Volt::route('reports/job-cards', 'reports.job-cards')->name('reports.job-cards')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:job_cards']);
+        Volt::route('reports/production', 'reports.production')->name('reports.production')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:production']);
+        Volt::route('reports/catering', 'reports.catering')->name('reports.catering')->middleware(['shop.access:reports', 'shop.access:catering', 'shop.tool:catering']);
         Volt::route('store-credit', 'store-credit.index')->name('store-credit.index')->middleware('shop.access:reports');
         Volt::route('prescriptions', 'prescriptions.index')->name('prescriptions.index')->middleware('shop.access:reports');
 

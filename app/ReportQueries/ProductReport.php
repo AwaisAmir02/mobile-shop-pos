@@ -5,9 +5,9 @@ namespace App\ReportQueries;
 use App\Enums\QuantityUnit;
 use App\Models\MainCategory;
 use App\Models\Product;
-use App\Models\StockIn;
 use App\Services\TableExportService;
 use App\Support\Quantity;
+use App\Support\StockValuation;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
@@ -44,10 +44,9 @@ class ProductReport implements ScreenReport
     }
 
     /**
-     * Each product's stock is valued batch by batch (a product with two
-     * batches at two different prices is not one blended figure), with any
-     * quantity not covered by a batch — legacy stock that predates batch
-     * tracking — valued at the product's own price/cost as a fallback.
+     * The shop's stock valued product by product, batch by batch
+     * (StockValuation, the same figures as the Stock in Hand report's rows),
+     * added up in the same order as before so the totals don't move.
      *
      * @return array{selling: float, cost: float}
      */
@@ -57,27 +56,14 @@ class ProductReport implements ScreenReport
             return $this->valuationCache;
         }
 
-        $products = $this->query()->get();
-
-        $batchesByProduct = StockIn::query()
-            ->whereIn('product_id', $products->pluck('id'))
-            ->where('quantity_remaining', '>', 0)
-            ->get()
-            ->groupBy('product_id');
-
         $sellingTotal = 0.0;
         $costTotal = 0.0;
 
-        foreach ($products as $product) {
-            $batches = $batchesByProduct->get($product->id, collect());
-            $remainingInBatches = Quantity::sum($batches->pluck('quantity_remaining'));
-
-            $sellingTotal += (float) $batches->sum(fn (StockIn $batch) => $batch->quantity_remaining * (float) ($batch->selling_price ?? $product->price));
-            $costTotal += (float) $batches->sum(fn (StockIn $batch) => $batch->quantity_remaining * (float) ($batch->cost_price ?? $product->cost_price ?? 0));
-
-            $uncovered = max(0, Quantity::subtract($product->stock_quantity, $remainingInBatches));
-            $sellingTotal += $uncovered * (float) $product->price;
-            $costTotal += $uncovered * (float) ($product->cost_price ?? 0);
+        foreach (StockValuation::parts($this->query()->get()) as $parts) {
+            $sellingTotal += $parts['batchSelling'];
+            $costTotal += $parts['batchCost'];
+            $sellingTotal += $parts['uncoveredSelling'];
+            $costTotal += $parts['uncoveredCost'];
         }
 
         return $this->valuationCache = ['selling' => $sellingTotal, 'cost' => $costTotal];

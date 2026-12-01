@@ -43,8 +43,10 @@ class WholesaleTradesTest extends TestCase
         $this->assertSame(['cheques', 'returns', 'bonus'], $tools('wholesaler'));
         $this->assertSame(['cheques', 'returns', 'bonus', 'contra'], $tools('trader'));
         $this->assertSame(['cheques', 'returns', 'bonus', 'orders', 'routes', 'schemes'], $tools('distributor'));
-        $this->assertSame([], $tools('kiryana'));
-        $this->assertSame([], $tools('mobile_electronics'));
+        // Retail shops send stock back to vendors too, and nothing else here.
+        $this->assertSame(['returns'], $tools('kiryana'));
+        $this->assertSame(['returns'], $tools('mobile_electronics'));
+        $this->assertSame([], $tools('salon'));
 
         $this->get(route('dashboard'))->assertSee('Orders')->assertSee('Cheques')->assertSee('Schemes');
         $this->get(route('cheques.index'))->assertOk();
@@ -63,9 +65,10 @@ class WholesaleTradesTest extends TestCase
         $this->get(route('schemes.index'))->assertNotFound();
 
         $this->actAsNewShop('kiryana');
-        foreach (['cheques.index', 'sales-orders.index', 'schemes.index', 'purchase-returns.index', 'delivery-routes.index', 'sales-performance.index', 'load-sheets.index'] as $name) {
+        foreach (['cheques.index', 'sales-orders.index', 'schemes.index', 'delivery-routes.index', 'sales-performance.index', 'load-sheets.index'] as $name) {
             $this->get(route($name))->assertNotFound();
         }
+        $this->get(route('purchase-returns.index'))->assertOk();
         $this->get(route('dashboard'))->assertDontSee('Cheques')->assertDontSee('Schemes');
     }
 

@@ -49,6 +49,8 @@ class StockIn extends Model
         'cancel_reason',
         // Food group: a bakery's own production, not a purchase (ProductionRuns).
         'production_run_id',
+        // The lines saved together on one Stock In share their first line's id (Purchase Report).
+        'receipt_id',
     ];
 
     protected $attributes = ['unit' => 'piece'];
@@ -120,6 +122,22 @@ class StockIn extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(StockInPayment::class);
+    }
+
+    /**
+     * Which receipt this line belongs to: the lines one Stock In or goods
+     * receipt saved together share their first line's id. A line from before
+     * receipts were kept is a receipt of its own.
+     */
+    public function receiptKey(): int
+    {
+        return (int) ($this->receipt_id ?? $this->id);
+    }
+
+    /** "SR-000123", the receipt's number on the Purchase Report. */
+    public function receiptNumber(): string
+    {
+        return 'SR-'.str_pad((string) $this->receiptKey(), 6, '0', STR_PAD_LEFT);
     }
 
     public function amountOwed(): float

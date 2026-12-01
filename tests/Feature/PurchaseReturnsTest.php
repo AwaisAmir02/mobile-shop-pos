@@ -67,6 +67,59 @@ class PurchaseReturnsTest extends TestCase
         PurchaseReturns::cancel($return, $this->owner->id);   // already part refunded
     }
 
+    /** @return array<string, array{0: ?string}> */
+    public static function retailShops(): array
+    {
+        return ['mobile' => ['mobile_electronics'], 'kiryana' => ['kiryana'], 'pharmacy' => ['pharmacy'], 'clothing' => ['clothing'], 'other' => ['other'], 'from before categories' => [null]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('retailShops')]
+    public function test_every_retail_shop_can_send_stock_back_to_its_vendor(?string $category): void
+    {
+        $this->useShop('kiryana');
+        $this->shop->forceFill(['business_category' => $category])->save();
+        $batch = $this->stock(10, 1000, 'unpaid');
+
+        $this->get(route('stock-ins.history'))->assertOk()->assertSee(route('purchase-returns.index'), false);
+        $this->get(route('purchase-returns.create'))->assertOk();
+        PurchaseReturns::create($this->vendor->id, [$batch->id => 2], 'expired', null, '2026-11-20', $this->owner->id);
+
+        $this->assertSame(8000.0, $this->vendor->fresh()->totalOwed());
+        $this->get(route('purchase-returns.index'))->assertOk()->assertSee('DN-');
+    }
+
+    public function test_services_schools_and_food_have_no_purchase_returns(): void
+    {
+        foreach (['salon', 'school', 'restaurant', 'social_seller'] as $category) {
+            $this->useShop($category);
+            $this->get(route('purchase-returns.index'))->assertNotFound();
+        }
+    }
+
+    public function test_the_returns_list_filters_totals_and_exports(): void
+    {
+        $batch = $this->stock(10, 1000, 'unpaid', '2026-10-01');
+        $other = \App\Models\Vendor::create(['shop_id' => $this->shop->id, 'name' => 'Lipton Agency']);
+        $otherBatch = \App\Actions\CreateStockIn::handle([['product_id' => $this->tea->id, 'quantity' => 5, 'cost_price' => 900, 'selling_price' => 1500]], $other->id, 'unpaid', null, '2026-10-02', null, $this->owner->id)->sole();
+
+        PurchaseReturns::create($this->vendor->id, [$batch->id => 2], 'expired', null, '2026-10-20', $this->owner->id);
+        PurchaseReturns::create($other->id, [$otherBatch->id => 1], 'damaged', null, '2026-11-05', $this->owner->id);
+        $gone = PurchaseReturns::create($this->vendor->id, [$batch->id => 1], 'wrong_item', null, '2026-11-06', $this->owner->id);
+        PurchaseReturns::cancel($gone, $this->owner->id);
+
+        $all = new \App\ReportQueries\PurchaseReturnReport;
+        $this->assertSame(['count' => 2, 'value' => 2900.0, 'vendors' => 2], $all->totals());   // the cancelled one listed, never counted
+        $this->assertCount(3, $all->returns());
+        $this->assertSame(['count' => 1, 'value' => 900.0, 'vendors' => 1], (new \App\ReportQueries\PurchaseReturnReport('2026-11-01', '2026-11-30'))->totals());
+        $this->assertSame(2000.0, (new \App\ReportQueries\PurchaseReturnReport('', '', (string) $this->vendor->id))->totals()['value']);
+
+        Livewire::test('purchase-returns.index')
+            ->assertSee('Rs 2,900.00')
+            ->set('from', '2026-11-01')->set('to', '2026-11-30')->assertSee('Rs 900.00')->assertSee('Lipton Agency')
+            ->call('exportExcel')->assertFileDownloaded()
+            ->call('exportPdf')->assertFileDownloaded();
+    }
+
     public function test_the_return_screen_saves_a_debit_note(): void
     {
         $batch = $this->stock(10, 1000, 'unpaid');

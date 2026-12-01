@@ -242,6 +242,20 @@ class FeeVouchersTest extends TestCase
         $this->assertSame(9500.0, collect($summary['categories'])->firstWhere('slug', 'fee')['revenue']);
     }
 
+    public function test_vouchers_stay_off_gross_profit_as_they_do_the_sales_report(): void
+    {
+        $this->issue();
+
+        // Fee lines are service lines with a cost of 0, so counting them would show school fees as 100% profit.
+        $this->assertGreaterThan(0, \App\Models\SaleItem::whereHas('sale', fn ($q) => $q->where('source', SaleSource::FeeVoucher->value))->where('cost_price', 0)->count());
+
+        $report = new \App\ReportQueries\ProfitReport('2026-11-01', '2026-11-30');
+        $this->assertSame(0.0, $report->totals()['revenue']);
+        $this->assertSame(0.0, $report->totals()['grossProfit']);
+        $this->assertSame([], $report->byProduct());
+        $this->assertSame((new SalesReport('2026-11-01', '2026-11-30'))->totalRevenue(), $report->totals()['revenue']);
+    }
+
     public function test_the_screens_and_the_printed_voucher(): void
     {
         $this->issue();

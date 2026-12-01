@@ -386,7 +386,8 @@ class Shop extends Model
     public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool $tool): bool
     {
         $tools = match (true) {
-            $tool instanceof WholesaleTool => $this->business_category?->wholesaleTools() ?? [],
+            // A shop from before business categories was a mobile shop (sellsDevices), so it has a retail shop's purchase returns.
+            $tool instanceof WholesaleTool => ($this->business_category ?? BusinessCategory::MobileElectronics)->wholesaleTools(),
             $tool instanceof \App\Enums\OnlineTool => $this->business_category?->onlineTools() ?? [],
             $tool instanceof \App\Enums\EducationTool => array_merge($this->business_category?->educationTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->educationTools(), $this->businessAddons())),
             $tool instanceof \App\Enums\FoodTool => array_merge($this->business_category?->foodTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->foodTools(), $this->businessAddons())),
@@ -413,6 +414,19 @@ class Shop extends Model
     public function sellsDevices(): bool
     {
         return $this->business_category === null || $this->business_category === BusinessCategory::MobileElectronics;
+    }
+
+    /**
+     * Whether stock, purchasing and returns reports mean anything for this
+     * shop (Reports hub, App\Support\ReportCards). Schools, salons, spas,
+     * gyms and trainers sell services (BusinessCategory::keepsStock); one
+     * that has received stock anyway, say a salon selling hair products,
+     * keeps it too.
+     */
+    public function keepsStock(): bool
+    {
+        return ($this->business_category?->keepsStock() ?? true)
+            || StockIn::withoutGlobalScopes()->where('shop_id', $this->id)->exists();
     }
 
     public function isScreenHidden(ShopScreen|string $screen): bool

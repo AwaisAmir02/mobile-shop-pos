@@ -75,11 +75,14 @@ class ModuleNavigationTest extends TestCase
         $owner = $this->owner();
         $cards = $this->cards($owner);
 
+        // A shop from before categories is a mobile shop; every business type's set is pinned in ReportsHubTest.
         $this->assertEqualsCanonicalizing([
-            'reports.screens', 'profit.index', 'sales.history',
-            'stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs',
+            'reports.screens', 'reports.sales', 'profit.index', 'sales.history', 'reports.sales-returns', 'reports.promotions',
+            'sales.installments', 'sales.warranty', 'buybacks.index',
+            'reports.stock', 'reports.purchases', 'stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs', 'purchase-returns.index',
+            'purchase-orders.receipts', 'purchase-orders.invoices',
             'party-ledger.index', 'udhaar.index', 'store-credit.index', 'payroll.history',
-            'ledger.profit-and-loss', 'ledger.balance-sheet', 'ledger.trial-balance', 'ledger.cash-book', 'expenses.index',
+            'cash-balances.index', 'ledger.profit-and-loss', 'ledger.balance-sheet', 'ledger.trial-balance', 'ledger.cash-book', 'expenses.index',
         ], $cards);
 
         foreach ($cards as $route) {
@@ -129,8 +132,9 @@ class ModuleNavigationTest extends TestCase
         return [
             'sales register' => ['sales.index', ['sales'], ['sales.index', 'sales.history', 'sales.installments', 'sales.warranty']],
             'sales history' => ['sales.history', ['sales'], ['sales.index', 'sales.history', 'sales.installments', 'sales.warranty']],
-            'stock receipts' => ['stock-ins.history', ['stock-ins'], ['stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs']],
-            'stock write-offs' => ['stock-ins.write-offs', ['stock-ins'], ['stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs']],
+            // A shop from before categories is a retail (mobile) shop, so it has purchase returns.
+            'stock receipts' => ['stock-ins.history', ['stock-ins'], ['stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs', 'purchase-returns.index']],
+            'stock write-offs' => ['stock-ins.write-offs', ['stock-ins'], ['stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs', 'purchase-returns.index']],
             'purchasing, every role' => ['purchase-orders.index', ['purchase-orders', 'receive-goods', 'vendor-invoices'], ['purchase-orders.index', 'purchase-orders.receipts', 'purchase-orders.invoices']],
             'purchasing, approver only' => ['purchase-orders.invoices', ['vendor-invoices-approve'], ['purchase-orders.index', 'purchase-orders.invoices']],
         ];
@@ -152,7 +156,7 @@ class ModuleNavigationTest extends TestCase
     {
         $html = $this->actingAs($this->staff(['stock-ins'], []))->get(route('stock-ins.history'))->getContent();
 
-        $this->assertSame([route('stock-ins.history'), route('stock-ins.write-offs')], $this->tabs($html));
+        $this->assertSame([route('stock-ins.history'), route('stock-ins.write-offs'), route('purchase-returns.index')], $this->tabs($html));
     }
 
     public function test_a_single_tab_is_not_shown(): void

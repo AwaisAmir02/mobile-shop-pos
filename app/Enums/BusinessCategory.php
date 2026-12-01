@@ -87,6 +87,18 @@ enum BusinessCategory: string
         return BusinessGroup::of($this);
     }
 
+    /**
+     * Whether this trade keeps stock, so stock, purchase and returns reports
+     * apply to it. Schools, colleges, academies, salons, spas, gyms and
+     * trainers sell services; Shop::keepsStock() also counts any of them
+     * that has received stock anyway.
+     */
+    public function keepsStock(): bool
+    {
+        return $this->group() !== BusinessGroup::Education
+            && ! in_array($this, [self::Salon, self::Spa, self::Gym, self::PersonalTraining], true);
+    }
+
     public function showsMobileModules(): bool
     {
         return $this === self::MobileElectronics;
@@ -115,7 +127,8 @@ enum BusinessCategory: string
 
     /**
      * The Wholesale P2 tools each trade uses (WholesaleTool), in one place so
-     * widening one is a one-line change. Every other trade gets none.
+     * widening one is a one-line change. Retail gets purchase returns only;
+     * every other trade gets none.
      *
      * @return list<WholesaleTool>
      */
@@ -125,6 +138,8 @@ enum BusinessCategory: string
             self::Wholesaler => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity],
             self::Trader => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::Contra],
             self::Distributor => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::SalesOrders, WholesaleTool::Routes, WholesaleTool::Schemes],
+            // Every retail shop sends expired, damaged or wrong stock back to its vendor too.
+            self::MobileElectronics, self::Kiryana, self::Pharmacy, self::Clothing, self::Other => [WholesaleTool::PurchaseReturns],
             default => [],
         };
     }

@@ -1,7 +1,6 @@
 <?php
 
-use App\Enums\WholesaleTool;
-use App\Support\ModuleNav;
+use App\Support\ReportCards;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -10,57 +9,14 @@ use Livewire\Volt\Component;
 /**
  * Every report in one place, grouped the way an owner looks for them. Reading
  * only: each card links to an existing screen and shows under the same rule
- * that screen's sidebar item or old link used, so no one sees a card they
- * can't open.
+ * as that screen, and only for the kinds of business it means something to
+ * (App\Support\ReportCards), so no one sees a card they can't open or use.
  */
 new #[Layout('layouts.app')] #[Title('Reports')] class extends Component
 {
     public function with(): array
     {
-        $user = Auth::user();
-        $shop = $user->shop;
-        $ledger = $user->hasAccessTo('ledger-reports') && $shop?->ledger_enabled;
-
-        $groups = [
-            'Sales & profit' => [
-                ['title' => 'Screen reports', 'text' => 'Filter, total and export the records of any screen: sales, stock in, loads, bills, repairs and more.', 'route' => 'reports.screens', 'icon' => 'table', 'show' => true],
-                ['title' => 'Gross profit', 'text' => 'Revenue against the cost of goods sold, product by product.', 'route' => 'profit.index', 'icon' => 'trend', 'show' => $user->hasAccessTo('sales-view-cost-price')],
-                ['title' => 'Sales history', 'text' => 'Every sale with its payment status, customer and invoice.', 'route' => 'sales.history', 'icon' => 'cart', 'show' => $user->hasAccessTo('sales')],
-                ['title' => 'Sales by booker & route', 'text' => 'Sales and gross profit by booker, route and brand.', 'route' => 'sales-performance.index', 'icon' => 'trend', 'show' => (bool) $shop?->usesTool(WholesaleTool::Routes)],
-                ['title' => 'Scheme claims', 'text' => 'Free goods given under company schemes: claimed, waiting and received.', 'route' => 'schemes.index', 'icon' => 'coins', 'show' => $user->hasAccessTo('sales') && (bool) $shop?->usesTool(WholesaleTool::Schemes)],
-                // Pharmacies, and any shop that has marked a medicine or has entries.
-                ['title' => 'Prescription register', 'text' => 'Every sale of a Prescription only or Controlled medicine, with the prescriber or emergency reason.', 'route' => 'prescriptions.index', 'icon' => 'table', 'show' => $user->hasAccessTo('sales') && ((bool) $shop?->business_category?->usesMedicineFields()
-                    || \App\Models\Product::query()->whereNotNull('rx_control')->exists() || \App\Models\SalePrescription::query()->exists())],
-            ],
-            'Stock' => [
-                ['title' => 'Stock In receipts', 'text' => 'Goods received, what they cost and what is still owed to vendors.', 'route' => 'stock-ins.history', 'icon' => 'box', 'show' => $user->hasAccessTo('stock-ins')],
-                ['title' => 'Expiring & expired stock', 'text' => 'Batches past or near their expiry date, valued at cost.', 'route' => 'stock-ins.expiry', 'icon' => 'clock', 'show' => $user->hasAccessTo('stock-ins') && $shop?->expiry_tracking_enabled],
-                ['title' => 'Stock write-offs', 'text' => 'Damaged, lost and expired stock taken off the shelf.', 'route' => 'stock-ins.write-offs', 'icon' => 'minus', 'show' => $user->hasAccessTo('stock-ins')],
-                ['title' => 'Purchase returns', 'text' => 'Stock sent back to vendors, with each debit note.', 'route' => 'purchase-returns.index', 'icon' => 'box', 'show' => $user->hasAccessTo('stock-ins') && (bool) $shop?->usesTool(WholesaleTool::PurchaseReturns)],
-            ],
-            'People' => [
-                ['title' => 'Party ledger', 'text' => 'A running statement for any customer or vendor.', 'route' => 'party-ledger.index', 'icon' => 'book', 'show' => $user->hasAccessTo('party-ledger')],
-                ['title' => 'Udhaar', 'text' => 'Who owes the shop, and how much.', 'route' => 'udhaar.index', 'icon' => 'coins', 'show' => $user->hasAccessTo('udhaar')],
-                // Wholesale businesses: who owes, for how long, by area.
-                ['title' => 'Cheques', 'text' => 'Post-dated cheques in hand and given out, and which have bounced.', 'route' => 'cheques.index', 'icon' => 'wallet', 'show' => $user->hasAccessTo('udhaar') && (bool) $shop?->usesTool(WholesaleTool::Cheques)],
-                ['title' => 'Dues aging', 'text' => 'Unpaid bills and udhaar by age: 0-30, 31-60, 61-90 and over 90 days.', 'route' => 'dues-aging.index', 'icon' => 'clock', 'show' => $user->hasAccessTo('udhaar') && (bool) $shop?->isWholesale()],
-                ['title' => 'Store credit', 'text' => 'Credit given on returns, what has been used and who still holds it.', 'route' => 'store-credit.index', 'icon' => 'coins', 'show' => $user->hasAccessTo('sales-returns')],
-                ['title' => 'Payroll history', 'text' => 'Payslips and salaries paid, month by month.', 'route' => 'payroll.history', 'icon' => 'briefcase', 'show' => ModuleNav::payrollHistoryVisible($user)],
-            ],
-            'Accounts' => [
-                ['title' => 'Profit & loss', 'text' => 'Income and expenses for any period, from the ledger.', 'route' => 'ledger.profit-and-loss', 'icon' => 'trend', 'show' => $ledger],
-                ['title' => 'Balance sheet', 'text' => 'What the shop owns and owes on any date.', 'route' => 'ledger.balance-sheet', 'icon' => 'scale', 'show' => $ledger],
-                ['title' => 'Trial balance', 'text' => 'Every ledger account and its balance.', 'route' => 'ledger.trial-balance', 'icon' => 'table', 'show' => $ledger],
-                ['title' => 'Cash book', 'text' => 'Cash and bank movements, day by day.', 'route' => 'ledger.cash-book', 'icon' => 'wallet', 'show' => $ledger],
-                ['title' => 'Expenses', 'text' => 'Rent, bills and running costs.', 'route' => 'expenses.index', 'icon' => 'receipt', 'show' => $user->hasAccessTo('expenses')],
-            ],
-        ];
-
-        return [
-            'groups' => collect($groups)
-                ->map(fn ($cards) => array_values(array_filter($cards, fn ($card) => $card['show'])))
-                ->filter(),
-        ];
+        return ['groups' => ReportCards::for(Auth::user())];
     }
 }; ?>
 
@@ -94,9 +50,9 @@ new #[Layout('layouts.app')] #[Title('Reports')] class extends Component
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     @foreach ($cards as $card)
                         <a
-                            href="{{ route($card['route']) }}"
+                            href="{{ route($card['route'], $card['params']) }}"
                             wire:navigate
-                            data-report-card="{{ $card['route'] }}"
+                            data-report-card="{{ $card['params'] === [] ? $card['route'] : $card['route'].'?'.http_build_query($card['params']) }}"
                             class="group flex items-start gap-4 rounded-2xl border border-line bg-surface p-4 shadow-soft transition hover:border-primary/30 hover:shadow-float focus-visible:ring-2 focus-visible:ring-link sm:p-5"
                         >
                             <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">

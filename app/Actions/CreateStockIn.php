@@ -38,6 +38,8 @@ class CreateStockIn
         return DB::transaction(function () use ($lines, $count, $grandTotal, $headerAmountPaid, $vendorId, $stockDate, $note, $userId, $branchId, $paymentMethod, $shopAccountId) {
             $amountAllocated = 0.0;
             $entries = collect();
+            // One receipt for the lines saved together, numbered by the first line's id.
+            $receiptId = null;
 
             foreach ($lines as $index => $line) {
                 $product = Product::whereKey($line['product_id'])->lockForUpdate()->firstOrFail();
@@ -82,9 +84,19 @@ class CreateStockIn
                     'free_quantity' => ! empty($line['free_quantity']) ? Quantity::normalize($line['free_quantity']) : null,
                     'note' => $note !== null && $note !== '' ? $note : null,
                     'grn_line_id' => $line['grn_line_id'] ?? null,
+                    'receipt_id' => $receiptId,
                     // Otherwise the branch the person is working in.
                     ...($branchId !== null ? ['branch_id' => $branchId] : []),
                 ]);
+
+                // The first line's own id names the receipt. Written straight to the
+                // row, so no model event (ledger posting) sees it as an edit.
+                if ($receiptId === null) {
+                    $receiptId = $entry->id;
+                    StockIn::withoutGlobalScopes()->whereKey($entry->id)->toBase()->update(['receipt_id' => $receiptId]);
+                    $entry->receipt_id = $receiptId;
+                    $entry->syncOriginalAttribute('receipt_id');
+                }
 
                 // Dated history of this line's share of the purchase-time payment.
                 if (round($lineAmountPaid, 2) != 0.0) {

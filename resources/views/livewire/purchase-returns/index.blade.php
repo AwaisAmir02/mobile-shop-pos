@@ -1,24 +1,50 @@
 <?php
 
 use App\Actions\PurchaseReturns;
+use App\Livewire\Concerns\ExportsReportTable;
+use App\Livewire\Concerns\GuardsExportSize;
 use App\Livewire\Concerns\Toasts;
 use App\Models\PurchaseReturn;
+use App\Models\Vendor;
+use App\ReportQueries\PurchaseReturnReport;
 use App\Services\DebitNotePdfService;
 use App\Support\BranchContext;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
+use Livewire\WithPagination;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-/** Goods sent back to vendors (W10), each with its debit note. */
+/** Goods sent back to vendors (W10, and every retail shop), each with its debit note; filtered, totalled and exported (PurchaseReturnReport). */
 new #[Layout('layouts.app')] #[Title('Purchase Returns')] class extends Component
 {
-    use Toasts;
+    use ExportsReportTable, GuardsExportSize, Toasts, WithPagination;
+
+    public string $from = '';
+    public string $to = '';
+    public string $vendorId = '';
 
     public function boot(): void
     {
         BranchContext::current()->shopWideForRequest();
+    }
+
+    public function updating(string $property): void
+    {
+        if (in_array($property, ['from', 'to', 'vendorId'], true)) {
+            $this->resetPage();
+        }
+    }
+
+    protected function report(): PurchaseReturnReport
+    {
+        return new PurchaseReturnReport($this->from, $this->to, $this->vendorId);
+    }
+
+    protected function reportTitle(): string
+    {
+        return 'Purchase Returns';
     }
 
     public function cancel(int $id): void
@@ -34,8 +60,12 @@ new #[Layout('layouts.app')] #[Title('Purchase Returns')] class extends Componen
 
     public function with(): array
     {
+        $report = $this->report();
+
         return [
-            'returns' => PurchaseReturn::query()->with(['vendor', 'items'])->latest('return_date')->latest('id')->limit(200)->get(),
+            'returns' => $report->query()->with(['vendor', 'items'])->latest('return_date')->latest('id')->paginate(15),
+            'totals' => $report->totals(),
+            'vendors' => Vendor::query()->whereIn('id', PurchaseReturn::query()->select('vendor_id'))->orderBy('name')->get(['id', 'name']),
         ];
     }
 }; ?>
@@ -50,6 +80,27 @@ new #[Layout('layouts.app')] #[Title('Purchase Returns')] class extends Componen
     <div class="mb-4 flex justify-end">
         <x-ui.button href="{{ route('purchase-returns.create') }}" wire:navigate data-new-return>Return to Vendor</x-ui.button>
     </div>
+
+    <x-ui.filter-bar :active="(int) filled($from) + (int) filled($to) + (int) filled($vendorId)">
+        <x-ui.date-range />
+
+        <x-ui.field label="Vendor" name="vendorId" for="vendorId" class="w-full sm:w-48">
+            <x-ui.select wire:model.live="vendorId" id="vendorId">
+                <option value="">All vendors</option>
+                @foreach ($vendors as $vendor)
+                    <option value="{{ $vendor->id }}">{{ $vendor->name }}</option>
+                @endforeach
+            </x-ui.select>
+        </x-ui.field>
+
+        <x-slot:actions>
+            <x-ui.export-dropdown />
+        </x-slot:actions>
+    </x-ui.filter-bar>
+
+    <x-ui.stat-row>
+        <x-ui.stat label="Returned to Vendors" :value="'Rs '.number_format($totals['value'], 2)" :sub="$totals['count'].' debit '.\Illuminate\Support\Str::plural('note', $totals['count']).', '.$totals['vendors'].' '.\Illuminate\Support\Str::plural('vendor', $totals['vendors'])" tone="brand" />
+    </x-ui.stat-row>
 
     @if ($returns->isEmpty())
         <x-ui.empty-state title="No returns yet" description="When stock goes back to a vendor, record it here: it leaves stock and comes off what you owe them." />
@@ -77,5 +128,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Returns')] class extends Componen
                 </x-ui.table-row>
             @endforeach
         </x-ui.table>
+
+        <div class="mt-4">{{ $returns->links() }}</div>
     @endif
 </div>

@@ -54,6 +54,17 @@ final class Guide
         'nadra-verifications.history' => ['nadra-verifications.index', 'history'],
         'services.history' => ['services.index', 'history'],
         'sales-orders.edit' => ['sales-orders.create', 'items'],
+        // The reports the hub opens share its guide, each at its own section.
+        'reports.sales' => ['reports.index', 'sales'],
+        'reports.purchases' => ['reports.index', 'purchases'],
+        'reports.sales-returns' => ['reports.index', 'sales-returns'],
+        'reports.stock' => ['reports.index', 'stock'],
+        'reports.promotions' => ['reports.index', 'promotions'],
+        'reports.client-visits' => ['reports.index', 'services'],
+        'reports.appointments' => ['reports.index', 'services'],
+        'reports.job-cards' => ['reports.index', 'services'],
+        'reports.production' => ['reports.index', 'production'],
+        'reports.catering' => ['reports.index', 'catering'],
     ];
 
     /** @var array<string, array|null> */
