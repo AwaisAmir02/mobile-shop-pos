@@ -49,12 +49,12 @@ trait LedgerReportScreen
 
     public function exportPdf(TableExportService $exportService): ?StreamedResponse
     {
-        return $this->guardExportSize(fn () => $exportService->toPdf($this->reportTitle(), Auth::user()->shop->name, $this->reportFilters(), $this->reportHeaders(), $this->reportRows(false)));
+        return $this->guardExportSize(fn () => $exportService->toPdf($this->reportTitle(), Auth::user()->shop, $this->reportFilters(), $this->reportHeaders(), $this->reportRows(false)));
     }
 
     public function exportExcel(TableExportService $exportService): ?BinaryFileResponse
     {
-        return $this->guardExportSize(fn () => $exportService->toExcel($this->reportTitle(), Auth::user()->shop->name, $this->reportFilters(), $this->reportHeaders(), $this->reportRows(true), $this->reportColumnTypes()));
+        return $this->guardExportSize(fn () => $exportService->toExcel($this->reportTitle(), Auth::user()->shop, $this->reportFilters(), $this->reportHeaders(), $this->reportRows(true), $this->reportColumnTypes()));
     }
 
     protected function money(float $amount, bool $forExcel): float|string

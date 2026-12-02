@@ -94,14 +94,14 @@ new #[Layout('layouts.app')] #[Title('Expiring & Expired')] class extends Compon
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toPdf('Expiring & Expired', Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
+        return $this->guardExportSize(fn () => $exportService->toPdf('Expiring & Expired', Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
     }
 
     public function exportExcel(TableExportService $exportService): ?BinaryFileResponse
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toExcel('Expiring & Expired', Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
+        return $this->guardExportSize(fn () => $exportService->toExcel('Expiring & Expired', Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
     }
 }; ?>
 

@@ -7,6 +7,7 @@
         body { font-family: DejaVu Sans, sans-serif; color: #0f172a; font-size: 12px; }
         h1 { font-size: 20px; margin: 0; }
         .muted { color: #475569; }
+        .powered-by { margin-top: 18px; text-align: center; font-size: 9px; color: #cbd5e1; }
         .option { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; margin-top: 12px; }
         .option h2 { font-size: 15px; margin: 0 0 4px; }
         table { width: 100%; border-collapse: collapse; }
@@ -19,7 +20,7 @@
 <body>
     <table>
         <tr>
-            <td><h1>{{ $shop->invoiceDisplayName() }}</h1><div class="muted">{{ $shop->address }}{{ $shop->phone ? ' · '.$shop->phone : '' }}</div></td>
+            <td>@if ($shop->branding_enabled && $shop->logoDataUri())<img src="{{ $shop->logoDataUri() }}" style="max-height: 40px; max-width: 160px; margin-bottom: 4px;">@endif<h1>{{ $shop->invoiceDisplayName() }}</h1><div class="muted">{{ $shop->invoiceAddress() ?? $shop->address }}{{ $shop->phone ? ' · '.$shop->phone : '' }}</div></td>
             <td class="right"><strong>Catering quote {{ $event->reference() }}</strong><br><span class="muted">{{ now(\App\Services\Billing\Entitlements::TIMEZONE)->format('d M Y') }}</span></td>
         </tr>
     </table>
@@ -52,5 +53,6 @@
         The bill is for the final number of guests served, and never for fewer than the number you guarantee when you confirm.<br>
         A deposit confirms the booking. If the event is cancelled within {{ $forfeitDays }} {{ $forfeitDays === 1 ? 'day' : 'days' }} of its date, the deposit is kept.
     </div>
+    <div class="powered-by">{{ config('branding.powered_by') }}</div>
 </body>
 </html>

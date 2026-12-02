@@ -23,13 +23,13 @@ trait ExportsReportTable
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toPdf($this->reportTitle(), Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
+        return $this->guardExportSize(fn () => $exportService->toPdf($this->reportTitle(), Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
     }
 
     public function exportExcel(TableExportService $exportService): ?BinaryFileResponse
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toExcel($this->reportTitle(), Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
+        return $this->guardExportSize(fn () => $exportService->toExcel($this->reportTitle(), Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
     }
 }

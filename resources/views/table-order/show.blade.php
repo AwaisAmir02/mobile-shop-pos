@@ -18,6 +18,7 @@
 </head>
 <body data-app class="bg-page font-sans text-ink antialiased">
     <main class="mx-auto max-w-xl px-4 pb-32 pt-6" data-table-order>
+        <x-shop.logo :shop="$shop" />
         <p class="text-sm font-semibold uppercase tracking-[0.08em] text-ink-faint">{{ $shop->invoiceDisplayName() }}</p>
         <h1 class="mt-1 text-2xl font-extrabold text-ink">Table {{ $table->name }}</h1>
 
@@ -46,6 +47,8 @@
                 @endforeach
             </ul>
         @endforeach
+
+        <x-shop.public-footer :shop="$shop" />
     </main>
 
     @if ($open)

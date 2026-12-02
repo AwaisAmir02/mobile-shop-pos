@@ -13,6 +13,7 @@
 </head>
 <body data-app class="bg-page font-sans text-ink antialiased">
     <main class="mx-auto max-w-2xl px-4 py-8 sm:py-12" data-customer-ledger>
+        <x-shop.logo :shop="$shop" />
         <p class="text-sm font-semibold uppercase tracking-[0.08em] text-ink-faint">{{ $shop->invoiceDisplayName() }}</p>
         <h1 class="mt-1 text-display-sm font-extrabold text-ink">{{ $customer->name }}’s account</h1>
         <p class="mt-1 text-sm text-ink-faint">Your own record with this shop, updated as the shop enters it. Only people with this link can see it.</p>
@@ -140,7 +141,7 @@
             @endif
         </section>
 
-        <p class="mt-8 text-center text-xs text-ink-faint">Something wrong? Contact {{ $shop->invoiceDisplayName() }}{{ $shop->phone ? ' on '.$shop->phone : '' }}. · {{ config('branding.powered_by') }}</p>
+        <x-shop.public-footer :shop="$shop" />
     </main>
 </body>
 </html>

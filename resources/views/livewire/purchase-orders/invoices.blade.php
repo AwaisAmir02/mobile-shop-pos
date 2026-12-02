@@ -56,14 +56,14 @@ new #[Layout('layouts.app')] #[Title('Vendor Invoices')] class extends Component
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toPdf('Vendor Invoices', Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
+        return $this->guardExportSize(fn () => $exportService->toPdf('Vendor Invoices', Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
     }
 
     public function exportExcel(TableExportService $exportService): ?BinaryFileResponse
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toExcel('Vendor Invoices', Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
+        return $this->guardExportSize(fn () => $exportService->toExcel('Vendor Invoices', Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
     }
 }; ?>
 

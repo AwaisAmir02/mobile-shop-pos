@@ -17,6 +17,7 @@
         .photo { width: 52px; height: 62px; border: 1px solid #cbd5e1; }
         .qr { width: 62px; height: 62px; }
         .foot { font-size: 7px; color: #64748b; margin-top: 3px; }
+        .powered-by { font-size: 6px; color: #94a3b8; margin-top: 1px; }
     </style>
 </head>
 <body>
@@ -46,6 +47,7 @@
         <td style="width: 64px; text-align: right; padding-top: 4px;"><img class="qr" src="{{ $c['qr'] }}" alt=""></td>
     </tr></table>
     <div class="foot">If found, please call the school{{ $shop->phone ? ' on '.$shop->phone : '' }}.</div>
+    <div class="powered-by">{{ config('branding.powered_by') }}</div>
 </div>
 @endforeach
 </body>

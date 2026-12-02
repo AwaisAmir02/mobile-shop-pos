@@ -46,6 +46,8 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
     public string $extendDays = '7';
     /** @var array<string, string> per LimitKey value; blank = use the plan's limit */
     public array $limitOverrides = [];
+    /** blank = the plan's listed price; a number replaces it on this shop's plan invoices */
+    public string $customPlanPrice = '';
 
     public string $deleteConfirmName = '';
 
@@ -72,6 +74,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
         $this->subscriptionStatus = $shop->subscription_status->value;
         $this->subscriptionStartDate = $shop->subscription_start_date?->toDateString() ?? now()->toDateString();
         $this->autoBilling = (bool) $shop->auto_billing;
+        $this->customPlanPrice = $shop->custom_plan_price !== null ? (string) (float) $shop->custom_plan_price : '';
         $overrides = $shop->limit_overrides ?? [];
         foreach (LimitKey::cases() as $key) {
             $legacy = $key->legacyColumn();
@@ -120,14 +123,16 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             'planType' => ['required', Rule::enum(PlanType::class)],
             'subscriptionStatus' => ['required', Rule::enum(SubscriptionStatus::class)],
             'subscriptionStartDate' => ['required', 'date'],
+            'customPlanPrice' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
             ...collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => ['limitOverrides.'.$key->value => ['nullable', 'integer', 'min:'.$key->minimum()]])->all(),
-        ], [], collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => ['limitOverrides.'.$key->value => $key->label()])->all());
+        ], [], ['customPlanPrice' => 'custom price', ...collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => ['limitOverrides.'.$key->value => $key->label()])->all()]);
 
         $values = collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => [$key->value => (string) ($this->limitOverrides[$key->value] ?? '')]);
         $limitOverrides = $values->reject(fn (string $value) => $value === '')->map(fn (string $value) => (int) $value)->all();
 
         $this->shop->update([
             'limit_overrides' => $limitOverrides === [] ? null : $limitOverrides,
+            'custom_plan_price' => $this->customPlanPrice !== '' ? round((float) $this->customPlanPrice, 2) : null,
             'plan_id' => $this->planId !== '' ? (int) $this->planId : null,
             'plan_type' => $this->planType,
             'subscription_status' => $this->subscriptionStatus,
@@ -632,6 +637,16 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                                     @endif
                                 </div>
                             @endif
+                        </div>
+
+                        <div class="rounded-lg border border-line p-4" data-custom-price>
+                            <p class="text-sm font-medium text-ink">Custom price</p>
+                            <p class="mt-0.5 text-xs text-ink-faint">Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, from the next one, until you clear it.</p>
+                            <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <x-ui.field label="Price (Rs)" name="customPlanPrice" for="customPlanPrice" :help="($chosenPlan = $plans->firstWhere('id', (int) $planId)) ? 'Plan: '.$chosenPlan->priceLabel().' / '.$chosenPlan->intervalLabel() : 'No plan chosen'">
+                                    <x-ui.input wire:model="customPlanPrice" id="customPlanPrice" type="number" min="0" step="0.01" placeholder="Plan price" />
+                                </x-ui.field>
+                            </div>
                         </div>
 
                         <div class="rounded-lg border border-line p-4">

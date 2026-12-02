@@ -59,7 +59,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Report')] class extends Component
         $report = $this->report();
         $by = $this->grouping();
 
-        return $this->guardExportSize(fn () => $exportService->toPdf('Purchase Report', Auth::user()->shop->name, $report->filtersSummary($by), $report->groupHeaders($by), $report->groupRows($by, forExcel: false)));
+        return $this->guardExportSize(fn () => $exportService->toPdf('Purchase Report', Auth::user()->shop, $report->filtersSummary($by), $report->groupHeaders($by), $report->groupRows($by, forExcel: false)));
     }
 
     public function exportExcel(TableExportService $exportService): ?BinaryFileResponse
@@ -67,7 +67,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Report')] class extends Component
         $report = $this->report();
         $by = $this->grouping();
 
-        return $this->guardExportSize(fn () => $exportService->toExcel('Purchase Report', Auth::user()->shop->name, $report->filtersSummary($by), $report->groupHeaders($by), $report->groupRows($by, forExcel: true), $report->groupColumnTypes($by)));
+        return $this->guardExportSize(fn () => $exportService->toExcel('Purchase Report', Auth::user()->shop, $report->filtersSummary($by), $report->groupHeaders($by), $report->groupRows($by, forExcel: true), $report->groupColumnTypes($by)));
     }
 }; ?>
 

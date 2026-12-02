@@ -121,14 +121,14 @@ new #[Layout('layouts.app')] #[Title('Dues Aging')] class extends Component
 
     public function exportPdf(TableExportService $export): ?StreamedResponse
     {
-        return $this->guardExportSize(fn () => $export->toPdf($this->title(), Auth::user()->shop->name, $this->summary(), $this->headers(), $this->exportRows(false)));
+        return $this->guardExportSize(fn () => $export->toPdf($this->title(), Auth::user()->shop, $this->summary(), $this->headers(), $this->exportRows(false)));
     }
 
     public function exportExcel(TableExportService $export): ?BinaryFileResponse
     {
         $types = array_merge(['string', 'string', 'string', 'string', 'currency'], array_fill(0, 4, 'currency'), $this->part === 'bills' ? ['currency'] : []);
 
-        return $this->guardExportSize(fn () => $export->toExcel($this->title(), Auth::user()->shop->name, $this->summary(), $this->headers(), $this->exportRows(true), $types));
+        return $this->guardExportSize(fn () => $export->toExcel($this->title(), Auth::user()->shop, $this->summary(), $this->headers(), $this->exportRows(true), $types));
     }
 }; ?>
 

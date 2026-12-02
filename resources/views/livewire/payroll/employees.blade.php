@@ -28,6 +28,7 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
     public ?int $editingId = null;
     public string $name = '';
     public string $phone = '';
+    public string $email = '';
     public string $designation = '';
     public string $salaryType = 'fixed';
     public string $rate = '';
@@ -67,6 +68,7 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
         $this->editingId = $employee->id;
         $this->name = $employee->name;
         $this->phone = (string) $employee->phone;
+        $this->email = (string) $employee->email;
         $this->designation = (string) $employee->designation;
         $this->salaryType = $employee->salary_type->value;
         $this->rate = (string) $employee->rate;
@@ -85,7 +87,7 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
 
     protected function resetForm(): void
     {
-        $this->reset(['editingId', 'name', 'phone', 'designation', 'salaryType', 'rate', 'branchId', 'userId', 'joinedOn', 'notes']);
+        $this->reset(['editingId', 'name', 'phone', 'email', 'designation', 'salaryType', 'rate', 'branchId', 'userId', 'joinedOn', 'notes']);
         $this->formNonce++;
         $this->resetErrorBag();
     }
@@ -97,6 +99,7 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
         $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'phone' => ['nullable', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:255'],
             'designation' => ['nullable', 'string', 'max:100'],
             'salaryType' => ['required', Rule::enum(SalaryType::class)],
             'rate' => ['required', 'numeric', 'min:0', 'max:9999999999.99'],
@@ -111,6 +114,7 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
         $employee->fill([
             'name' => $this->name,
             'phone' => $this->phone !== '' ? $this->phone : null,
+            'email' => $this->email !== '' ? $this->email : null,
             'designation' => $this->designation !== '' ? $this->designation : null,
             'salary_type' => $this->salaryType,
             'rate' => $this->rate,
@@ -260,6 +264,9 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <x-ui.field label="Phone" name="phone" for="employeePhone">
                         <x-ui.input wire:model="phone" id="employeePhone" />
+                    </x-ui.field>
+                    <x-ui.field label="Email" name="email" for="employeeEmail" help="Optional. Payslips can be emailed here.">
+                        <x-ui.input wire:model="email" id="employeeEmail" type="email" />
                     </x-ui.field>
                     <x-ui.field label="Joined" name="joinedOn" for="employeeJoined">
                         <x-ui.input wire:model="joinedOn" id="employeeJoined" type="date" />

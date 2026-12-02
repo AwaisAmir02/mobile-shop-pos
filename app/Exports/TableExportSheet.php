@@ -30,7 +30,7 @@ class TableExportSheet implements FromArray, WithColumnWidths, WithEvents, WithT
 
     public function array(): array
     {
-        return [...$this->metaAndHeaderRows(), ...$this->rows];
+        return $this->sheetRows();
     }
 
     public function columnWidths(): array

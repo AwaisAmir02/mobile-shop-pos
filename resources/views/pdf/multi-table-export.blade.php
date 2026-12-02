@@ -27,6 +27,12 @@
             font-weight: bold;
             margin-top: 4px;
         }
+        .powered-by {
+            margin-top: 12px;
+            text-align: center;
+            font-size: 9px;
+            color: #cbd5e1;
+        }
         .meta {
             font-size: 9px;
             color: #64748b;
@@ -83,7 +89,7 @@
 </head>
 <body>
     <div class="header">
-        <div class="shop-name">{{ $shopName }}</div>
+        @include('pdf.partials.branded-shop-name', ['shop' => $shop])
         <div class="report-title">{{ $title }}</div>
         <div class="meta">
             Generated: {{ $generatedAt->format('d M Y, h:i A') }}<br>
@@ -119,5 +125,6 @@
             @endif
         </div>
     @endforeach
+    <div class="powered-by">{{ config('branding.powered_by') }}</div>
 </body>
 </html>

@@ -89,7 +89,7 @@ class ProductExportTest extends TestCase
         Excel::matchByRegex();
         Excel::assertDownloaded(
             '/^products-\d{4}-\d{2}-\d{2}-\d{6}\.xlsx$/',
-            fn ($export) => count($export->array()) === 7 // 5 meta/header rows + spacer + 1 data row... see TableExport for the exact layout
+            fn ($export) => count($export->array()) === 9 // 5 meta/header rows + spacer + 1 data row + spacer + platform footer; see FormatsExportSheet
         );
     }
 

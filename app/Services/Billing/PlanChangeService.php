@@ -124,8 +124,11 @@ class PlanChangeService
             ]);
         }
 
+        // A custom price was agreed for the old plan, so it ends with it:
+        // the new plan renews at its own listed price.
         $shop->update([
             'plan_id' => $plan->id,
+            'custom_plan_price' => null,
             'plan_type' => $plan->billing_interval,
             'subscription_status' => SubscriptionStatus::Active,
             'subscription_start_date' => $today,

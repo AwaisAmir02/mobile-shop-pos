@@ -372,7 +372,7 @@ new #[Layout('layouts.app')] #[Title('Plan & Usage')] class extends Component
             <x-ui.card title="Your plan">
                 @if ($shop->plan)
                     <p class="text-lg font-semibold text-ink">{{ $shop->plan->name }}</p>
-                    <p class="text-sm text-ink-faint">{{ $shop->plan->priceLabel() }} / {{ $shop->plan->intervalLabel() }}</p>
+                    <p class="text-sm text-ink-faint" data-plan-price>Rs {{ number_format($shop->planPrice(), fmod($shop->planPrice(), 1.0) === 0.0 ? 0 : 2) }} / {{ $shop->plan->intervalLabel() }}</p>
                 @else
                     <p class="text-sm text-ink-faint">No plan assigned.</p>
                 @endif

@@ -60,6 +60,7 @@ class Shop extends Model
         'products_allowed',
         'sales_allowed',
         'limit_overrides',
+        'custom_plan_price',
         'feature_overrides',
         'disabled_screens',
         'hidden_screens',
@@ -183,6 +184,7 @@ class Shop extends Model
             'whatsapp_messages' => 'array',
             'ads_enabled' => 'boolean',
             'limit_overrides' => 'array',
+            'custom_plan_price' => 'decimal:2',
             'feature_overrides' => 'array',
             'sim_sale_commission_percent' => 'decimal:2',
             'balance_load_commission_percent' => 'decimal:2',
@@ -286,6 +288,20 @@ class Shop extends Model
     public function plan(): BelongsTo
     {
         return $this->belongsTo(Plan::class);
+    }
+
+    /**
+     * What this shop pays for one period of its plan: the price agreed with
+     * it (custom_plan_price, set on the admin shop page) when there is one,
+     * otherwise the plan's listed price. Null with no plan.
+     */
+    public function planPrice(): ?float
+    {
+        if ($this->custom_plan_price !== null) {
+            return round((float) $this->custom_plan_price, 2);
+        }
+
+        return $this->plan ? round((float) $this->plan->price, 2) : null;
     }
 
     public function addons(): HasMany

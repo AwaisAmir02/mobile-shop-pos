@@ -13,6 +13,7 @@
 </head>
 <body data-app class="bg-page font-sans text-ink antialiased">
     <main class="mx-auto max-w-md px-4 py-8 sm:py-12" data-order-payment>
+        <x-shop.logo :shop="$shop" />
         <p class="text-sm font-semibold uppercase tracking-[0.08em] text-ink-faint">{{ $shop->invoiceDisplayName() }}</p>
         <h1 class="mt-1 text-display-sm font-extrabold text-ink">Order {{ $sale?->invoiceNumber() }}</h1>
 
@@ -55,6 +56,8 @@
                 <p class="mt-3 text-sm text-ink-muted">Online payment isn't available right now. Please pay the shop directly.</p>
             @endif
         </section>
+
+        <x-shop.public-footer :shop="$shop" />
     </main>
 </body>
 </html>

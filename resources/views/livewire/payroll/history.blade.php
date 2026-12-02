@@ -2,6 +2,8 @@
 
 use App\Enums\PayslipStatus;
 use App\Livewire\Concerns\GuardsExportSize;
+use App\Livewire\Concerns\SendsPayslips;
+use App\Livewire\Concerns\Toasts;
 use App\Models\Employee;
 use App\Models\Payslip;
 use App\Models\Scopes\ExcludesCancelledScope;
@@ -18,7 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 new #[Layout('layouts.app')] #[Title('Payroll History')] class extends Component
 {
-    use GuardsExportSize, WithPagination;
+    use GuardsExportSize, SendsPayslips, Toasts, WithPagination;
 
     /** Checked on every action too: the route middleware only runs on the first load. */
     public function boot(): void
@@ -48,7 +50,7 @@ new #[Layout('layouts.app')] #[Title('Payroll History')] class extends Component
         $report = $this->report();
 
         return [
-            'payslips' => $report->query()->latest('period')->latest('id')->paginate(15),
+            'payslips' => $report->query()->with('employee')->latest('period')->latest('id')->paginate(15),
             'cards' => $report->summaryCards(),
             'employees' => Employee::query()->inBranchOrShared()->orderBy('name')->get(),
         ];
@@ -63,14 +65,14 @@ new #[Layout('layouts.app')] #[Title('Payroll History')] class extends Component
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toPdf('Payroll History', Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
+        return $this->guardExportSize(fn () => $exportService->toPdf('Payroll History', Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
     }
 
     public function exportExcel(TableExportService $exportService): ?BinaryFileResponse
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toExcel('Payroll History', Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
+        return $this->guardExportSize(fn () => $exportService->toExcel('Payroll History', Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
     }
 }; ?>
 
@@ -130,7 +132,26 @@ new #[Layout('layouts.app')] #[Title('Payroll History')] class extends Component
                     <x-ui.table-cell label="Paid On">{{ $payslip->paid_on?->format('d M Y') ?? '—' }}</x-ui.table-cell>
                     <x-ui.table-cell label="Status"><x-ui.badge :variant="$payslip->status->badge()">{{ $payslip->status->label() }}</x-ui.badge></x-ui.table-cell>
                     <x-ui.table-cell actions align="right">
-                        <x-ui.button size="sm" variant="ghost" wire:click="downloadPdf({{ $payslip->id }})">PDF</x-ui.button>
+                        @php
+                            // Worked out first: an @if inside the menu leaves Livewire markers, so an empty menu would still show its ⋯ button.
+                            $sendTo = \App\Actions\PayslipDelivery::canSend($payslip) ? \App\Actions\PayslipDelivery::emailTo($payslip) : null;
+                            $waLink = \App\Actions\PayslipDelivery::whatsappLink($payslip);
+                        @endphp
+                        @if ($sendTo || $waLink)
+                            <x-ui.row-actions label="Actions for {{ $payslip->number() }}">
+                                <x-slot:primary>
+                                    <x-ui.button size="sm" variant="ghost" wire:click="downloadPdf({{ $payslip->id }})">PDF</x-ui.button>
+                                </x-slot:primary>
+                                @if ($sendTo)
+                                    <x-ui.menu-item wire:click="emailPayslip({{ $payslip->id }})" confirm="Email this payslip to {{ $sendTo }}?" confirm-label="Send" data-email-payslip>Email payslip</x-ui.menu-item>
+                                @endif
+                                @if ($waLink)
+                                    <x-ui.menu-item :href="$waLink" target="_blank" rel="noopener" data-whatsapp-payslip>Send on WhatsApp</x-ui.menu-item>
+                                @endif
+                            </x-ui.row-actions>
+                        @else
+                            <x-ui.button size="sm" variant="ghost" wire:click="downloadPdf({{ $payslip->id }})">PDF</x-ui.button>
+                        @endif
                     </x-ui.table-cell>
                 </x-ui.table-row>
             @endforeach

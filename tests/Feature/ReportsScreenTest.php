@@ -118,7 +118,7 @@ class ReportsScreenTest extends TestCase
         Excel::matchByRegex();
         Excel::assertDownloaded(
             '/^products-\d{4}-\d{2}-\d{2}-\d{6}\.xlsx$/',
-            fn ($export) => collect($export->array())->last()[0] === 'USB Cable'
+            fn ($export) => collect($export->array())->slice(-3, 1)->first()[0] === 'USB Cable' // the last data row; a spacer and the platform footer follow
         );
     }
 
@@ -149,7 +149,7 @@ class ReportsScreenTest extends TestCase
         Excel::matchByRegex();
         Excel::assertDownloaded(
             '/^sales-\d{4}-\d{2}-\d{2}-\d{6}\.xlsx$/',
-            fn ($export) => count($export->array()) === 7 // 6 meta/header rows + 1 data row
+            fn ($export) => count($export->array()) === 9 // 6 meta/header rows + 1 data row + spacer + platform footer
         );
     }
 

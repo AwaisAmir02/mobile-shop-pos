@@ -9,6 +9,7 @@
         body { font-family: 'Helvetica', 'Arial', sans-serif; color: #1e293b; font-size: 10.5px; margin: 0; }
         .page { page-break-after: always; }
         .page:last-child { page-break-after: auto; }
+        .powered-by { margin-top: 6px; text-align: center; font-size: 8px; color: #cbd5e1; }
         .copy { height: 520px; overflow: hidden; padding: 6px 2px; }
         .cut { border-top: 1px dashed #94a3b8; margin: 6px 0; text-align: center; font-size: 8px; color: #94a3b8; }
         .head { border-bottom: 2px solid #0033a9; padding-bottom: 6px; margin-bottom: 8px; }
@@ -75,6 +76,7 @@
     <table class="sign"><tr><td>Class teacher</td><td>Principal</td><td>Parent / guardian</td></tr></table>
 </div>
 @endforeach
+<div class="powered-by">{{ config('branding.powered_by') }}</div>
 </div>
 @endforeach
 </body>

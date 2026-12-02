@@ -199,11 +199,46 @@ class Sale extends Model
      * compared in SQL, so a fully paid sale never leaves the database.
      * amountDue() is still the figure; this only narrows what is loaded.
      * (A sale with returns rounds in amountDue(), so the SQL test is wider.)
+     *
+     * The test is a WHERE over the same two sums, never a HAVING on the
+     * withSum() aliases: a HAVING with no GROUP BY makes MySQL treat the
+     * query as one group, which ONLY_FULL_GROUP_BY (strict mode) refuses.
+     * withSum() stays because amountPaid() and returnedAgainstDue() read
+     * its columns instead of querying again.
      */
     public function scopeOwing(\Illuminate\Database\Eloquent\Builder $query): \Illuminate\Database\Eloquent\Builder
     {
+        $paid = self::relationSum($query, 'payments', 'amount');
+        $returned = self::relationSum($query, 'returns', 'due_reduction');
+        $total = $query->getQuery()->getGrammar()->wrap($query->qualifyColumn('total'));
+
         return $query->withSum('payments', 'amount')->withSum('returns', 'due_reduction')
-            ->havingRaw('total - COALESCE(payments_sum_amount, 0) - COALESCE(returns_sum_due_reduction, 0) > 0');
+            ->whereRaw(
+                $total.' - COALESCE(('.$paid->toSql().'), 0) - COALESCE(('.$returned->toSql().'), 0) > 0',
+                [...$paid->getBindings(), ...$returned->getBindings()],
+            );
+    }
+
+    /**
+     * The sub-select withSum($relation, $column) adds as a column, built the
+     * same way (Eloquent's withAggregate): the relation's own constraints and
+     * the related model's global scopes, so a WHERE on it sees exactly the
+     * figure the withSum() column holds.
+     */
+    protected static function relationSum(\Illuminate\Database\Eloquent\Builder $query, string $relation, string $column): \Illuminate\Database\Query\Builder
+    {
+        $related = \Illuminate\Database\Eloquent\Relations\Relation::noConstraints(fn () => $query->getModel()->{$relation}());
+        $sum = 'sum('.$query->getQuery()->getGrammar()->wrap($related->getRelated()->qualifyColumn($column)).')';
+
+        $sub = $related->getRelationExistenceQuery($related->getRelated()->newQuery(), $query, new \Illuminate\Database\Query\Expression($sum))
+            ->setBindings([], 'select')
+            ->mergeConstraintsFrom($related->getQuery())
+            ->toBase();
+
+        $sub->orders = null;
+        $sub->setBindings([], 'order');
+
+        return $sub;
     }
 
     /**

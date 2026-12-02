@@ -97,7 +97,7 @@ class TableExportTest extends TestCase
         Excel::matchByRegex();
         Excel::assertDownloaded(
             '/^sales-history-\d{4}-\d{2}-\d{2}-\d{6}\.xlsx$/',
-            fn (TableExport $export) => count($export->array()) === 7 // 4 meta rows + spacer + header + 1 data row
+            fn (TableExport $export) => count($export->array()) === 9 // 4 meta rows + spacer + header + 1 data row + spacer + platform footer
         );
     }
 
@@ -189,7 +189,7 @@ class TableExportTest extends TestCase
         Excel::matchByRegex();
         Excel::assertDownloaded(
             '/^sales-history-\d{4}-\d{2}-\d{2}-\d{6}\.xlsx$/',
-            fn (TableExport $export) => count($export->array()) === 156 // 6 meta/header rows + 150 data rows
+            fn (TableExport $export) => count($export->array()) === 158 // 6 meta/header rows + 150 data rows + spacer + platform footer
         );
     }
 }

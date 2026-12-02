@@ -18,6 +18,7 @@
 </head>
 <body data-app class="bg-page font-sans text-ink antialiased">
     <main class="mx-auto max-w-xl px-4 pb-40 pt-6" data-website-order>
+        <x-shop.logo :shop="$shop" />
         <p class="text-sm font-semibold uppercase tracking-[0.08em] text-ink-faint">Order online</p>
         <h1 class="mt-1 text-2xl font-extrabold text-ink">{{ $shop->invoiceDisplayName() }}</h1>
         <p class="mt-1 text-sm text-ink-muted">Choose what you'd like, then send your order. You pay cash {{ in_array('delivery', $orderTypes, true) ? 'on delivery' : 'when you collect' }}. The shop calls you to confirm the total, including any delivery charge{{ $isFood ? ' or tax' : '' }}.</p>
@@ -64,6 +65,8 @@
                 <div class="absolute -left-[9999px]" aria-hidden="true"><label>Company<input name="company" tabindex="-1" autocomplete="off"></label></div>
             </form>
         @endif
+
+        <x-shop.public-footer :shop="$shop" />
     </main>
 
     @if ($items !== [])

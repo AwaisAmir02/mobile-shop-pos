@@ -510,7 +510,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
     {
         return $this->guardExportSize(fn () => $exportService->toPdfSections(
             $this->customer->name.' — Udhaar History',
-            Auth::user()->shop->name,
+            Auth::user()->shop,
             'All records',
             $this->exportSections(forExcel: false),
         ));
@@ -520,7 +520,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
     {
         return $this->guardExportSize(fn () => $exportService->toExcelSections(
             $this->customer->name.' — Udhaar History',
-            Auth::user()->shop->name,
+            Auth::user()->shop,
             'All records',
             $this->exportSections(forExcel: true),
         ));

@@ -13,6 +13,7 @@
 </head>
 <body data-app class="bg-page font-sans text-ink antialiased">
     <main class="mx-auto max-w-md px-4 py-8 sm:py-12" data-parcel-review>
+        <x-shop.logo :shop="$shop" />
         <p class="text-sm font-semibold uppercase tracking-[0.08em] text-ink-faint">{{ $shop->invoiceDisplayName() }}</p>
         <h1 class="mt-1 text-display-sm font-extrabold text-ink">How was your order?</h1>
         <p class="mt-1 text-sm text-ink-faint">{{ $items->pluck('product_name')->unique()->take(3)->implode(', ') }}</p>
@@ -56,6 +57,8 @@
                 <button type="submit" class="inline-flex w-full items-center justify-center rounded-full bg-sale px-6 py-3 text-base font-semibold text-sale-ink shadow-soft hover:bg-sale-hover">{{ $review ? 'Update my review' : 'Send my review' }}</button>
             </form>
         @endif
+
+        <x-shop.public-footer :shop="$shop" />
     </main>
 </body>
 </html>

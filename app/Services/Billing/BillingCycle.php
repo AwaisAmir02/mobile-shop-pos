@@ -421,7 +421,7 @@ class BillingCycle
         return [
             'kind' => 'plan',
             'label' => $shop->plan->name.' plan, '.$this->periodLabel($start, $months),
-            'amount' => round((float) $shop->plan->price, 2),
+            'amount' => (float) $shop->planPrice(),
         ];
     }
 

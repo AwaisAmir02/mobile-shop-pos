@@ -57,9 +57,9 @@ final class TicketRenderer
         $sale->loadMissing('items');
         $shop = $sale->shop;
         $p = new EscPos($printer->columns());
-        $p->center()->bold()->large()->line(mb_strimwidth((string) $shop->name, 0, intdiv($printer->columns(), 2)))->large(false)->bold(false);
+        $p->center()->bold()->large()->line(mb_strimwidth($shop->invoiceDisplayName(), 0, intdiv($printer->columns(), 2)))->large(false)->bold(false);
 
-        foreach (array_filter([$shop->address, $shop->phone]) as $line) {
+        foreach (array_filter([$shop->invoiceAddress() ?? $shop->address, $shop->phone]) as $line) {
             $p->wrapped((string) $line);
         }
 
@@ -94,7 +94,7 @@ final class TicketRenderer
             $p->pair('Due', number_format($sale->amountDue(), 2));
         }
 
-        return $p->rule()->center()->line('Thank you!')->left()->feed(3)->cut()->bytes();
+        return $p->rule()->center()->line('Thank you!')->wrapped(config('branding.powered_by'))->left()->feed(3)->cut()->bytes();
     }
 
     public static function test(Printer $printer): string

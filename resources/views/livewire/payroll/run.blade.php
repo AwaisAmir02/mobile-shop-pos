@@ -2,6 +2,7 @@
 
 use App\Actions\Payroll;
 use App\Enums\SalaryType;
+use App\Livewire\Concerns\SendsPayslips;
 use App\Livewire\Concerns\ShowsPayrollNotice;
 use App\Livewire\Concerns\Toasts;
 use App\Models\DeductionType;
@@ -26,7 +27,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
 {
-    use ShowsPayrollNotice, Toasts;
+    use SendsPayslips, ShowsPayrollNotice, Toasts;
 
     /** Checked on every action too: the route middleware only runs on the first load. */
     public function boot(): void
@@ -381,6 +382,14 @@ new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
                                 <x-ui.menu-item wire:click="openEdit({{ $payslip->id }})">Edit</x-ui.menu-item>
                             @endif
                             <x-ui.menu-item wire:click="downloadPdf({{ $payslip->id }})">Download PDF</x-ui.menu-item>
+                            @if (\App\Actions\PayslipDelivery::canSend($payslip))
+                                @if ($sendTo = \App\Actions\PayslipDelivery::emailTo($payslip))
+                                    <x-ui.menu-item wire:click="emailPayslip({{ $payslip->id }})" confirm="Email this payslip to {{ $sendTo }}?" confirm-label="Send" data-email-payslip>Email payslip</x-ui.menu-item>
+                                @endif
+                                @if ($waLink = \App\Actions\PayslipDelivery::whatsappLink($payslip))
+                                    <x-ui.menu-item :href="$waLink" target="_blank" rel="noopener" data-whatsapp-payslip>Send on WhatsApp</x-ui.menu-item>
+                                @endif
+                            @endif
                             <x-ui.menu-divider />
                             <x-ui.menu-item danger wire:click="openCancel({{ $payslip->id }})">Cancel</x-ui.menu-item>
                         </x-ui.row-actions>

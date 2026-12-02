@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Exceptions\ExportTooLargeException;
+use App\Models\Shop;
 use App\Services\TableExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -48,7 +49,7 @@ class TableExportServiceRowLimitTest extends TestCase
     {
         $service = new TableExportService;
 
-        $response = $service->toPdf('Title', 'Shop', 'All records', ['A', 'B', 'C'], $this->bigRows(5));
+        $response = $service->toPdf('Title', new Shop(['name' => 'Shop']), 'All records', ['A', 'B', 'C'], $this->bigRows(5));
 
         $this->assertNotNull($response);
     }
@@ -59,7 +60,7 @@ class TableExportServiceRowLimitTest extends TestCase
 
         $this->expectException(ExportTooLargeException::class);
 
-        $service->toPdf('Title', 'Shop', 'All records', ['A', 'B', 'C'], $this->bigRows(TableExportService::MAX_ROWS + 1));
+        $service->toPdf('Title', new Shop(['name' => 'Shop']), 'All records', ['A', 'B', 'C'], $this->bigRows(TableExportService::MAX_ROWS + 1));
     }
 
     public function test_an_excel_export_over_the_limit_throws(): void
@@ -68,7 +69,7 @@ class TableExportServiceRowLimitTest extends TestCase
 
         $this->expectException(ExportTooLargeException::class);
 
-        $service->toExcel('Title', 'Shop', 'All records', ['A', 'B', 'C'], $this->bigRows(TableExportService::MAX_ROWS + 1), ['string', 'string', 'string']);
+        $service->toExcel('Title', new Shop(['name' => 'Shop']), 'All records', ['A', 'B', 'C'], $this->bigRows(TableExportService::MAX_ROWS + 1), ['string', 'string', 'string']);
     }
 
     public function test_a_multi_section_pdf_export_sums_rows_across_sections_before_checking_the_limit(): void
@@ -82,7 +83,7 @@ class TableExportServiceRowLimitTest extends TestCase
 
         $this->expectException(ExportTooLargeException::class);
 
-        $service->toPdfSections('Title', 'Shop', 'All records', $sections);
+        $service->toPdfSections('Title', new Shop(['name' => 'Shop']), 'All records', $sections);
     }
 
     public function test_a_multi_section_excel_export_sums_rows_across_sections_before_checking_the_limit(): void
@@ -96,6 +97,6 @@ class TableExportServiceRowLimitTest extends TestCase
 
         $this->expectException(ExportTooLargeException::class);
 
-        $service->toExcelSections('Title', 'Shop', 'All records', $sections);
+        $service->toExcelSections('Title', new Shop(['name' => 'Shop']), 'All records', $sections);
     }
 }

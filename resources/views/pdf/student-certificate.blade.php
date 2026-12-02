@@ -20,6 +20,7 @@
         .sign { margin-top: 70px; width: 100%; border-collapse: collapse; }
         .sign td { width: 50%; padding-top: 6px; border-top: 1px solid #94a3b8; text-align: center; font-size: 10px; color: #475569; }
         .sign td.gap { border-top: 0; }
+        .powered-by { margin-top: 30px; text-align: center; font-size: 9px; color: #cbd5e1; }
     </style>
 </head>
 <body>
@@ -63,6 +64,7 @@
     </div>
 
     <table class="sign"><tr><td>Class teacher</td><td class="gap" style="width: 12%;"></td><td>Principal</td></tr></table>
+    <div class="powered-by">{{ config('branding.powered_by') }}</div>
 </div>
 </body>
 </html>

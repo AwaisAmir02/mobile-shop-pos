@@ -806,7 +806,7 @@ new #[Layout('layouts.app')] #[Title('Party Ledger')] class extends Component
 
         return $this->guardExportSize(fn () => $exportService->toPdfSections(
             $this->exportTitle(),
-            Auth::user()->shop->name,
+            Auth::user()->shop,
             'Statement: '.$this->rangeLabel(),
             array_map(fn (array $s) => ['title' => $s['title'], 'headers' => $s['headers'], 'rows' => $s['rows']], $this->exportSections(forExcel: false)),
         ));
@@ -822,7 +822,7 @@ new #[Layout('layouts.app')] #[Title('Party Ledger')] class extends Component
 
         return $this->guardExportSize(fn () => $exportService->toExcelSections(
             $this->exportTitle(),
-            Auth::user()->shop->name,
+            Auth::user()->shop,
             'Statement: '.$this->rangeLabel(),
             $this->exportSections(forExcel: true),
         ));

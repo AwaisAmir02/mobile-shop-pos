@@ -23,7 +23,9 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
  *  - every column gets an explicit minimum width, so nothing garbles;
  *  - the header row is bold and shaded;
  *  - a small metadata block (title, shop, generated-at, active filters)
- *    sits above the table so the file is self-describing out of context.
+ *    sits above the table so the file is self-describing out of context;
+ *  - the platform footer line closes the sheet after a blank row, as on
+ *    every PDF.
  */
 trait FormatsExportSheet
 {
@@ -44,6 +46,14 @@ trait FormatsExportSheet
             $spacer,
             $this->headers,
         ];
+    }
+
+    /** Everything the sheet holds, top to bottom: metadata, header, data, footer. */
+    protected function sheetRows(): array
+    {
+        $blank = array_fill(0, max(1, count($this->headers)), '');
+
+        return [...$this->metaAndHeaderRows(), ...$this->rows, $blank, [config('branding.powered_by')]];
     }
 
     protected function sheetColumnWidths(): array

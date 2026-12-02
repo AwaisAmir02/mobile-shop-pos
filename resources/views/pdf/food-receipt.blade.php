@@ -26,8 +26,8 @@
 <body onload="window.print()">
     <div class="no-print"><button onclick="window.print()">Print</button></div>
     <div class="center">
-        <h1>{{ $shop->name }}</h1>
-        @if ($shop->address)<div>{{ $shop->address }}</div>@endif
+        <h1>{{ $shop->invoiceDisplayName() }}</h1>
+        @if ($address = $shop->invoiceAddress() ?? $shop->address)<div>{{ $address }}</div>@endif
         @if ($shop->phone)<div>{{ $shop->phone }}</div>@endif
     </div>
     <div class="rule"></div>
@@ -53,5 +53,6 @@
     @if ($sale->amountDue() > 0)<div class="row"><span>Due</span><span>{{ number_format($sale->amountDue(), 2) }}</span></div>@endif
     <div class="rule"></div>
     <div class="center small">Thank you!</div>
+    <div class="center small">{{ config('branding.powered_by') }}</div>
 </body>
 </html>

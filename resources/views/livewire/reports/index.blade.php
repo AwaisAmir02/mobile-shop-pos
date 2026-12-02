@@ -235,7 +235,7 @@ new #[Layout('layouts.app')] #[Title('Reports')] class extends Component
 
         return $this->guardExportSize(fn () => $exportService->toPdf(
             ShopScreen::from($this->screen)->label(),
-            Auth::user()->shop->name,
+            Auth::user()->shop,
             $report->filtersSummary(),
             $report->tableHeaders(),
             $report->tableRows(forExcel: false),
@@ -249,7 +249,7 @@ new #[Layout('layouts.app')] #[Title('Reports')] class extends Component
 
         return $this->guardExportSize(fn () => $exportService->toExcel(
             ShopScreen::from($this->screen)->label(),
-            Auth::user()->shop->name,
+            Auth::user()->shop,
             $report->filtersSummary(),
             $report->tableHeaders(),
             $report->tableRows(forExcel: true),

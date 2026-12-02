@@ -186,14 +186,14 @@ new #[Layout('layouts.app')] #[Title('Stock Write-offs')] class extends Componen
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toPdf('Stock Write-offs', Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
+        return $this->guardExportSize(fn () => $exportService->toPdf('Stock Write-offs', Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: false)));
     }
 
     public function exportExcel(TableExportService $exportService): ?BinaryFileResponse
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toExcel('Stock Write-offs', Auth::user()->shop->name, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
+        return $this->guardExportSize(fn () => $exportService->toExcel('Stock Write-offs', Auth::user()->shop, $report->filtersSummary(), $report->tableHeaders(), $report->tableRows(forExcel: true), $report->columnTypes()));
     }
 }; ?>
 

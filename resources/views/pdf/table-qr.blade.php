@@ -12,6 +12,7 @@
         .qr { margin-top: 18px; }
         .qr img { width: 290px; height: 290px; }
         .steps { font-size: 12px; color: #334155; margin-top: 14px; line-height: 1.7; }
+        .footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 9px; color: #94a3b8; }
     </style>
 </head>
 <body>
@@ -27,5 +28,6 @@
         1. Open your phone camera &nbsp;·&nbsp; 2. Point at the code &nbsp;·&nbsp; 3. Choose and send<br>
         You pay at the end, as usual.
     </div>
+    <div class="footer">{{ config('branding.powered_by') }}</div>
 </body>
 </html>

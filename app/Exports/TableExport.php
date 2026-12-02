@@ -35,7 +35,7 @@ class TableExport implements FromArray, WithColumnWidths, WithEvents
 
     public function array(): array
     {
-        return [...$this->metaAndHeaderRows(), ...$this->rows];
+        return $this->sheetRows();
     }
 
     public function columnWidths(): array

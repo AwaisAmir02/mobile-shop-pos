@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\ExportTooLargeException;
 use App\Exports\MultiTableExport;
 use App\Exports\TableExport;
+use App\Models\Shop;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Facades\Excel;
@@ -37,7 +38,7 @@ class TableExportService
      */
     public function toPdf(
         string $title,
-        string $shopName,
+        Shop $shop,
         string $filtersSummary,
         array $headers,
         array $rows,
@@ -47,7 +48,7 @@ class TableExportService
 
         $pdf = Pdf::loadView('pdf.table-export', [
             'title' => $title,
-            'shopName' => $shopName,
+            'shop' => $shop,
             'filtersSummary' => $filtersSummary,
             'generatedAt' => now(),
             'headers' => $headers,
@@ -67,7 +68,7 @@ class TableExportService
      */
     public function toExcel(
         string $title,
-        string $shopName,
+        Shop $shop,
         string $filtersSummary,
         array $headers,
         array $rows,
@@ -78,7 +79,7 @@ class TableExportService
         $filename = $this->filename($title, 'xlsx');
 
         return Excel::download(
-            new TableExport($title, $shopName, $filtersSummary, $headers, $rows, $columnTypes),
+            new TableExport($title, $shop->invoiceDisplayName(), $filtersSummary, $headers, $rows, $columnTypes),
             $filename
         );
     }
@@ -92,7 +93,7 @@ class TableExportService
      */
     public function toPdfSections(
         string $title,
-        string $shopName,
+        Shop $shop,
         string $filtersSummary,
         array $sections,
         string $orientation = 'landscape',
@@ -101,7 +102,7 @@ class TableExportService
 
         $pdf = Pdf::loadView('pdf.multi-table-export', [
             'title' => $title,
-            'shopName' => $shopName,
+            'shop' => $shop,
             'filtersSummary' => $filtersSummary,
             'generatedAt' => now(),
             'sections' => $sections,
@@ -117,7 +118,7 @@ class TableExportService
      */
     public function toExcelSections(
         string $title,
-        string $shopName,
+        Shop $shop,
         string $filtersSummary,
         array $sections,
     ): BinaryFileResponse {
@@ -126,7 +127,7 @@ class TableExportService
         $filename = $this->filename($title, 'xlsx');
 
         return Excel::download(
-            new MultiTableExport($title, $shopName, $filtersSummary, $sections),
+            new MultiTableExport($title, $shop->invoiceDisplayName(), $filtersSummary, $sections),
             $filename
         );
     }

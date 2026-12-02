@@ -80,14 +80,14 @@ new #[Layout('layouts.app')] #[Title('Sales Report')] class extends Component
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toPdfSections('Sales Report', Auth::user()->shop->name, $report->filtersSummary(), $this->sections($report, false)));
+        return $this->guardExportSize(fn () => $exportService->toPdfSections('Sales Report', Auth::user()->shop, $report->filtersSummary(), $this->sections($report, false)));
     }
 
     public function exportExcel(TableExportService $exportService): ?BinaryFileResponse
     {
         $report = $this->report();
 
-        return $this->guardExportSize(fn () => $exportService->toExcelSections('Sales Report', Auth::user()->shop->name, $report->filtersSummary(), $this->sections($report, true)));
+        return $this->guardExportSize(fn () => $exportService->toExcelSections('Sales Report', Auth::user()->shop, $report->filtersSummary(), $this->sections($report, true)));
     }
 }; ?>
 
