@@ -326,6 +326,7 @@ class SidebarVisibilityGuardTest extends TestCase
         $this->assertSameLinks([
             'Shops' => '/admin',
             'Plans' => '/admin/plans',
+            'Plan Moves' => '/admin/plan-moves',
             'Add-ons' => '/admin/addons',
             'Payments' => '/admin/payments',
             'Payment Accounts' => '/admin/payment-accounts',

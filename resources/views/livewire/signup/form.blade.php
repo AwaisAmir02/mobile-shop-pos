@@ -49,14 +49,12 @@ new class extends Component
     public string $turnstileToken = '';
     public string $code = '';
 
-    public function mount(?string $plan = null): void
+    public function mount(?string $plan = null, ?string $group = null): void
     {
         $this->renderedAt = now()->getTimestamp();
         session()->forget(self::SESSION_KEY);
 
-        $plans = Plan::active()->ordered()->get();
-        $chosen = $plans->firstWhere('id', (int) $plan) ?? $plans->firstWhere('is_featured', true) ?? $plans->first();
-        $this->planId = $chosen ? (string) $chosen->id : '';
+        $this->startFrom($plan, $group);
     }
 
     protected function ip(): string
@@ -114,7 +112,7 @@ new class extends Component
         $byPhone = $this->method === 'phone';
 
         $this->validate([
-            'planId' => ['required', 'integer', fn ($attribute, $value, $fail) => Plan::active()->whereKey($value)->exists() ? null : $fail('Please choose an available plan.')],
+            'planId' => $this->planRules(),
             'method' => ['required', 'in:email,phone'],
             'shopName' => ['required', 'string', 'min:2', 'max:120'],
             'businessCategory' => $this->businessCategoryRules(),
@@ -213,8 +211,16 @@ new class extends Component
 
         $this->ensureCapacity();
 
+        // Checked again: the plan may have been hidden while the code was on its way.
+        $plan = $this->planOnOfferFor((int) $pending['plan_id'], $pending['business_category'] ?? null);
+
+        if ($plan === null) {
+            $this->editDetails();
+            $this->stopSignup('The plan you chose is no longer available. Please choose your plan again.');
+        }
+
         [, $user] = $payments->register(
-            Plan::active()->findOrFail($pending['plan_id']),
+            $plan,
             ['name' => $pending['shop_name'], 'phone' => '+'.$pending['phone'], 'email' => $pending['email'], 'business_category' => $pending['business_category'] ?? null, 'business_addons' => $pending['business_addons'] ?? []],
             [
                 'name' => $pending['owner_name'],
@@ -243,7 +249,8 @@ new class extends Component
         $pending = session(self::SESSION_KEY);
 
         return [
-            'plans' => Plan::active()->ordered()->get(),
+            'plans' => $this->plansOnOffer(),
+            'pickedGroup' => $this->pickedGroup(),
             'turnstile' => Turnstile::enabled() ? Turnstile::siteKey() : null,
             'phoneAvailable' => $codes->phoneChannelsAvailable(),
             'smsAvailable' => $codes->smsAvailable(),
@@ -287,20 +294,26 @@ new class extends Component
         </form>
     @else
         <form wire:submit="submit" class="space-y-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-brand-950/5 sm:p-8 lg:col-span-3" novalidate>
-            @if ($plans->isEmpty())
+            <div class="space-y-3">
+                <p class="text-sm font-semibold text-ink">1. Your business</p>
+                <x-signup.business-picker :group="$businessGroup" :category="$businessCategory" :addons="$businessAddons" />
+            </div>
+
+            @if ($businessGroup === '')
+                <p class="rounded-xl bg-surface-sunken p-4 text-sm text-ink-muted" data-plans-waiting>2. Choose your kind of business above to see its plans.</p>
+            @elseif ($plans->isEmpty())
                 <p class="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Plans are being updated. <a href="{{ route('site.contact') }}" class="font-semibold underline">Contact us</a> and we’ll set your shop up.</p>
             @else
-                <x-signup.plan-picker :plans="$plans" :selected="$planId" legend="1. Choose your plan" />
+                <x-signup.plan-picker :plans="$plans" :selected="$planId" legend="2. Choose your plan" />
             @endif
 
             <x-signup.social-buttons intent="signup" :plan="$planId" />
 
             <fieldset class="space-y-4">
-                <legend class="text-sm font-semibold text-slate-900">2. Your shop</legend>
+                <legend class="text-sm font-semibold text-slate-900">3. Your shop</legend>
                 <x-ui.field label="Shop name" name="shopName" for="shopName">
                     <x-ui.input wire:model="shopName" id="shopName" autocomplete="organization" maxlength="120" required />
                 </x-ui.field>
-                <x-signup.business-picker :group="$businessGroup" :category="$businessCategory" :addons="$businessAddons" />
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <x-ui.field label="Your name" name="ownerName" for="ownerName">
                         <x-ui.input wire:model="ownerName" id="ownerName" autocomplete="name" maxlength="120" required />
@@ -312,7 +325,7 @@ new class extends Component
             </fieldset>
 
             <fieldset class="space-y-4">
-                <legend class="text-sm font-semibold text-slate-900">3. Your login</legend>
+                <legend class="text-sm font-semibold text-slate-900">4. Your login</legend>
 
                 @if ($phoneAvailable)
                     <div class="grid grid-cols-2 gap-2 rounded-full bg-slate-100 p-1 text-sm font-semibold" role="radiogroup" aria-label="Log in with">
@@ -364,7 +377,7 @@ new class extends Component
             <x-ui.error :messages="$errors->get('form')" />
 
             <div class="space-y-3">
-                <button type="submit" wire:loading.attr="disabled" wire:target="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent-500 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-accent-500/30 transition hover:bg-accent-600 disabled:opacity-70" @disabled($plans->isEmpty())>
+                <button type="submit" wire:loading.attr="disabled" wire:target="submit" class="inline-flex w-full items-center justify-center gap-2 rounded-full bg-accent-500 px-6 py-3.5 text-base font-semibold text-white shadow-lg shadow-accent-500/30 transition hover:bg-accent-600 disabled:opacity-70" @disabled($businessGroup !== '' && $plans->isEmpty())>
                     <span wire:loading.remove wire:target="submit">Continue</span>
                     <span wire:loading wire:target="submit">Sending your code…</span>
                 </button>
@@ -373,5 +386,5 @@ new class extends Component
         </form>
     @endif
 
-    <x-signup.plan-summary :plan="$plans->firstWhere('id', (int) $planId)" />
+    <x-signup.plan-summary :plan="$plans->firstWhere('id', (int) $planId)" :group="$pickedGroup" />
 </div>

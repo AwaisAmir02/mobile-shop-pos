@@ -256,7 +256,7 @@
         @if (! $sale->isCancelled() && ($returned = $sale->returnedValue()) > 0)
             <tr>
                 <td>Returned</td>
-                <td class="text-right">− Rs {{ number_format($returned, 2) }}</td>
+                <td class="text-right">- Rs {{ number_format($returned, 2) }}</td>
             </tr>
         @endif
         <tr>

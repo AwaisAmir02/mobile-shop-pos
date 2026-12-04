@@ -6,6 +6,7 @@ use App\Models\Shop;
 use App\Models\SubscriptionInvoice;
 use App\Services\SubscriptionBillingService;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 use Livewire\WithPagination;
 
@@ -87,11 +88,18 @@ new class extends Component
         ];
     }
 
+    /** The Subscription card above re-priced an open invoice. */
+    #[On('billing-records-changed')]
+    public function refreshRecords(): void {}
+
     public function openCreate(): void
     {
         $this->authorizeSuperAdmin();
 
         $this->resetForm();
+        // Starts at what this shop pays for one plan period: its custom price when it has one.
+        $price = $this->shop()->planPrice();
+        $this->amount = $price !== null ? (string) $price : '';
         $this->dispatch('open-modal', name: 'billing-invoice-form');
     }
 
@@ -143,8 +151,22 @@ new class extends Component
         ];
 
         if ($this->editingId) {
-            $billing->update($this->invoiceFor($this->editingId), $data);
-            $this->toastSuccess('Billing record updated.');
+            try {
+                $invoice = $billing->update($this->invoiceFor($this->editingId), $data);
+            } catch (\RuntimeException $e) {
+                // Cancelled in another tab while this form was open.
+                $this->toastError($e->getMessage());
+
+                return;
+            }
+
+            // Several lines (plan + add-ons): no one line is the right one to change, so the admin is told.
+            if ($invoice->linesDisagree()) {
+                $this->toastError('Billing record updated, but its '.count($invoice->lines()).' itemised lines still add up to Rs '.number_format($invoice->linesTotal(), 2)
+                    .', not the new amount of Rs '.number_format((float) $invoice->amount, 2).'. The invoice PDF shows those lines.');
+            } else {
+                $this->toastSuccess('Billing record updated.');
+            }
         } else {
             $billing->create(
                 $this->shop(),
@@ -266,6 +288,9 @@ new class extends Component
                                 Rs {{ number_format($invoice->total, 2) }}
                                 @if ((float) $invoice->discount > 0)
                                     <div class="text-xs font-normal text-ink-faint">after Rs {{ number_format($invoice->discount, 2) }} discount</div>
+                                @endif
+                                @if ($invoice->linesDisagree())
+                                    <div class="text-xs font-normal text-warning" data-lines-disagree>Itemised lines add up to Rs {{ number_format($invoice->linesTotal(), 2) }}</div>
                                 @endif
                             </x-ui.table-cell>
                             <x-ui.table-cell label="Status">

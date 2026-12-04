@@ -67,5 +67,5 @@
         </div>
     </section>
 
-    <x-site.cta />
+    <x-site.cta :pricing-url="route('site.pricing.group', $group['group']->slug())" />
 </x-site.layout>

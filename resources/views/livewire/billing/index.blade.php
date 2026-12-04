@@ -126,13 +126,15 @@ new #[Layout('layouts.app')] #[Title('Plan & Usage')] class extends Component
         $canBuy = $auto ? ! $locked && ! $payment?->isAwaitingReview() : $payment === null;
 
         // Packs for a limit the shop already has unlimited would add nothing.
+        // A feature unlock only for other kinds of business isn't offered (Addon::suits).
         $catalogue = Addon::active()->ordered()->get()
+            ->filter(fn (Addon $addon) => $addon->suits($shop))
             ->reject(fn (Addon $addon) => $addon->kind === AddonKind::FeatureUnlock && $entitlements->planIncludesAll($shop, $addon->feature_keys))
             ->reject(fn (Addon $addon) => $addon->kind === AddonKind::LimitPack && $addon->limit_key && $entitlements->limit($shop, $addon->limit_key) === null)
             ->values();
 
         $plans = $governed
-            ? Plan::active()->ordered()->get()->when($shop->plan && ! $shop->plan->is_active, fn ($plans) => $plans->prepend($shop->plan))
+            ? Plan::active()->ordered()->get()->filter(fn (Plan $plan) => $changes->offers($shop, $plan))->values()->when($shop->plan && ! $shop->plan->is_active, fn ($plans) => $plans->prepend($shop->plan))
             : collect();
 
         return [
@@ -142,7 +144,9 @@ new #[Layout('layouts.app')] #[Title('Plan & Usage')] class extends Component
             'history' => SubscriptionPayment::where('shop_id', $shop->id)->with('invoice')->latest('id')->limit(10)->get(),
             'meters' => $entitlements->meters($shop, fresh: true, everyLimit: true),
             'governed' => $governed,
-            'features' => $entitlements->features($shop),
+            // Pricing redesign: a feature off here and outside this kind of business (result alerts
+            // for a restaurant) isn't listed; anything switched on always is.
+            'features' => collect($entitlements->features($shop))->filter(fn (array $row) => $row['on'] || $shop->groupUses($row['key']))->values()->all(),
             'catalogue' => $catalogue,
             'packs' => $catalogue->where('kind', AddonKind::LimitPack)->groupBy(fn (Addon $addon) => $addon->limit_key->value)->map->first(),
             'myAddons' => $shop->addons()->whereIn('status', [ShopAddonStatus::Pending->value, ShopAddonStatus::Active->value])->latest('id')->get(),

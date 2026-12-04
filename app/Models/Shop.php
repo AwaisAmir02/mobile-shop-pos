@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\BusinessCategory;
+use App\Enums\BusinessGroup;
+use App\Enums\FeatureKey;
 use App\Enums\PlanType;
 use App\Enums\ShopModule;
 use App\Enums\ShopScreen;
@@ -426,6 +428,35 @@ class Shop extends Model
     public function tracksParcels(): bool
     {
         return (bool) $this->couriers_enabled || $this->usesTool(\App\Enums\OnlineTool::Delivery);
+    }
+
+    /** The kind of business its category belongs to (pricing redesign); null for a shop with no category. */
+    public function businessGroup(): ?BusinessGroup
+    {
+        return $this->business_category?->group();
+    }
+
+    /**
+     * False when it's on a plan sold to another kind of business (pricing
+     * redesign D7): its category was changed after it got the plan. Nothing
+     * changes by itself; the admin move tool lists it.
+     */
+    public function planFitsBusiness(): bool
+    {
+        return $this->plan?->business_group === null || $this->plan->business_group === $this->businessGroup();
+    }
+
+    /**
+     * Whether a feature means anything for this kind of business: a plan
+     * feature outside its group (BusinessGroup::planFeatures) doesn't, say
+     * result alerts for a restaurant. Features no plan controls, and every
+     * feature for a shop with no category, always do.
+     */
+    public function groupUses(FeatureKey $feature): bool
+    {
+        $group = $this->businessGroup();
+
+        return $group === null || ! $feature->planControlled() || in_array($feature, $group->planFeatures(), true);
     }
 
     /**

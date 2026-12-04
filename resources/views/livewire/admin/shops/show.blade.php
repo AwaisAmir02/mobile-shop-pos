@@ -9,10 +9,12 @@ use App\Enums\ShopModule;
 use App\Enums\SubscriptionStatus;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Plan;
+use App\Models\PlanMove;
 use App\Models\Shop;
 use App\Models\UdhaarTransaction;
 use App\Services\Billing\BillingCycle;
 use App\Services\Billing\Entitlements;
+use App\Services\Billing\PlanMoveService;
 use App\Services\BusinessCategories;
 use App\Services\ShopReportService;
 use Carbon\Carbon;
@@ -49,6 +51,11 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
     /** blank = the plan's listed price; a number replaces it on this shop's plan invoices */
     public string $customPlanPrice = '';
 
+    /** The admin move (pricing redesign S5): the plan picked, the suggestion to start with. */
+    public string $movePlanId = '';
+    /** Ticked: renewals stay at what the shop pays now (custom_plan_price). */
+    public bool $keepPrice = true;
+
     public string $deleteConfirmName = '';
 
     public string $newPassword = '';
@@ -81,8 +88,39 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             $this->limitOverrides[$key->value] = (string) ($overrides[$key->value] ?? ($legacy ? $shop->{$legacy} : null) ?? '');
         }
 
+        $this->movePlanId = (string) (app(PlanMoveService::class)->suggest($shop)?->id ?? '');
+
         $this->day = now()->toDateString();
         $this->month = now()->format('Y-m');
+    }
+
+    /**
+     * Moves this one shop to the picked plan (PlanMoveService): features and
+     * limits now, no invoice, the period carries on, the price from the next
+     * renewal. Confirmed in the browser first, naming the shop and both plans.
+     */
+    public function moveShop(PlanMoveService $moves): void
+    {
+        abort_unless(auth()->user()?->is_super_admin, 403);
+
+        $this->validate(['movePlanId' => ['required', Rule::exists('plans', 'id')]], ['movePlanId.required' => 'Choose the plan to move this shop to.'], ['movePlanId' => 'plan']);
+
+        try {
+            $move = $moves->move($this->shop, Plan::findOrFail((int) $this->movePlanId), $this->keepPrice, auth()->user());
+        } catch (\RuntimeException $e) {
+            $this->toastError($e->getMessage());
+
+            return;
+        }
+
+        // The Subscription form above must show (and save) the new plan, not the old one.
+        $this->shop->refresh();
+        $this->planId = (string) $this->shop->plan_id;
+        $this->customPlanPrice = $this->shop->custom_plan_price !== null ? (string) (float) $this->shop->custom_plan_price : '';
+        $this->movePlanId = (string) ($moves->suggest($this->shop)?->id ?? '');
+        $this->keepPrice = true;
+
+        $this->toastSuccess($this->shop->name.' moved to '.$move->to_plan_name.'. No invoice was made; it pays Rs '.number_format((float) $move->new_price, 2).' from its next renewal.');
     }
 
     public function saveInfo(): void
@@ -104,7 +142,11 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             'business_addons' => ($addons = BusinessCategory::tryFrom($this->businessCategory)?->cleanAddons($this->businessAddons) ?? []) !== [] ? $addons : null,
         ]);
 
-        $this->toastSuccess('Shop information updated.');
+        // Pricing redesign D7: a new kind of business never changes the plan; it's flagged for the move tool.
+        $this->shop->refresh();
+        $this->toastSuccess($this->shop->planFitsBusiness()
+            ? 'Shop information updated.'
+            : 'Shop information updated. Its plan, '.$this->shop->plan->adminName().', is sold to another kind of business. Nothing about its billing changed; see Subscription & Billing to move it.');
     }
 
     public function updatedPlanId(): void
@@ -119,7 +161,15 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
     public function saveSubscription(): void
     {
         $this->validate([
-            'planId' => ['nullable', Rule::exists('plans', 'id')],
+            'planId' => ['nullable', Rule::exists('plans', 'id'), function ($attribute, $value, $fail) {
+                // Pricing redesign: universal plans only, or the current plan kept. A business-type plan is
+                // given with the move tool (moveShop), which keeps the price and checks open invoices.
+                $plan = Plan::find($value);
+
+                if ($plan && $plan->id !== $this->shop->plan_id && ! $plan->isUniversal()) {
+                    $fail('Business-type plans are given with “Move to another plan” below, which keeps the shop’s price and checks open invoices first.');
+                }
+            }],
             'planType' => ['required', Rule::enum(PlanType::class)],
             'subscriptionStatus' => ['required', Rule::enum(SubscriptionStatus::class)],
             'subscriptionStartDate' => ['required', 'date'],
@@ -130,9 +180,12 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
         $values = collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => [$key->value => (string) ($this->limitOverrides[$key->value] ?? '')]);
         $limitOverrides = $values->reject(fn (string $value) => $value === '')->map(fn (string $value) => (int) $value)->all();
 
+        $customPrice = $this->customPlanPrice !== '' ? round((float) $this->customPlanPrice, 2) : null;
+        $priceChanged = $customPrice !== ($this->shop->custom_plan_price !== null ? round((float) $this->shop->custom_plan_price, 2) : null);
+
         $this->shop->update([
             'limit_overrides' => $limitOverrides === [] ? null : $limitOverrides,
-            'custom_plan_price' => $this->customPlanPrice !== '' ? round((float) $this->customPlanPrice, 2) : null,
+            'custom_plan_price' => $customPrice,
             'plan_id' => $this->planId !== '' ? (int) $this->planId : null,
             'plan_type' => $this->planType,
             'subscription_status' => $this->subscriptionStatus,
@@ -146,7 +199,27 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
         app(Entitlements::class)->syncFeatureFlags($this->shop);
         app(Entitlements::class)->forgetMeters($this->shop);
         $this->shop->refresh();
-        $this->toastSuccess('Subscription updated.');
+
+        // The invoice already waiting for payment takes the new price too, not just the next one.
+        $repriced = null;
+
+        if ($priceChanged) {
+            try {
+                $repriced = app(BillingCycle::class)->repriceOpenInvoice($this->shop);
+            } catch (\RuntimeException $e) {
+                $this->toastError('Subscription updated. '.$e->getMessage());
+
+                return;
+            }
+        }
+
+        $this->toastSuccess($repriced
+            ? 'Subscription updated. Invoice '.$repriced->invoice_number.' is now Rs '.number_format((float) $repriced->total, 2).'.'
+            : 'Subscription updated.');
+
+        if ($repriced) {
+            $this->dispatch('billing-records-changed');
+        }
     }
 
     /** More free days for a shop still on (or just past) its trial. */
@@ -358,9 +431,11 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
         return $this->periodType === 'month' ? $start->format('F Y') : $start->format('d M Y');
     }
 
-    public function with(ShopReportService $reports): array
+    public function with(ShopReportService $reports, PlanMoveService $moves): array
     {
         [$start, $end] = $this->periodRange();
+        $moveCandidates = $moves->candidates($this->shop);
+        $movePlan = $moveCandidates->firstWhere('id', (int) $this->movePlanId);
 
         $udhaarBalances = UdhaarTransaction::where('shop_id', $this->shop->id)
             ->selectRaw("SUM(
@@ -387,8 +462,19 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             'cycleEndsAt' => app(BillingCycle::class)->endsAt($this->shop),
             'cycleDaysLeft' => app(BillingCycle::class)->daysLeft($this->shop),
             'locked' => app(BillingCycle::class)->locked($this->shop),
-            'plans' => Plan::ordered()->get(),
+            // Universal plans, plus the current plan whatever it is (a business-type one, even another group's: D7).
+            // Moving onto a business-type plan is the move tool's job.
+            'plans' => Plan::ordered()->get()
+                ->filter(fn (Plan $plan) => $plan->isUniversal() || $plan->id === $this->shop->plan_id)
+                ->sortBy(fn (Plan $plan) => $plan->isUniversal() ? 0 : 1)->values(),
             'governed' => app(Entitlements::class)->governed($this->shop),
+            'moveCandidates' => $moveCandidates,
+            'moveSuggestion' => $moves->suggest($this->shop),
+            'moveReason' => $moves->reason($this->shop),
+            'movePlan' => $movePlan,
+            'moveComparison' => $movePlan ? $moves->comparison($this->shop, $movePlan) : null,
+            'moveRefusal' => $movePlan ? $moves->refusal($this->shop, $movePlan) : null,
+            'recentMoves' => PlanMove::where('shop_id', $this->shop->id)->with('movedBy')->latest('id')->limit(5)->get(),
             'hiddenModules' => BusinessCategories::hiddenModules($this->shop),
             'planLimits' => $this->shop->plan?->limits ?? [],
             'limitsInUse' => collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => [$key->value => app(Entitlements::class)->limitInUse($this->shop, $key)])->all(),
@@ -484,7 +570,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                                     <x-ui.input wire:model="address" id="address" />
                                 </x-ui.field>
 
-                                <x-ui.field label="Business category" name="businessCategory" for="businessCategory" class="sm:col-span-2" help="Saving a new category does not change anything by itself — use “Apply category defaults” below.">
+                                <x-ui.field label="Business category" name="businessCategory" for="businessCategory" class="sm:col-span-2" help="Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below.">
                                     <x-ui.select wire:model="businessCategory" id="businessCategory">
                                         <option value="">Not set — every module visible</option>
                                         @foreach (BusinessCategory::cases() as $option)
@@ -581,15 +667,28 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                         </x-slot>
                     @endunless
 
+                    @unless ($shop->planFitsBusiness())
+                        <x-ui.alert variant="warning" title="Plan doesn’t match business type" class="mb-4" data-plan-mismatch>
+                            <p>{{ $shop->plan->adminName() }} is sold to {{ $shop->plan->business_group->label() }}, but this shop is {{ $shop->business_category?->label() ?? 'not set to any business type' }}. Its features, limits and price stay as they are until you move it.</p>
+                        </x-ui.alert>
+                    @endunless
+
                     <form wire:submit="saveSubscription" class="space-y-4">
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <x-ui.field label="Plan" name="planId" for="planId" class="sm:col-span-2">
+                            <x-ui.field label="Plan" name="planId" for="planId" class="sm:col-span-2" help="Universal plans. To put this shop on a business-type plan, use “Move to another plan” below.">
+                                {{-- Keyed so the label follows a server-side change (a move below). --}}
+                                <div wire:key="plan-select-{{ $planId }}">
                                 <x-ui.select wire:model.live="planId" id="planId">
                                     <option value="">No plan</option>
-                                    @foreach ($plans as $plan)
-                                        <option value="{{ $plan->id }}">{{ $plan->name }} — {{ $plan->priceLabel() }} / {{ $plan->intervalLabel() }}{{ $plan->is_active ? '' : ' (inactive)' }}</option>
+                                    @foreach ($plans->groupBy(fn (Plan $plan) => $plan->groupLabel()) as $groupLabel => $groupPlans)
+                                        <optgroup label="{{ $groupLabel }}">
+                                            @foreach ($groupPlans as $plan)
+                                                <option value="{{ $plan->id }}">{{ $plan->name }} — {{ $plan->priceLabel() }} / {{ $plan->intervalLabel() }}{{ $plan->is_active ? '' : ' (inactive)' }}</option>
+                                            @endforeach
+                                        </optgroup>
                                     @endforeach
                                 </x-ui.select>
+                                </div>
                             </x-ui.field>
 
                             <x-ui.field label="Plan Type" name="planType" for="planType">
@@ -641,7 +740,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
 
                         <div class="rounded-lg border border-line p-4" data-custom-price>
                             <p class="text-sm font-medium text-ink">Custom price</p>
-                            <p class="mt-0.5 text-xs text-ink-faint">Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, from the next one, until you clear it.</p>
+                            <p class="mt-0.5 text-xs text-ink-faint">Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet.</p>
                             <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <x-ui.field label="Price (Rs)" name="customPlanPrice" for="customPlanPrice" :help="($chosenPlan = $plans->firstWhere('id', (int) $planId)) ? 'Plan: '.$chosenPlan->priceLabel().' / '.$chosenPlan->intervalLabel() : 'No plan chosen'">
                                     <x-ui.input wire:model="customPlanPrice" id="customPlanPrice" type="number" min="0" step="0.01" placeholder="Plan price" />
@@ -674,6 +773,107 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                         </div>
                     </form>
                 </x-ui.card>
+
+                @if ($governed && auth()->user()?->is_super_admin)
+                    @php
+                        $yesNo = fn (bool $on) => $on ? 'On' : 'Off';
+                        $limitText = fn (?int $value) => $value === null ? 'Unlimited' : number_format($value);
+                    @endphp
+                    <x-ui.card title="Move to another plan" description="For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal." data-plan-move>
+                        @if ($moveReason)
+                            <p class="mb-4 text-sm font-medium text-warning" data-move-reason>{{ $moveReason }}.</p>
+                        @endif
+
+                        @if ($moveCandidates->isEmpty())
+                            <p class="text-sm text-ink-muted" data-move-none>No other plan on this shop’s billing interval is sold to its kind of business.</p>
+                        @else
+                            <div class="space-y-4">
+                                <x-ui.field label="Move to" name="movePlanId" for="movePlanId">
+                                    <div wire:key="move-select-{{ $movePlanId }}">
+                                        <x-ui.select wire:model.live="movePlanId" id="movePlanId">
+                                            <option value="">Choose a plan</option>
+                                            @foreach ($moveCandidates->groupBy(fn (Plan $plan) => $plan->groupLabel()) as $groupLabel => $groupPlans)
+                                                <optgroup label="{{ $groupLabel }}">
+                                                    @foreach ($groupPlans as $plan)
+                                                        <option value="{{ $plan->id }}">{{ $plan->name }} — {{ $plan->priceLabel() }} / {{ $plan->intervalLabel() }}{{ $plan->is_active ? '' : ' (hidden)' }}{{ $moveSuggestion?->id === $plan->id ? ' · suggested' : '' }}</option>
+                                                    @endforeach
+                                                </optgroup>
+                                            @endforeach
+                                        </x-ui.select>
+                                    </div>
+                                </x-ui.field>
+
+                                @if ($movePlan && $moveComparison)
+                                    @if ($moveSuggestion?->id === $movePlan->id)
+                                        <p class="text-xs text-ink-muted" data-move-suggested>Suggested: the closest price among the plans this shop fits without going over a limit or losing a feature.</p>
+                                    @endif
+
+                                    <div class="overflow-x-auto rounded-lg border border-line" data-move-comparison>
+                                        <table class="min-w-full text-sm">
+                                            <thead class="bg-surface-sunken text-left text-xs text-ink-muted">
+                                                <tr>
+                                                    <th class="px-3 py-2 font-medium"></th>
+                                                    <th class="px-3 py-2 font-medium">Now · {{ $shop->plan->adminName() }}</th>
+                                                    <th class="px-3 py-2 font-medium">After · {{ $movePlan->adminName() }}</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-line">
+                                                <tr data-move-row="price">
+                                                    <td class="px-3 py-2 text-ink-muted">Price each {{ $movePlan->intervalLabel() }}</td>
+                                                    <td class="px-3 py-2 text-ink">Rs {{ number_format((float) $moveComparison['price']['now'], 2) }}</td>
+                                                    <td class="px-3 py-2 font-medium text-ink">Rs {{ number_format((float) ($keepPrice ? $moveComparison['price']['kept'] : $moveComparison['price']['plan']), 2) }}{{ $keepPrice ? ' (kept)' : '' }}</td>
+                                                </tr>
+                                                @foreach ($moveComparison['limits'] as $row)
+                                                    <tr data-move-row="{{ $row['key']->value }}">
+                                                        <td class="px-3 py-2 text-ink-muted">{{ $row['key']->label() }}@if ($row['used'] !== null) <span class="text-xs text-ink-faint">· uses {{ number_format($row['used']) }}</span>@endif</td>
+                                                        <td class="px-3 py-2 text-ink">{{ $limitText($row['now']) }}</td>
+                                                        <td @class(['px-3 py-2', 'font-medium text-danger' => $row['used'] !== null && $row['after'] !== null && $row['used'] > $row['after'], 'text-ink' => ! ($row['used'] !== null && $row['after'] !== null && $row['used'] > $row['after'])])>{{ $limitText($row['after']) }}</td>
+                                                    </tr>
+                                                @endforeach
+                                                @foreach ($moveComparison['features'] as $row)
+                                                    <tr data-move-row="{{ $row['key']->value }}">
+                                                        <td class="px-3 py-2 text-ink-muted">{{ $row['key']->label() }}</td>
+                                                        <td class="px-3 py-2 text-ink">{{ $yesNo($row['now']) }}</td>
+                                                        <td @class(['px-3 py-2', 'font-medium text-danger' => $row['now'] && ! $row['after'], 'font-medium text-success' => ! $row['now'] && $row['after'], 'text-ink' => $row['now'] === $row['after']])>{{ $yesNo($row['after']) }}{{ $row['now'] && ! $row['after'] ? ' (loses it)' : '' }}</td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div class="rounded-lg border border-line p-4">
+                                        <x-ui.checkbox wire:model.live="keepPrice" :label="'Keep this shop’s current price (Rs '.number_format((float) $moveComparison['price']['now'], 2).')'" />
+                                        <p class="mt-1 text-xs text-ink-faint">Saved as its custom price. Unticked, it pays {{ $movePlan->name }}’s price, Rs {{ number_format((float) $moveComparison['price']['plan'], 2) }}, from its next renewal{{ $nextChargeDate ? ' on '.$nextChargeDate->format('d M Y') : '' }}.</p>
+                                    </div>
+
+                                    @if ($moveRefusal)
+                                        <x-ui.alert variant="danger" data-move-refusal><p>{{ $moveRefusal }}</p></x-ui.alert>
+                                    @else
+                                        <div class="flex justify-end">
+                                            <x-ui.button type="button" size="sm" wire:click="moveShop" wire:loading.attr="disabled" wire:target="moveShop"
+                                                confirm-title="Move {{ $shop->name }}?"
+                                                confirm-label="Move this shop"
+                                                :confirm="'Move '.$shop->name.' from '.$shop->plan->adminName().' to '.$movePlan->adminName().' now? Its features and limits change straight away. No invoice is made and its current period carries on; from its next renewal'.($nextChargeDate ? ' on '.$nextChargeDate->format('d M Y') : '').' it pays Rs '.number_format((float) ($keepPrice ? $moveComparison['price']['kept'] : $moveComparison['price']['plan']), 2).'.'">
+                                                Move {{ $shop->name }}
+                                            </x-ui.button>
+                                        </div>
+                                    @endif
+                                @endif
+                            </div>
+                        @endif
+
+                        @if ($recentMoves->isNotEmpty())
+                            <div class="mt-5 border-t border-line pt-4" data-move-history>
+                                <p class="text-sm font-medium text-ink">Moves</p>
+                                <ul class="mt-2 space-y-1.5 text-sm text-ink-muted">
+                                    @foreach ($recentMoves as $move)
+                                        <li>{{ $move->created_at->format('d M Y') }}: {{ $move->from_plan_name }} → {{ $move->to_plan_name }}, Rs {{ number_format((float) $move->old_price, 2) }} → Rs {{ number_format((float) $move->new_price, 2) }}{{ $move->kept_price ? ' (price kept)' : '' }}{{ $move->movedBy ? ' · '.$move->movedBy->name : '' }}</li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endif
+                    </x-ui.card>
+                @endif
 
                 @if (in_array($phase, [\App\Enums\BillingPhase::Trial, \App\Enums\BillingPhase::TrialEnded], true))
                     <x-ui.card title="Extend trial" description="Gives this shop more free days, counted from the current trial end, or from now if it has already ended. An unpaid first invoice moves with it.">

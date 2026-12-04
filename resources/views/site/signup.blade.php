@@ -17,7 +17,7 @@
             @endif
 
             <div class="mt-10">
-                <livewire:signup.form :plan="request()->query('plan')" />
+                <livewire:signup.form :plan="request()->query('plan')" :group="request()->query('group')" />
             </div>
         </div>
     </section>

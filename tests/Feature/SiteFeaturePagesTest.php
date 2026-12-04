@@ -458,21 +458,33 @@ class SiteFeaturePagesTest extends TestCase
             $plan->update(['feature_flags' => ['services' => true] + ($plan->feature_flags ?? [])]);
         }
 
-        $this->get('/pricing')->assertOk()
+        // Pricing is per kind of business since the pricing redesign (S3, 2026-12-02): each
+        // group's page lists its own tools, and the counter services line only where it applies.
+        $this->get('/pricing/retail')->assertOk()
             ->assertSee('Counter services (mobile shops)')
-            ->assertDontSee('Services module')
-            ->assertSee('Trade prices, credit limits &amp; dues aging for wholesalers', false)
-            ->assertSee('Sales orders, load sheets, routes &amp; trade schemes for distributors', false)
-            ->assertSee('Delivery charges, courier payouts &amp; RTO returns for online sellers', false)
-            ->assertSee('Appointments, staff commission &amp; memberships for salons, spas &amp; gyms', false)
-            ->assertSee('Job cards with estimates for repair workshops')
-            ->assertSee('Fee vouchers, defaulters &amp; attendance for schools &amp; academies', false)
-            ->assertSee('Batches &amp; teacher fee share for academies', false)
-            ->assertSee('Tables, kitchen tickets, recipes &amp; your own tax rates for restaurants', false)
-            ->assertSee('Production &amp; cake orders for bakeries, per-head quotes for caterers', false)
-            ->assertSee('Is there a separate plan for wholesalers, online sellers, salons, schools or restaurants?')
-            ->assertSee('appointments, job cards and memberships for service businesses')
-            ->assertSee('tables, kitchen tickets and recipes for restaurants');
+            ->assertDontSee('Services module');
+        $this->get('/pricing/food')->assertOk()->assertDontSee('Counter services (mobile shops)')->assertDontSee('Services module');
+
+        $lines = [
+            'wholesale' => ['Trade prices, credit limits &amp; dues aging for wholesalers', 'Sales orders, load sheets, routes &amp; trade schemes for distributors'],
+            'online' => ['Delivery charges, courier payouts &amp; RTO returns for online sellers'],
+            'services' => ['Appointments, staff commission &amp; memberships for salons, spas &amp; gyms', 'Job cards with estimates for repair workshops'],
+            'education' => ['Fee vouchers, defaulters &amp; attendance for schools &amp; academies', 'Batches &amp; teacher fee share for academies'],
+            'food' => ['Tables, kitchen tickets, recipes &amp; your own tax rates for restaurants', 'Production &amp; cake orders for bakeries, per-head quotes for caterers'],
+        ];
+
+        foreach ($lines as $group => $expected) {
+            $page = $this->get('/pricing/'.$group)->assertOk();
+            foreach ($expected as $line) {
+                $page->assertSee($line, false);
+            }
+            foreach (array_diff_key($lines, [$group => true]) as $others) {
+                $page->assertDontSee($others[0], false);
+            }
+        }
+
+        $this->get('/pricing/services')->assertSee('the tools for your kind of business: appointments, staff commission &amp; memberships for salons', false);
+        $this->get('/pricing')->assertDontSee('Is there a separate plan for wholesalers, online sellers, salons, schools or restaurants?');
 
         // The rename is site copy only: the plan data keeps its own label.
         $this->assertSame('Services module', \App\Enums\FeatureKey::Services->label());
@@ -514,7 +526,7 @@ class SiteFeaturePagesTest extends TestCase
         }
         $withPayroll = $plans->slice(1)->pluck('name')->join(', ', ' and ');
 
-        $this->get('/pricing')->assertOk()
+        $this->get('/pricing/retail')->assertOk()
             ->assertSee('Purchase orders are included in every plan.')
             ->assertSee('Payroll is included in '.$withPayroll.'.')
             ->assertSee('On a plan without one, add it as a monthly add-on')
@@ -524,7 +536,7 @@ class SiteFeaturePagesTest extends TestCase
             $plan->update(['feature_flags' => ['purchase_orders' => true, 'payroll' => true] + ($plan->feature_flags ?? [])]);
         }
 
-        $this->get('/pricing')
+        $this->get('/pricing/retail')
             ->assertSee('Purchase orders are included in every plan. Payroll is included in every plan.')
             ->assertDontSee('On a plan without one');
     }

@@ -13,7 +13,8 @@
         ['Is my business data private?', 'Yes. Every business’s records are kept separate from every other, and staff only see the screens you allow.'],
     ];
 
-    $plans = \App\Models\Plan::active()->get(['price']);
+    // Every plan some kind of business can sign up to: its own plans, or the universal ones.
+    $plans = collect(\App\Enums\BusinessGroup::cases())->flatMap(fn ($group) => \App\Models\Plan::availableTo($group))->unique('id')->values();
     $software = [
         '@type' => 'SoftwareApplication',
         'name' => config('branding.name'),

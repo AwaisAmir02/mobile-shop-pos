@@ -76,7 +76,7 @@ class SelfServeSignupTest extends TestCase
     {
         $plan = $this->plan('Growth');
 
-        $this->get('/pricing')->assertSee(route('site.signup', ['plan' => $plan->id]), false);
+        $this->get('/pricing/retail')->assertSee(route('site.signup', ['plan' => $plan->id]), false);
         $this->get(route('site.signup', ['plan' => $plan->id]))->assertOk()->assertSee('Continue');
 
         // The plan's free trial: straight to the dashboard, payment comes later.

@@ -25,7 +25,7 @@ class PlanManagementTest extends TestCase
         $this->assertSame(['Starter', 'Growth', 'Commerce'], Plan::ordered()->pluck('name')->all());
         $this->assertTrue(Plan::where('name', 'Growth')->value('is_featured'));
 
-        $this->get('/pricing')
+        $this->get('/pricing/retail')
             ->assertOk()
             ->assertSeeInOrder(['Starter', 'Rs 2,500', 'Most popular', 'Growth', 'Rs 4,500', 'Commerce', 'Rs 7,500'])
             ->assertSee('/ month')
@@ -43,7 +43,7 @@ class PlanManagementTest extends TestCase
         $this->assertFalse($starter->fresh()->is_active);
 
         auth()->logout();
-        $this->get('/pricing')->assertDontSee('>Starter</h2>', false)->assertSee('>Growth</h2>', false);
+        $this->get('/pricing/retail')->assertDontSee('>Starter</h2>', false)->assertSee('>Growth</h2>', false);
 
         $this->assertSame($starter->id, $shop->fresh()->plan_id);
         $this->actingAs($owner)->get(route('dashboard'))->assertOk();
@@ -76,7 +76,7 @@ class PlanManagementTest extends TestCase
         $this->assertSame(4, $plan->sort_order);
 
         auth()->logout();
-        $this->get('/pricing')->assertSeeInOrder(['Commerce', 'Enterprise', 'Rs 60,000', '/ year', '5,000 products', '25 staff users', 'Unlimited sales', '1 branch', 'WhatsApp ordering', '100 orders a month']);
+        $this->get('/pricing/retail')->assertSeeInOrder(['Commerce', 'Enterprise', 'Rs 60,000', '/ year', '5,000 products', '25 staff users', 'Unlimited sales', '1 branch', 'WhatsApp ordering', '100 orders a month']);
     }
 
     public function test_pricing_lines_show_limits_and_list_only_features_some_plan_sells(): void
@@ -98,7 +98,7 @@ class PlanManagementTest extends TestCase
         $this->assertSame('Unlimited orders', $proLines['WhatsApp ordering']['detail']);
         $this->assertSame('Unlimited posts', $proLines['Facebook & Instagram posting']['detail']);
 
-        $this->get('/pricing')->assertSee('<span class="sr-only">Not included: </span>WhatsApp ordering', false);
+        $this->get('/pricing/retail')->assertSee('<span class="sr-only">Not included: </span>WhatsApp ordering', false);
     }
 
     public function test_plan_form_validation(): void
@@ -136,7 +136,7 @@ class PlanManagementTest extends TestCase
         $this->assertFalse($growth->is_featured);
 
         auth()->logout();
-        $this->get('/pricing')->assertSee('Rs 3,999')->assertDontSee('Most popular')->assertSee('1,234 products')->assertDontSee('Everything in Starter');
+        $this->get('/pricing/retail')->assertSee('Rs 3,999')->assertDontSee('Most popular')->assertSee('1,234 products')->assertDontSee('Everything in Starter');
     }
 
     public function test_plans_can_be_reordered(): void
@@ -150,7 +150,7 @@ class PlanManagementTest extends TestCase
         $this->assertSame([1, 2, 3], Plan::ordered()->pluck('sort_order')->all());
 
         auth()->logout();
-        $this->get('/pricing')->assertSeeInOrder(['Commerce', 'Starter', 'Growth']);
+        $this->get('/pricing/retail')->assertSeeInOrder(['Commerce', 'Starter', 'Growth']);
     }
 
     public function test_a_plan_with_shops_cannot_be_deleted_but_an_unused_one_can(): void
@@ -212,6 +212,6 @@ class PlanManagementTest extends TestCase
     {
         Plan::query()->update(['is_active' => false]);
 
-        $this->get('/pricing')->assertOk()->assertSee('Plans are being updated')->assertSee(route('site.contact'));
+        $this->get('/pricing/retail')->assertOk()->assertSee('Plans are being updated')->assertSee(route('site.contact'));
     }
 }

@@ -52,6 +52,17 @@ class PlanChangeService
             ->all();
     }
 
+    /**
+     * Whether the owner may switch to $plan themselves: only within the group
+     * of the plan they are on. A shop on a universal plan sees universal plans
+     * only; moving it onto a business-type plan is HisabOKitab's decision,
+     * made from the admin move (owner decision D4, 2026-12-02).
+     */
+    public function offers(Shop $shop, Plan $plan): bool
+    {
+        return $plan->business_group === $shop->plan?->business_group;
+    }
+
     /** "Archive 120 products and 2 branches first." — or null when nothing blocks. */
     public function blockerMessage(Shop $shop, Plan $plan): ?string
     {
@@ -74,6 +85,10 @@ class PlanChangeService
 
         if (! $plan->is_active) {
             throw new RuntimeException('This plan is no longer available.');
+        }
+
+        if (! $this->offers($shop, $plan)) {
+            throw new RuntimeException('This plan isn’t available for your shop. Contact us to change it.');
         }
 
         if ($plan->id === $shop->plan_id) {

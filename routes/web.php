@@ -30,7 +30,11 @@ Route::middleware('throttle:site')->group(function () {
         : view('site.industry', ['slug' => $industry, 'page' => \App\Support\SiteIndustries::find($industry)]))
         ->whereIn('industry', \App\Support\SiteIndustries::slugs())
         ->name('site.industry');
+    // /pricing picks a kind of business; /pricing/{group} shows that kind's plans (its own, or the universal ones).
     Route::view('pricing', 'site.pricing')->name('site.pricing');
+    Route::get('pricing/{group}', fn (string $group) => view('site.pricing-group', ['group' => \App\Enums\BusinessGroup::fromSlug($group)]))
+        ->whereIn('group', \App\Enums\BusinessGroup::slugs())
+        ->name('site.pricing.group');
     Route::view('about', 'site.about')->name('site.about');
     Route::view('contact', 'site.contact')->name('site.contact');
     // A route, not a file in public/: the live web root is a separate copy that a deploy doesn't refresh.
@@ -384,6 +388,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('/', 'admin.dashboard')->name('dashboard');
         Volt::route('integrations', 'admin.integrations')->name('integrations');
         Volt::route('plans', 'admin.plans')->name('plans');
+        Volt::route('plan-moves', 'admin.plan-moves')->name('plan-moves');
         Volt::route('addons', 'admin.addons')->name('addons');
         Volt::route('backups', 'admin.backups')->name('backups');
         Route::get('backups/{run}/download', function (\App\Models\BackupRun $run) {

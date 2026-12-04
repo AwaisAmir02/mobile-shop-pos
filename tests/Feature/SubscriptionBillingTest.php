@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Enums\SubscriptionInvoiceStatus;
+use App\Enums\SubscriptionPaymentStatus;
+use App\Services\Billing\PaymentGateways;
 use App\Models\Shop;
 use App\Models\SubscriptionInvoice;
 use App\Models\User;
@@ -176,6 +178,108 @@ class SubscriptionBillingTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
         $service->update($cancelled, ['period_start' => '2026-10-01', 'months' => 1, 'amount' => 1]);
+    }
+
+    /** An unpaid invoice from automatic billing, with its open payment, as the Payments screen lists it. */
+    protected function openInvoice(array $items, float $discount = 0): array
+    {
+        $invoice = $this->record($this->shop(), [
+            'period_start' => '2026-12-04',
+            'amount' => array_sum(array_column($items, 'amount')),
+            'discount' => $discount,
+            'items' => $items,
+        ]);
+
+        return [$invoice, app(PaymentGateways::class)->current()->start($invoice)];
+    }
+
+    protected function editAsAdmin(SubscriptionInvoice $invoice, string $amount, string $discount = '0')
+    {
+        $this->actingAs($this->superAdmin());
+
+        return Livewire::test('admin.shops.billing', ['shopId' => $invoice->shop_id])
+            ->call('openEdit', $invoice->id)
+            ->set('amount', $amount)
+            ->set('discount', $discount)
+            ->call('save')
+            ->assertHasNoErrors();
+    }
+
+    public function test_editing_a_one_line_invoice_updates_its_line_and_its_open_payment(): void
+    {
+        [$invoice, $payment] = $this->openInvoice([['kind' => 'plan', 'label' => 'Starter plan, 04 Dec – 03 Jan 2027', 'amount' => 4500.0]]);
+
+        $this->editAsAdmin($invoice, '5000', '200')
+            ->assertDispatched('toast', type: 'success', message: 'Billing record updated.')
+            ->assertDontSeeHtml('data-lines-disagree');
+
+        $invoice->refresh();
+        $this->assertEquals([['kind' => 'plan', 'label' => 'Starter plan, 04 Dec – 03 Jan 2027', 'amount' => 5000]], $invoice->items, 'The printed line follows the amount and keeps its label.');
+        $this->assertSame('4800.00', $invoice->total);
+        $this->assertFalse($invoice->linesDisagree());
+        $this->assertSame('4800.00', $payment->fresh()->amount, 'The payment the shop is asked for is the new total.');
+    }
+
+    public function test_editing_a_several_line_invoice_updates_the_payment_leaves_the_lines_and_warns(): void
+    {
+        $lines = [
+            ['kind' => 'plan', 'label' => 'Starter plan, 04 Dec – 03 Jan 2027', 'amount' => 4500.0],
+            ['kind' => 'addon', 'label' => 'Extra branch, 04 Dec – 03 Jan 2027', 'amount' => 1000.0, 'shop_addon_id' => 7],
+        ];
+        [$invoice, $payment] = $this->openInvoice($lines);
+
+        $this->editAsAdmin($invoice, '6000')
+            ->assertDispatched('toast', type: 'error', message: 'Billing record updated, but its 2 itemised lines still add up to Rs 5,500.00, not the new amount of Rs 6,000.00. The invoice PDF shows those lines.')
+            ->assertSeeHtml('data-lines-disagree')
+            ->assertSee('Itemised lines add up to Rs 5,500.00');
+
+        $invoice->refresh();
+        $this->assertEquals($lines, $invoice->items);
+        $this->assertSame('6000.00', $invoice->total);
+        $this->assertTrue($invoice->linesDisagree());
+        $this->assertSame('6000.00', $payment->fresh()->amount);
+    }
+
+    public function test_editing_a_hand_typed_record_keeps_it_one_line_and_syncs_its_payment(): void
+    {
+        $invoice = $this->record($this->shop(), ['amount' => 1000]);
+        $payment = app(PaymentGateways::class)->current()->start($invoice);
+
+        $this->editAsAdmin($invoice, '1500')->assertDispatched('toast', type: 'success');
+
+        $this->assertNull($invoice->fresh()->items);
+        $this->assertSame(1500.0, $invoice->fresh()->lines()[0]['amount']);
+        $this->assertSame('1500.00', $payment->fresh()->amount);
+    }
+
+    public function test_a_confirmed_payment_keeps_the_amount_that_was_paid(): void
+    {
+        [$invoice, $payment] = $this->openInvoice([['kind' => 'plan', 'label' => 'Starter plan', 'amount' => 4500.0]]);
+        $payment->update(['status' => SubscriptionPaymentStatus::Confirmed]);
+
+        app(SubscriptionBillingService::class)->update($invoice, ['period_start' => '2026-12-04', 'months' => 1, 'amount' => 5000]);
+
+        $this->assertSame('4500.00', $payment->fresh()->amount);
+    }
+
+    public function test_a_cancelled_invoice_is_still_refused_from_the_billing_tab_and_nothing_changes(): void
+    {
+        [$invoice, $payment] = $this->openInvoice([['kind' => 'plan', 'label' => 'Starter plan', 'amount' => 4500.0]]);
+        $this->actingAs($this->superAdmin());
+        $component = Livewire::test('admin.shops.billing', ['shopId' => $invoice->shop_id])->call('openEdit', $invoice->id);
+
+        // Cancelled in another tab while the edit form is open.
+        app(SubscriptionBillingService::class)->cancel($invoice, 'Duplicate');
+
+        $component->set('amount', '5000')->call('save')->assertDispatched('toast', type: 'error', message: 'A cancelled invoice cannot be edited.');
+        Livewire::test('admin.shops.billing', ['shopId' => $invoice->shop_id])->call('openEdit', $invoice->id)
+            ->assertDispatched('toast', type: 'error', message: 'A cancelled invoice cannot be edited.')
+            ->assertSet('editingId', null);
+
+        $invoice->refresh();
+        $this->assertSame('4500.00', $invoice->amount);
+        $this->assertEquals(4500, $invoice->items[0]['amount']);
+        $this->assertSame('4500.00', $payment->fresh()->amount);
     }
 
     public function test_a_cancelled_invoice_cannot_change_status(): void

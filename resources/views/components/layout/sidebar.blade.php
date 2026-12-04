@@ -6,6 +6,7 @@
         ? [
             ['label' => 'Shops', 'route' => 'admin.dashboard', 'icon' => 'building', 'active' => ['admin.dashboard', 'admin.shops.*']],
             ['label' => 'Plans', 'route' => 'admin.plans', 'icon' => 'banknote', 'active' => ['admin.plans', 'admin.plans.*']],
+            ['label' => 'Plan Moves', 'route' => 'admin.plan-moves', 'icon' => 'clipboard', 'active' => ['admin.plan-moves']],
             ['label' => 'Add-ons', 'route' => 'admin.addons', 'icon' => 'sparkles', 'active' => ['admin.addons', 'admin.addons.*']],
             ['label' => 'Payments', 'route' => 'admin.payments', 'icon' => 'wallet', 'active' => ['admin.payments', 'admin.payments.*']],
             ['label' => 'Payment Accounts', 'route' => 'admin.payment-accounts', 'icon' => 'banknote', 'active' => ['admin.payment-accounts']],

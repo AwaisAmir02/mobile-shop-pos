@@ -70,14 +70,14 @@
 
     <table class="totals">
         @if ($p['discount'] > 0)
-        <tr><td>Concession</td><td class="amount">− Rs {{ number_format($p['discount'], 0) }}</td></tr>
+        <tr><td>Concession</td><td class="amount">- Rs {{ number_format($p['discount'], 0) }}</td></tr>
         @endif
         <tr><td>This voucher</td><td class="amount">Rs {{ number_format($p['total'], 0) }}</td></tr>
         @if ($p['paid'] > 0)
-        <tr><td>Paid on it</td><td class="amount">− Rs {{ number_format($p['paid'], 0) }}</td></tr>
+        <tr><td>Paid on it</td><td class="amount">- Rs {{ number_format($p['paid'], 0) }}</td></tr>
         @endif
         @if (abs($p['previous']) >= 0.01)
-        <tr><td>{{ $p['previous'] > 0 ? 'Previous dues' : 'Advance with the school' }}</td><td class="amount">{{ $p['previous'] > 0 ? '' : '− ' }}Rs {{ number_format(abs($p['previous']), 0) }}</td></tr>
+        <tr><td>{{ $p['previous'] > 0 ? 'Previous dues' : 'Advance with the school' }}</td><td class="amount">{{ $p['previous'] > 0 ? '' : '- ' }}Rs {{ number_format(abs($p['previous']), 0) }}</td></tr>
         @endif
         <tr class="payable"><td>Total payable</td><td class="amount">Rs {{ number_format($p['payable'], 0) }}</td></tr>
     </table>

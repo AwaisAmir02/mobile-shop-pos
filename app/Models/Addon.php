@@ -62,6 +62,17 @@ class Addon extends Model
             : $this->featuresLabel().' switched on';
     }
 
+    /**
+     * Whether to offer it to $shop (pricing redesign D8): a feature unlock
+     * whose every feature is outside the shop's kind of business (Shop::groupUses)
+     * would switch on something it never uses, so it isn't. Packs always are.
+     */
+    public function suits(Shop $shop): bool
+    {
+        return $this->kind !== AddonKind::FeatureUnlock
+            || collect($this->feature_keys)->contains(fn (FeatureKey $feature) => $shop->groupUses($feature));
+    }
+
     /** "WhatsApp ordering & WhatsApp messaging" for a bundle. */
     public function featuresLabel(): string
     {

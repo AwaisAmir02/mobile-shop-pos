@@ -42,6 +42,75 @@ enum BusinessGroup: string
         };
     }
 
+    /** The group's part of its pricing page URL (/pricing/services) and of signup links (?group=services). */
+    public function slug(): string
+    {
+        return $this === self::ServiceTrades ? 'services' : $this->value;
+    }
+
+    public static function fromSlug(?string $slug): ?self
+    {
+        return collect(self::cases())->first(fn (self $group) => $group->slug() === $slug);
+    }
+
+    /** @return list<string> */
+    public static function slugs(): array
+    {
+        return array_map(fn (self $group) => $group->slug(), self::cases());
+    }
+
+    /**
+     * The plan features a plan sold to this group can include (owner, 2026-12-02).
+     * A group plan stores only these (Plan::saving), so a feature outside the
+     * list is never switched by the plan: a shop moved onto it keeps its own
+     * switch for that feature. Universal plans (no group) offer every one.
+     *
+     * @return list<FeatureKey> in FeatureKey::planCases() order
+     */
+    public function planFeatures(): array
+    {
+        $own = match ($this) {
+            self::Retail => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers, FeatureKey::Services],
+            self::Wholesale => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering],
+            self::Online, self::Food => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers],
+            self::ServiceTrades => [FeatureKey::Barcode, FeatureKey::PurchaseOrders],
+            self::Education => [FeatureKey::ResultAlerts],
+        };
+
+        $features = [...self::UNIVERSAL_PLAN_FEATURES, ...$own];
+
+        return array_values(array_filter(FeatureKey::planCases(), fn (FeatureKey $feature) => in_array($feature, $features, true)));
+    }
+
+    /** Plan features every group's plans can include. */
+    public const UNIVERSAL_PLAN_FEATURES = [FeatureKey::WhatsAppMessaging, FeatureKey::Social, FeatureKey::Ads, FeatureKey::Import, FeatureKey::Branding, FeatureKey::Payroll];
+
+    /**
+     * The limits a plan sold to this group sets: the core limits, less any
+     * this group's usage never counts (a food business's bills aren't counted
+     * as sales: Entitlements::usage), plus those paired with its features.
+     *
+     * @return list<LimitKey> in LimitKey::cases() order
+     */
+    public function planLimits(): array
+    {
+        $paired = array_filter(array_map(fn (FeatureKey $feature) => $feature->limit(), $this->planFeatures()));
+
+        return array_values(array_filter(LimitKey::cases(), fn (LimitKey $key) => ($key->feature() === null || in_array($key, $paired, true))
+            && ! in_array($key, $this->uncountedLimits(), true)));
+    }
+
+    /**
+     * Limits whose usage this group never counts, so a plan can't meaningfully
+     * set them: a food business's bills and platform orders (Entitlements::usage).
+     *
+     * @return list<LimitKey>
+     */
+    public function uncountedLimits(): array
+    {
+        return $this === self::Food ? [LimitKey::SalesPerMonth, LimitKey::OnlineOrdersPerMonth] : [];
+    }
+
     /** @return list<BusinessCategory> the sub-types offered at signup, in display order */
     public function signupCases(): array
     {

@@ -48,13 +48,24 @@ class FeeVoucherPdfService
     /** @param  Collection<int, FeeVoucher>  $vouchers */
     public function renderMany(Collection $vouchers): string
     {
+        return Pdf::loadView('pdf.fee-voucher', $this->viewData($vouchers))->setPaper('a4')->output();
+    }
+
+    /**
+     * What the pdf.fee-voucher view is given, so the printed rows can be checked as HTML.
+     *
+     * @param  Collection<int, FeeVoucher>  $vouchers
+     * @return array{shop: Shop, pages: array<int, array<string, mixed>>}
+     */
+    public function viewData(Collection $vouchers): array
+    {
         $vouchers = $vouchers->take(self::MAX_PER_FILE);
         $shop = Shop::findOrFail($vouchers->first()->shop_id);
 
-        return Pdf::loadView('pdf.fee-voucher', [
+        return [
             'shop' => $shop,
             'pages' => $vouchers->map(fn (FeeVoucher $voucher) => $this->page($voucher, $shop))->all(),
-        ])->setPaper('a4')->output();
+        ];
     }
 
     /** @return array<string, mixed> what one voucher's page shows */

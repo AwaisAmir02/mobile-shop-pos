@@ -2,16 +2,19 @@
 
 namespace App\Models;
 
+use App\Enums\BusinessGroup;
 use App\Enums\FeatureKey;
 use App\Enums\LimitKey;
 use App\Enums\PlanType;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Plan extends Model
 {
     protected $fillable = [
+        'business_group',
         'name',
         'tagline',
         'price',
@@ -28,6 +31,7 @@ class Plan extends Model
     protected function casts(): array
     {
         return [
+            'business_group' => BusinessGroup::class,
             'price' => 'decimal:2',
             'billing_interval' => PlanType::class,
             'trial_days' => 'integer',
@@ -40,9 +44,91 @@ class Plan extends Model
         ];
     }
 
+    /**
+     * A group plan keeps only its group's features and limits, whoever saves
+     * it, so it can never switch a feature outside its group: a shop moved
+     * onto it keeps its own switch for those (owner decision D2, 2026-12-02).
+     * A universal plan (no group) is saved exactly as given.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $plan) {
+            if ($plan->business_group === null) {
+                return;
+            }
+
+            $features = array_column($plan->featureCases(), 'value');
+            $limits = array_column($plan->limitCases(), 'value');
+
+            $plan->feature_flags = array_intersect_key($plan->feature_flags ?? [], array_flip($features));
+            $plan->limits = array_intersect_key($plan->limits ?? [], array_flip($limits));
+        });
+    }
+
     public function shops(): HasMany
     {
         return $this->hasMany(Shop::class);
+    }
+
+    /** Plans sold to $group, or the universal ones for null. */
+    public function scopeForGroup(Builder $query, ?BusinessGroup $group): Builder
+    {
+        return $group === null ? $query->whereNull('business_group') : $query->where('business_group', $group->value);
+    }
+
+    /**
+     * The active plans a business in $group can sign up to: its group's own
+     * plans when it has any active, otherwise the universal plans (owner
+     * decision D3). Null (a group not yet chosen) gets the universal plans.
+     *
+     * @return Collection<int, self>
+     */
+    public static function availableTo(?BusinessGroup $group)
+    {
+        if ($group !== null) {
+            $own = self::active()->forGroup($group)->ordered()->get();
+
+            if ($own->isNotEmpty()) {
+                return $own;
+            }
+        }
+
+        return self::active()->forGroup(null)->ordered()->get();
+    }
+
+    public function isUniversal(): bool
+    {
+        return $this->business_group === null;
+    }
+
+    /** "Universal" or the group's label, for admin screens where names repeat across groups. */
+    public function groupLabel(): string
+    {
+        return $this->business_group?->label() ?? 'Universal';
+    }
+
+    /** "Business · Schools & academies": plan names may repeat across groups, so admin screens say both. */
+    public function adminName(): string
+    {
+        return $this->name.' · '.$this->groupLabel();
+    }
+
+    /**
+     * The features this plan can include: its group's, or every plan feature.
+     * $audience narrows a universal plan to what one group uses, for showing it
+     * to that group; it never changes what the plan switches on.
+     *
+     * @return array<int, FeatureKey>
+     */
+    public function featureCases(?BusinessGroup $audience = null): array
+    {
+        return ($this->business_group ?? $audience)?->planFeatures() ?? FeatureKey::planCases();
+    }
+
+    /** @return array<int, LimitKey> the limits this plan sets: its group's, or every limit ($audience as featureCases) */
+    public function limitCases(?BusinessGroup $audience = null): array
+    {
+        return ($this->business_group ?? $audience)?->planLimits() ?? LimitKey::cases();
     }
 
     public function scopeActive(Builder $query): Builder
@@ -100,15 +186,20 @@ class Plan extends Model
      * core limits first, then the features it includes (with their limit
      * when they have one), then the offered ones it doesn't.
      *
-     * @param  array<int, FeatureKey>|null  $offered  features to show as "not included" when missing; null shows every plan feature
+     * @param  array<int, FeatureKey>|null  $offered  features to show as "not included" when missing; null shows every feature the plan can include
+     * @param  BusinessGroup|null  $audience  the group a universal plan is shown to, so it lists only what that group uses
      * @return array<int, array{label: string, detail: ?string, included: bool}>
      */
-    public function pricingLines(?array $offered = null): array
+    public function pricingLines(?array $offered = null, ?BusinessGroup $audience = null): array
     {
-        $lines = array_map(fn (LimitKey $key) => ['label' => $key->amountLabel($this->limitFor($key)), 'detail' => null, 'included' => true], LimitKey::core());
+        // A group plan lists only its group's limits and features (universal plans: all of them, unless shown to one group).
+        $limitCases = $this->limitCases($audience);
+        $core = array_values(array_filter(LimitKey::core(), fn (LimitKey $key) => in_array($key, $limitCases, true)));
+        $lines = array_map(fn (LimitKey $key) => ['label' => $key->amountLabel($this->limitFor($key)), 'detail' => null, 'included' => true], $core);
         $missing = [];
+        $features = $this->featureCases($audience);
 
-        foreach (FeatureKey::pricingOrder() as $feature) {
+        foreach (array_filter(FeatureKey::pricingOrder(), fn (FeatureKey $feature) => in_array($feature, $features, true)) as $feature) {
             $included = $this->includes($feature);
 
             if (! $included && $offered !== null && ! in_array($feature, $offered, true)) {

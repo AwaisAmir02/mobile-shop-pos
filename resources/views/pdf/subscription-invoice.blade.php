@@ -153,10 +153,13 @@
                         <td>Subtotal</td>
                         <td class="text-right">Rs {{ number_format($invoice->amount, 2) }}</td>
                     </tr>
-                    <tr>
-                        <td>Discount</td>
-                        <td class="text-right">− Rs {{ number_format($invoice->discount, 2) }}</td>
-                    </tr>
+                    {{-- Only a real discount; "-" not "−", which the PDF font prints as "?". --}}
+                    @if ((float) $invoice->discount > 0)
+                        <tr>
+                            <td>Discount</td>
+                            <td class="text-right">- Rs {{ number_format($invoice->discount, 2) }}</td>
+                        </tr>
+                    @endif
                     <tr class="grand">
                         <td>Total</td>
                         <td class="text-right">Rs {{ number_format($invoice->total, 2) }}</td>

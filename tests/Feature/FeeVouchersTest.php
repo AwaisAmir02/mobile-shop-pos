@@ -256,6 +256,37 @@ class FeeVouchersTest extends TestCase
         $this->assertSame((new SalesReport('2026-11-01', '2026-11-30'))->totalRevenue(), $report->totals()['revenue']);
     }
 
+    protected function voucherHtml(FeeVoucher $voucher): string
+    {
+        return view('pdf.fee-voucher', app(FeeVoucherPdfService::class)->viewData(collect([$voucher])))->render();
+    }
+
+    public function test_the_printed_voucher_has_no_concession_paid_or_previous_rows_when_they_are_zero(): void
+    {
+        $this->issue();
+        $html = $this->voucherHtml($this->voucherOf($this->khan));
+
+        $this->assertStringNotContainsString('<td>Concession</td>', $html);
+        $this->assertStringNotContainsString('<td>Paid on it</td>', $html);
+        $this->assertStringNotContainsString('Previous dues', $html);
+        $this->assertStringNotContainsString('Advance with the school', $html);
+        $this->assertStringContainsString('<td>Total payable</td>', $html);
+    }
+
+    public function test_the_printed_voucher_shows_a_concession_and_payment_with_a_minus_the_pdf_font_can_print(): void
+    {
+        $this->issue();
+        // A concession on an unpaid voucher reissues it with the concession on the voucher as a whole.
+        $voucher = FeeVouchers::addCharge($this->khan, FeeChargeKind::Concession, 500, 'Hardship', null, null, $this->owner->id, $this->voucherOf($this->khan))['voucher'];
+        CustomerPayments::receiveAtCounter($this->khan, 1000, 'cash', null, $this->owner->id);
+
+        $html = $this->voucherHtml($voucher->fresh());
+
+        $this->assertMatchesRegularExpression('#<td>Concession</td><td class="amount">- Rs 500</td>#', $html);
+        $this->assertMatchesRegularExpression('#<td>Paid on it</td><td class="amount">- Rs 1,000</td>#', $html);
+        $this->assertStringNotContainsString('−', $html, 'U+2212 prints as "?" in the PDF.');
+    }
+
     public function test_the_screens_and_the_printed_voucher(): void
     {
         $this->issue();

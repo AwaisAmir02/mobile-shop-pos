@@ -34,6 +34,11 @@ class AddonService
             throw new RuntimeException('Add-ons are available once your shop is on a plan.');
         }
 
+        // Pricing redesign D8: not offered when it only switches on what this kind of business never uses.
+        if (! $addon->suits($shop)) {
+            throw new RuntimeException('This add-on isn’t available for your kind of business.');
+        }
+
         if ($this->cycle->enabled($shop)) {
             return $this->purchaseWithPlan($shop, $addon, $userId);
         }

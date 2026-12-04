@@ -473,22 +473,62 @@ class BillingCycle
         }
     }
 
+    /**
+     * After the shop's price changes (the admin sets or clears its custom
+     * price), the plan line of its open plan invoice is charged at the new
+     * price, so the invoice already waiting for payment is not left at the
+     * old one. Nothing changes once the owner has submitted a slip for it:
+     * they paid against that amount, so the admin is told instead.
+     * Returns the invoice re-priced, or null when there was nothing to change.
+     *
+     * @throws RuntimeException when the open payment is awaiting review
+     */
+    public function repriceOpenInvoice(Shop $shop): ?SubscriptionInvoice
+    {
+        return DB::transaction(function () use ($shop) {
+            $payment = SubscriptionPayment::where('shop_id', $shop->id)->open()->latest('id')->lockForUpdate()->first();
+            $invoice = $payment?->invoice;
+
+            if (! $invoice || $invoice->isCancelled() || $invoice->isPaid() || ! $invoice->items) {
+                return null;
+            }
+
+            $items = $invoice->items;
+            $index = collect($items)->search(fn (array $line) => ($line['kind'] ?? null) === 'plan');
+            $price = Shop::with('plan')->findOrFail($shop->id)->planPrice();
+
+            if ($index === false || $price === null || round((float) $items[$index]['amount'], 2) === round($price, 2)) {
+                return null;
+            }
+
+            if ($payment->isAwaitingReview()) {
+                throw new RuntimeException('Invoice '.$invoice->invoice_number.' was not changed: the shop has already submitted a payment for it at Rs '.number_format((float) $invoice->total, 2).'. Confirm or reject that payment first.');
+            }
+
+            $items[$index]['amount'] = round($price, 2);
+            $this->replaceLines($invoice, $items);
+
+            return $invoice->fresh();
+        });
+    }
+
     /** Adds lines to an unpaid invoice and its open payment, which then asks for the new total. */
     protected function appendLines(SubscriptionInvoice $invoice, array $lines): void
     {
-        $items = array_merge($invoice->lines(), $lines);
+        $this->replaceLines($invoice, array_merge($invoice->lines(), $lines));
+    }
 
+    /** Sets an unpaid invoice's lines and its amount to their sum; update() moves its open payment to the new total. */
+    protected function replaceLines(SubscriptionInvoice $invoice, array $items): void
+    {
         $this->billing->update($invoice, [
             'period_start' => $invoice->period_start->toDateString(),
             'months' => $invoice->months,
             'amount' => $this->total($items),
             'discount' => (float) $invoice->discount,
             'notes' => $invoice->notes,
+            'items' => $items,
         ]);
-
-        $invoice->update(['items' => $items]);
-
-        SubscriptionPayment::where('subscription_invoice_id', $invoice->id)->open()->update(['amount' => $invoice->fresh()->total]);
     }
 
     /** Moves an unpaid invoice's period to start on $start, keeping its lines' dates in step. */

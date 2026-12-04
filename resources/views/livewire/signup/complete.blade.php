@@ -24,7 +24,7 @@ new class extends Component
     public string $ownerName = '';
     public string $phone = '';
 
-    public function mount(?string $plan = null): void
+    public function mount(?string $plan = null, ?string $group = null): void
     {
         $pending = session(SocialLoginController::PENDING_KEY);
 
@@ -36,9 +36,7 @@ new class extends Component
 
         $this->ownerName = $pending['name'];
 
-        $plans = Plan::active()->ordered()->get();
-        $chosen = $plans->firstWhere('id', (int) $plan) ?? $plans->firstWhere('is_featured', true) ?? $plans->first();
-        $this->planId = $chosen ? (string) $chosen->id : '';
+        $this->startFrom($plan, $group);
     }
 
     protected function ip(): string
@@ -60,7 +58,7 @@ new class extends Component
         $this->ownerName = trim($this->ownerName);
 
         $this->validate([
-            'planId' => ['required', 'integer', fn ($attribute, $value, $fail) => Plan::active()->whereKey($value)->exists() ? null : $fail('Please choose an available plan.')],
+            'planId' => $this->planRules(),
             'shopName' => ['required', 'string', 'min:2', 'max:120'],
             'businessCategory' => $this->businessCategoryRules(),
             'ownerName' => ['required', 'string', 'min:2', 'max:120'],
@@ -80,7 +78,7 @@ new class extends Component
 
         $user = DB::transaction(function () use ($payments, $pending) {
             [, $user] = $payments->register(
-                Plan::active()->findOrFail((int) $this->planId),
+                $this->planOnOfferFor((int) $this->planId, $this->businessCategory),
                 ['name' => $this->shopName, 'phone' => '+'.PhoneNumber::normalize($this->phone), 'email' => $pending['email'], 'business_category' => $this->businessCategory, 'business_addons' => $this->chosenBusinessAddons()],
                 ['name' => $this->ownerName, 'email' => $pending['email']],
                 emailVerified: true,
@@ -112,7 +110,8 @@ new class extends Component
         $pending = session(SocialLoginController::PENDING_KEY);
 
         return [
-            'plans' => Plan::active()->ordered()->get(),
+            'plans' => $this->plansOnOffer(),
+            'pickedGroup' => $this->pickedGroup(),
             'email' => $pending['email'] ?? '',
             'providerLabel' => isset($pending['provider']) ? SocialProvider::from($pending['provider'])->label() : '',
         ];
@@ -123,14 +122,24 @@ new class extends Component
     <form wire:submit="submit" class="space-y-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-brand-950/5 sm:p-8 lg:col-span-3" novalidate>
         <p class="rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Signed in with {{ $providerLabel }} as <span class="font-semibold">{{ $email }}</span>.</p>
 
-        <x-signup.plan-picker :plans="$plans" :selected="$planId" legend="1. Choose your plan" />
+        <div class="space-y-3">
+            <p class="text-sm font-semibold text-ink">1. Your business</p>
+            <x-signup.business-picker :group="$businessGroup" :category="$businessCategory" :addons="$businessAddons" />
+        </div>
+
+        @if ($businessGroup === '')
+            <p class="rounded-xl bg-surface-sunken p-4 text-sm text-ink-muted" data-plans-waiting>2. Choose your kind of business above to see its plans.</p>
+        @elseif ($plans->isEmpty())
+            <p class="rounded-xl bg-warning-soft p-4 text-sm text-warning">Plans are being updated. <a href="{{ route('site.contact') }}" class="font-semibold underline">Contact us</a> and we’ll set your shop up.</p>
+        @else
+            <x-signup.plan-picker :plans="$plans" :selected="$planId" legend="2. Choose your plan" />
+        @endif
 
         <fieldset class="space-y-4">
-            <legend class="text-sm font-semibold text-slate-900">2. Your shop</legend>
+            <legend class="text-sm font-semibold text-slate-900">3. Your shop</legend>
             <x-ui.field label="Shop name" name="shopName" for="shopName">
                 <x-ui.input wire:model="shopName" id="shopName" autocomplete="organization" maxlength="120" required />
             </x-ui.field>
-            <x-signup.business-picker :group="$businessGroup" :category="$businessCategory" :addons="$businessAddons" />
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <x-ui.field label="Your name" name="ownerName" for="ownerName">
                     <x-ui.input wire:model="ownerName" id="ownerName" autocomplete="name" maxlength="120" required />
@@ -149,5 +158,5 @@ new class extends Component
         </button>
     </form>
 
-    <x-signup.plan-summary :plan="$plans->firstWhere('id', (int) $planId)" />
+    <x-signup.plan-summary :plan="$plans->firstWhere('id', (int) $planId)" :group="$pickedGroup" />
 </div>

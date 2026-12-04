@@ -78,6 +78,26 @@ class SubscriptionInvoicePdfTest extends TestCase
         $this->assertStringContainsString('Rs 1,300.00', $html);
     }
 
+    public function test_an_invoice_without_a_discount_has_no_discount_row(): void
+    {
+        foreach ([0, null] as $discount) {
+            $html = $this->html($this->record($this->shop(), ['discount' => $discount]));
+
+            $this->assertStringNotContainsString('Discount', $html);
+            $this->assertStringContainsString('Subtotal', $html);
+            $this->assertStringContainsString('Rs 1,500.00', $html);
+        }
+    }
+
+    public function test_an_invoice_with_a_discount_shows_it_with_a_minus_the_pdf_font_can_print(): void
+    {
+        $html = $this->html($this->record($this->shop(), ['amount' => 5000, 'discount' => 500]));
+
+        $this->assertMatchesRegularExpression('#<td>Discount</td>\s*<td class="text-right">- Rs 500.00</td>#', $html);
+        $this->assertStringNotContainsString('−', $html, 'U+2212 prints as "?" in the PDF.');
+        $this->assertStringContainsString('Rs 4,500.00', $html);
+    }
+
     public function test_the_invoice_shows_the_period_and_plan(): void
     {
         $invoice = $this->record($this->shop(['plan_type' => 'yearly']));

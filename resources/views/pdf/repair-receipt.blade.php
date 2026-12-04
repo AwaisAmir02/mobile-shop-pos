@@ -100,7 +100,7 @@
         @if ((float) $repair->discount > 0)
             <tr>
                 <td class="label">Discount</td>
-                <td class="value">− Rs {{ number_format($repair->discount, 2) }}</td>
+                <td class="value">- Rs {{ number_format($repair->discount, 2) }}</td>
             </tr>
         @endif
         <tr class="amount-row">

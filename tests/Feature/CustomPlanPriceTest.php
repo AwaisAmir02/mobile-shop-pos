@@ -179,6 +179,127 @@ class CustomPlanPriceTest extends TestCase
         $this->actingAs($owner)->get(route('billing.index'))->assertOk()->assertSee('Rs 3,000 / month');
     }
 
+    /** Self-serve signup on Starter: the first-payment invoice is opened at signup, at the plan's listed price. */
+    protected function signedUpShop(Plan $plan): Shop
+    {
+        [$shop] = app(SubscriptionPaymentService::class)->register(
+            $plan,
+            ['name' => 'Techlinks', 'phone' => '+923001234567', 'email' => 'tl@example.pk'],
+            ['name' => 'Ali Raza', 'email' => 'tl@example.pk', 'password' => 'secret-pass-1'],
+            emailVerified: true,
+        );
+
+        return $shop->fresh();
+    }
+
+    /** The live case (HOK-2026-0003): signup invoice open at Rs 4,500, then the admin agrees Rs 5,000. */
+    public function test_setting_a_custom_price_reprices_the_signup_invoice_still_waiting_for_payment(): void
+    {
+        $shop = $this->signedUpShop($this->plan());
+        $invoice = SubscriptionInvoice::where('shop_id', $shop->id)->sole();
+        $this->assertSame('4500.00', $invoice->total);
+        $this->actingAs($this->admin());
+
+        Livewire::test('admin.shops.show', ['shop' => $shop])
+            ->set('customPlanPrice', '5000')
+            ->call('saveSubscription')
+            ->assertHasNoErrors()
+            ->assertDispatched('toast', type: 'success', message: 'Subscription updated. Invoice '.$invoice->invoice_number.' is now Rs 5,000.00.')
+            ->assertDispatched('billing-records-changed');
+
+        $invoice->refresh();
+        $this->assertSame('5000.00', $invoice->amount);
+        $this->assertSame('5000.00', $invoice->total);
+        $this->assertSame(5000.0, (float) $invoice->items[0]['amount']);
+        $this->assertSame('plan', $invoice->items[0]['kind']);
+        $this->assertStringStartsWith('Starter plan, ', $invoice->items[0]['label'], 'The line keeps its label; only the price changes.');
+        $this->assertSame('5000.00', SubscriptionPayment::where('subscription_invoice_id', $invoice->id)->sole()->amount, 'The payment the shop is asked for follows the invoice.');
+        $this->assertSame(1, SubscriptionInvoice::where('shop_id', $shop->id)->count());
+    }
+
+    public function test_an_open_renewal_is_repriced_and_clearing_the_price_puts_it_back_but_paid_invoices_never_change(): void
+    {
+        $shop = $this->paidShop($this->plan());
+        $paid = app(\App\Services\SubscriptionBillingService::class)->create($shop, ['period_start' => '2026-11-01', 'months' => 1, 'amount' => 4500], null, '2026-11-01');
+        $open = $this->renewalInvoice($shop);
+        $this->actingAs($this->admin());
+
+        Livewire::test('admin.shops.show', ['shop' => $shop->fresh()])->set('customPlanPrice', '3000')->call('saveSubscription')->assertHasNoErrors();
+        $this->assertSame('3000.00', $open->fresh()->total);
+
+        Livewire::test('admin.shops.show', ['shop' => $shop->fresh()])->set('customPlanPrice', '')->call('saveSubscription')->assertHasNoErrors();
+        $this->assertSame('4500.00', $open->fresh()->total, 'Cleared, the open invoice is back at the plan price.');
+
+        $this->assertSame('4500.00', $paid->fresh()->total);
+        $this->assertTrue($paid->fresh()->isPaid());
+    }
+
+    public function test_saving_the_form_without_changing_the_price_leaves_the_open_invoice_alone(): void
+    {
+        $shop = $this->signedUpShop($this->plan());
+        $invoice = SubscriptionInvoice::where('shop_id', $shop->id)->sole();
+        $invoice->update(['amount' => 4000, 'total' => 4000]); // a hand-made correction the admin made earlier
+        $this->actingAs($this->admin());
+
+        Livewire::test('admin.shops.show', ['shop' => $shop])->call('saveSubscription')->assertHasNoErrors()->assertNotDispatched('billing-records-changed');
+
+        $this->assertSame('4000.00', $invoice->fresh()->total);
+    }
+
+    public function test_an_invoice_the_shop_has_already_sent_a_payment_for_is_not_repriced_and_the_admin_is_told(): void
+    {
+        $shop = $this->signedUpShop($this->plan());
+        $payment = SubscriptionPayment::where('shop_id', $shop->id)->sole();
+        app(SubscriptionPaymentService::class)->submitProof($payment, 'TRX-123', null);
+        $this->actingAs($this->admin());
+
+        Livewire::test('admin.shops.show', ['shop' => $shop])
+            ->set('customPlanPrice', '5000')
+            ->call('saveSubscription')
+            ->assertHasNoErrors()
+            ->assertDispatched('toast', type: 'error');
+
+        $this->assertSame('5000.00', $shop->fresh()->custom_plan_price, 'The price is still saved for the invoices after this one.');
+        $this->assertSame('4500.00', $payment->invoice->fresh()->total);
+        $this->assertSame('4500.00', $payment->fresh()->amount);
+    }
+
+    public function test_a_plan_change_invoice_has_no_plan_line_and_is_never_repriced(): void
+    {
+        $starter = $this->plan();
+        $growth = $this->plan('Growth', 9000);
+        $shop = $this->paidShop($starter);
+        app(Entitlements::class)->syncFeatureFlags($shop);
+        $payment = app(PlanChangeService::class)->request($shop->fresh(), $growth, User::where('shop_id', $shop->id)->sole()->id);
+
+        $shop->update(['custom_plan_price' => 3000]);
+
+        $this->assertNull(app(BillingCycle::class)->repriceOpenInvoice($shop->fresh()));
+        $this->assertSame('9000.00', $payment->invoice->fresh()->total);
+    }
+
+    public function test_a_manual_billing_record_starts_at_the_shops_custom_price(): void
+    {
+        $shop = $this->paidShop($this->plan(), ['custom_plan_price' => 5000, 'auto_billing' => false]);
+        $this->actingAs($this->admin());
+
+        Livewire::test('admin.shops.billing', ['shopId' => $shop->id])
+            ->call('openCreate')
+            ->assertSet('amount', '5000')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('5000.00', SubscriptionInvoice::where('shop_id', $shop->id)->sole()->total);
+    }
+
+    public function test_a_manual_billing_record_starts_at_the_plan_price_without_a_custom_one(): void
+    {
+        $shop = $this->paidShop($this->plan(), ['auto_billing' => false]);
+        $this->actingAs($this->admin());
+
+        Livewire::test('admin.shops.billing', ['shopId' => $shop->id])->call('openCreate')->assertSet('amount', '4500');
+    }
+
     public function test_changing_plan_ends_the_custom_price_and_the_new_plan_is_billed_at_its_own_price(): void
     {
         $starter = $this->plan();

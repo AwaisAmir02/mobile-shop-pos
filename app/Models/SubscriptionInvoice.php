@@ -83,6 +83,17 @@ class SubscriptionInvoice extends Model
         return $this->status === SubscriptionInvoiceStatus::Paid;
     }
 
+    public function linesTotal(): float
+    {
+        return round(array_sum(array_map(fn (array $line) => (float) ($line['amount'] ?? 0), $this->lines())), 2);
+    }
+
+    /** The itemised lines no longer add up to the amount: an admin edited the amount of a several-line invoice. */
+    public function linesDisagree(): bool
+    {
+        return $this->linesTotal() !== round((float) $this->amount, 2);
+    }
+
     /**
      * What the invoice is for, line by line. Invoices from before itemising
      * (and ones an admin types in) are a single line for the whole amount.
