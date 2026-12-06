@@ -44,8 +44,9 @@ class Shop extends Model
         'reservation_minutes' => 90,
         'reservation_hold_minutes' => 15,
         'qr_orders_need_approval' => true,
-        'food_tax_enabled' => false,
-        'food_tax_inclusive' => false,
+        // The shop's own sales tax (App\Support\SalesTax): off until switched on.
+        'sales_tax_enabled' => false,
+        'sales_tax_inclusive' => false,
     ];
 
     protected $fillable = [
@@ -79,11 +80,13 @@ class Shop extends Model
         'id_card_show_phone',
         'id_card_show_address',
         'food_dine_in',
-        'food_tax_enabled',
-        'food_tax_authority',
-        'food_tax_cash_rate',
-        'food_tax_card_rate',
-        'food_tax_inclusive',
+        'sales_tax_enabled',
+        'sales_tax_authority',
+        'sales_tax_rate',
+        'sales_tax_card_rate',
+        'sales_tax_inclusive',
+        'ntn',
+        'strn',
         'food_service_charge_percent',
         'food_service_charge_types',
         'food_tips_enabled',
@@ -161,10 +164,10 @@ class Shop extends Model
             'couriers_enabled' => 'boolean',
             'result_alerts_enabled' => 'boolean',
             'food_dine_in' => 'boolean',
-            'food_tax_enabled' => 'boolean',
-            'food_tax_cash_rate' => 'decimal:2',
-            'food_tax_card_rate' => 'decimal:2',
-            'food_tax_inclusive' => 'boolean',
+            'sales_tax_enabled' => 'boolean',
+            'sales_tax_rate' => 'decimal:2',
+            'sales_tax_card_rate' => 'decimal:2',
+            'sales_tax_inclusive' => 'boolean',
             'food_service_charge_percent' => 'decimal:2',
             'food_service_charge_types' => 'array',
             'food_tips_enabled' => 'boolean',
@@ -377,6 +380,25 @@ class Shop extends Model
     }
 
     /**
+     * A manufacturer, importer / trading house or agency. The one check for
+     * "is this a company"; the per-sub-type tools on top are usesTool().
+     */
+    public function isCompany(): bool
+    {
+        return $this->business_category?->group() === \App\Enums\BusinessGroup::Company;
+    }
+
+    /**
+     * Whether it bills other businesses, so its customer form keeps their
+     * business name and NTN / STRN and its invoice names who it is billed to:
+     * a wholesale business or a company.
+     */
+    public function billsBusinesses(): bool
+    {
+        return $this->isWholesale() || $this->isCompany();
+    }
+
+    /**
      * Whether it seats customers at tables: a restaurant with dine-in on (a
      * burger counter, juice corner or stall switches it off on Food Setup).
      */
@@ -403,14 +425,17 @@ class Shop extends Model
     /**
      * One of the tools its trade uses: Wholesale P2 (BusinessCategory::wholesaleTools),
      * Online P1 (onlineTools), the Services group (serviceTradeTools) or the
-     * Education group (educationTools) or the Food group (foodTools); the last
-     * three merged with any related trade it also runs. Only those trades have any.
+     * Education group (educationTools), the Food group (foodTools) or the
+     * Company group (companyTools); all but Online merged with any related
+     * trade it also runs (a factory that also imports trades like a trader).
+     * Only those trades have any.
      */
-    public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool $tool): bool
+    public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool $tool): bool
     {
         $tools = match (true) {
             // A shop from before business categories was a mobile shop (sellsDevices), so it has a retail shop's purchase returns.
-            $tool instanceof WholesaleTool => ($this->business_category ?? BusinessCategory::MobileElectronics)->wholesaleTools(),
+            $tool instanceof WholesaleTool => array_merge(($this->business_category ?? BusinessCategory::MobileElectronics)->wholesaleTools(), ...array_map(fn (BusinessCategory $c) => $c->wholesaleTools(), $this->businessAddons())),
+            $tool instanceof \App\Enums\CompanyTool => array_merge($this->business_category?->companyTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->companyTools(), $this->businessAddons())),
             $tool instanceof \App\Enums\OnlineTool => $this->business_category?->onlineTools() ?? [],
             $tool instanceof \App\Enums\EducationTool => array_merge($this->business_category?->educationTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->educationTools(), $this->businessAddons())),
             $tool instanceof \App\Enums\FoodTool => array_merge($this->business_category?->foodTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->foodTools(), $this->businessAddons())),

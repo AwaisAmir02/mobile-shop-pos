@@ -53,6 +53,11 @@ class StockIn extends Model
         'receipt_id',
         // Stock found on Adjust stock (WriteOffReason value): no purchase, no vendor, nothing owed.
         'adjustment_reason',
+        // Company group P2: bought in a foreign currency (booked in rupees at exchange_rate), and landed charges spread in.
+        'currency',
+        'exchange_rate',
+        'foreign_total',
+        'landed_cost',
     ];
 
     protected $attributes = ['unit' => 'piece'];
@@ -76,6 +81,10 @@ class StockIn extends Model
             'selling_price' => 'decimal:2',
             'quantity_remaining' => QuantityCast::class,
             'total_cost' => 'decimal:2',
+            'currency' => \App\Enums\Currency::class,
+            'exchange_rate' => 'decimal:4',
+            'foreign_total' => 'decimal:2',
+            'landed_cost' => 'decimal:2',
             'payment_status' => PaymentStatus::class,
             'amount_paid' => 'decimal:2',
             'stock_date' => 'date',

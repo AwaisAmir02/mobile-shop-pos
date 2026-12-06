@@ -47,7 +47,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
      * Settings opens on: the shop's own sections first, the user's Profile last.
      */
     protected const TAB_GROUPS = [
-        'Your shop' => ['branding', 'shop-accounts', 'returns'],
+        'Your shop' => ['branding', 'shop-accounts', 'returns', 'sales-tax'],
         'Catalogue' => ['accessory-categories', 'brands', 'networks'],
         'Pricing & services' => ['percentage', 'bills', 'services', 'deduction-types'],
         'Team & access' => ['roles', 'modules'],
@@ -222,6 +222,12 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
         if (Auth::user()->is_owner) {
             $tabs[] = 'modules';
             $tabs[] = 'returns';
+
+            // A food or school shop sets its tax with its food bills and fee vouchers instead.
+            $shop = Auth::user()->shop;
+            if ($shop !== null && ! $shop->isFood() && ! $shop->isEducation()) {
+                $tabs[] = 'sales-tax';
+            }
         }
 
         // Profile has no permission requirement (matching the standalone
@@ -1140,6 +1146,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             'roles' => 'Roles',
             'modules' => 'Modules',
             'returns' => 'Returns',
+            'sales-tax' => 'Sales tax',
         ];
     @endphp
 
@@ -1709,6 +1716,8 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                 </form>
             </x-ui.card>
         </div>
+    @elseif ($tab === 'sales-tax')
+        <livewire:settings.sales-tax />
     @elseif ($tab === 'returns')
         <div class="max-w-2xl space-y-6">
             <x-ui.card title="Returns" description="How this shop takes goods back on Sale Receipt > Return Items.">

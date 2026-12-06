@@ -44,7 +44,7 @@
     @if ((float) $sale->discount_amount > 0)<div class="row"><span>Discount</span><span>-{{ number_format((float) $sale->discount_amount, 2) }}</span></div>@endif
     @if ((float) $sale->service_charge > 0)<div class="row"><span>Service charge</span><span>{{ number_format((float) $sale->service_charge, 2) }}</span></div>@endif
     @if ((float) $sale->tax_amount > 0)
-        <div class="row"><span>Sales tax {{ rtrim(rtrim(number_format((float) $sale->tax_rate, 2), '0'), '.') }}%{{ $sale->tax_inclusive ? ' (included)' : '' }}{{ $shop->food_tax_authority ? ' · '.$shop->food_tax_authority : '' }}</span><span>{{ number_format((float) $sale->tax_amount, 2) }}</span></div>
+        <div class="row"><span>Sales tax {{ rtrim(rtrim(number_format((float) $sale->tax_rate, 2), '0'), '.') }}%{{ $sale->tax_inclusive ? ' (included)' : '' }}{{ $shop->sales_tax_authority ? ' · '.$shop->sales_tax_authority : '' }}</span><span>{{ number_format((float) $sale->tax_amount, 2) }}</span></div>
     @endif
     @if ((float) $sale->delivery_charge > 0)<div class="row"><span>Delivery</span><span>{{ number_format((float) $sale->delivery_charge, 2) }}</span></div>@endif
     @if ((float) $sale->tip_amount > 0)<div class="row"><span>Tip</span><span>{{ number_format((float) $sale->tip_amount, 2) }}</span></div>@endif

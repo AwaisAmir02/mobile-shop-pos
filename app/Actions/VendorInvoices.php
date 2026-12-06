@@ -60,6 +60,11 @@ class VendorInvoices
 
             SavePurchaseOrder::assertEnabled($shopId);
 
+            // Company group P2: an import's batch carries landed charges and a foreign total in its cost, which an invoice's rupee correction would undo.
+            if ($imported = $rows->first(fn (StockIn $row) => $row->currency !== null || (float) $row->landed_cost > 0)) {
+                throw ValidationException::withMessages(['lines' => "{$imported->product_name} was imported (in a foreign currency or with import charges on it), so its cost is set on its shipment, not by a vendor invoice."]);
+            }
+
             if (VendorInvoiceLine::whereIn('grn_line_id', $rows->keys())->whereNotNull('active_marker')->exists()) {
                 throw ValidationException::withMessages(['lines' => 'A received item is already on another invoice. Cancel that invoice first.']);
             }

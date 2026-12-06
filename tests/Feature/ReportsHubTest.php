@@ -67,6 +67,10 @@ class ReportsHubTest extends TestCase
             'home kitchen' => ['home_kitchen', [...$stock, 'food-reports.index', 'staff-attendance.index']],
             'bakery' => ['bakery', [...$stock, 'food-reports.index', 'staff-attendance.index', 'reports.production']],
             'catering' => ['catering', [...$stock, 'food-reports.index', 'staff-attendance.index', 'reports.catering']],
+            // Companies bill businesses on credit, so they age their dues too.
+            'manufacturer' => ['manufacturer', [...$retail, 'cheques.index', 'dues-aging.index', 'staff-attendance.index', 'reports.production', 'reports.manufacturing']],
+            'importer / trading house' => ['trading_company', [...$retail, 'cheques.index', 'dues-aging.index', 'staff-attendance.index']],
+            'agency' => ['agency', ['dues-aging.index', 'staff-attendance.index', 'reports.client-visits', 'reports.project-profit']],
         ];
     }
 

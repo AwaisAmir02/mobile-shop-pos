@@ -11,6 +11,7 @@ use App\Models\SaleItem;
 use App\Models\Shop;
 use App\Support\BatchExpiry;
 use App\Support\FoodCharges;
+use App\Support\SalesTax;
 use App\Enums\PriceTier;
 use App\Support\Imei;
 use App\Support\Quantity;
@@ -42,8 +43,11 @@ class CreateSale
         array $prepaid = [],
         // Food group: {order_type, tip, tip_employee_id, food_order_id}; null for every other sale.
         ?array $food = null,
+        // The shop's own sales tax (App\Support\SalesTax) on a bill that isn't a food bill: the register,
+        // a delivered sales order, a quotation, a milestone or a retainer ask for it. Off for the rest.
+        bool $salesTax = false,
     ): Sale {
-        return DB::transaction(function () use ($lines, $invoiceDiscount, $customerId, $userId, $saleDate, $amountPaid, $shopId, $attributes, $paymentMethod, $shopAccountId, $installments, $tradeIn, $storeCredit, $applyPromotions, $prescription, $deliveryCharge, $delivery, $services, $prepaid, $food) {
+        return DB::transaction(function () use ($lines, $invoiceDiscount, $customerId, $userId, $saleDate, $amountPaid, $shopId, $attributes, $paymentMethod, $shopAccountId, $installments, $tradeIn, $storeCredit, $applyPromotions, $prescription, $deliveryCharge, $delivery, $services, $prepaid, $food, $salesTax) {
             $subtotal = 0;
             $allItemsData = [];
             $redemptions = [];
@@ -137,6 +141,16 @@ class CreateSale
                     'tip_employee_id' => $tip > 0 ? ($food['tip_employee_id'] ?? null) : null,
                     'food_order_id' => $food['food_order_id'] ?? null,
                 ];
+            } elseif ($salesTax) {
+                // On what the lines come to after the discount; a delivery charge stays outside it. A food or
+                // school shop's tax is its food bills' and fee vouchers' alone (Food setup).
+                $taxShop = Shop::findOrFail($shopId ?? (int) auth()->user()?->shop_id);
+                $tax = $taxShop->isFood() || $taxShop->isEducation() ? SalesTax::none() : SalesTax::compute($taxShop, $subtotal - $invoiceDiscount, $paymentMethod, $shopAccountId);
+
+                if ($tax['tax_amount'] > 0) {
+                    $foodAdded = $tax['added'];
+                    $foodColumns = ['tax_amount' => $tax['tax_amount'], 'tax_rate' => $tax['tax_rate'], 'tax_inclusive' => $tax['tax_inclusive']];
+                }
             }
 
             $sale = new Sale(array_merge($attributes, [

@@ -54,6 +54,14 @@
             ['label' => 'Food Reports', 'route' => 'food-reports.index', 'icon' => 'chart', 'group' => 'food', 'permission' => 'reports', 'tool' => \App\Enums\FoodTool::Orders, 'hint' => 'Items, food cost, tax, tips'],
             ['label' => 'Food Setup', 'route' => 'food-setup.index', 'icon' => 'cog', 'group' => 'food', 'permission' => 'settings', 'tool' => \App\Enums\FoodTool::Orders, 'hint' => 'Tax, service charge, tables'],
             ['label' => 'Staff Attendance', 'route' => 'staff-attendance.index', 'icon' => 'briefcase', 'group' => 'food', 'permission' => 'users', 'tool' => \App\Enums\ServiceTradeTool::StaffAttendance, 'businessGroup' => \App\Enums\BusinessGroup::Food],
+            // Company group P1: a factory, importer or agency; production is the bakery's screen, staff attendance the Services group's.
+            ['label' => 'Quotations', 'route' => 'quotations.index', 'icon' => 'clipboard', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Quotations, 'hint' => 'Quotes and proforma invoices'],
+            ['label' => 'Projects', 'route' => 'projects.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Projects, 'hint' => 'Billed by milestone', 'active' => ['projects.*']],
+            ['label' => 'Timesheets', 'route' => 'timesheets.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Projects, 'hint' => 'Hours on projects'],
+            ['label' => 'Retainers', 'route' => 'retainers.index', 'icon' => 'clipboard', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Retainers, 'hint' => 'Monthly bills, made for you'],
+            ['label' => 'Production', 'route' => 'production.index', 'icon' => 'cube', 'group' => 'company', 'permission' => 'production', 'tool' => \App\Enums\CompanyTool::Manufacturing, 'hint' => 'Made from materials, into stock'],
+            ['label' => 'Work Orders', 'route' => 'work-orders.index', 'icon' => 'clipboard', 'group' => 'company', 'permission' => 'production', 'tool' => \App\Enums\CompanyTool::Manufacturing, 'hint' => 'Over days, in-house or job work', 'active' => ['work-orders.*']],
+            ['label' => 'Staff Attendance', 'route' => 'staff-attendance.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => 'users', 'tool' => \App\Enums\ServiceTradeTool::StaffAttendance, 'businessGroup' => \App\Enums\BusinessGroup::Company],
             ['label' => 'Repairs', 'route' => 'repairs.history', 'icon' => 'wrench', 'group' => 'sell', 'permission' => 'repairs'],
             ['label' => 'Services', 'route' => 'services.history', 'icon' => 'sparkles', 'group' => 'sell', 'permission' => 'services'],
             ['label' => 'Service Menu', 'route' => 'service-menu.index', 'icon' => 'sparkles', 'group' => 'stock', 'permission' => 'products', 'tool' => \App\Enums\ServiceTradeTool::ServiceMenu, 'hint' => 'Services, memberships, packages'],
@@ -64,6 +72,8 @@
             ['label' => 'Stock In', 'route' => 'stock-ins.history', 'icon' => 'stock-in', 'group' => 'stock', 'permission' => 'stock-ins', 'hint' => 'Goods that have arrived'],
             ['label' => 'Used Phone Buyback', 'route' => 'buybacks.index', 'icon' => 'phone', 'group' => 'stock', 'permission' => 'buybacks', 'hint' => 'Phones bought from customers'],
             ['label' => 'Purchase Orders', 'route' => 'purchase-orders.index', 'icon' => 'clipboard', 'group' => 'stock', 'permission' => ['purchase-orders', 'receive-goods', 'vendor-invoices', 'vendor-invoices-approve'], 'hint' => 'Order first, receive later'],
+            // An importer's shipments (Company group P2): only with purchase orders, which they're made from.
+            ['label' => 'Shipments', 'route' => 'import-shipments.index', 'icon' => 'truck', 'group' => 'stock', 'permission' => ['purchase-orders', 'receive-goods'], 'tool' => \App\Enums\CompanyTool::Imports, 'hint' => 'LC, B/L, duty and clearing', 'active' => ['import-shipments.*']],
             ['label' => 'Vendors', 'route' => 'vendors.index', 'icon' => 'vendor', 'group' => 'stock', 'permission' => 'vendors'],
             ['label' => 'Wallet Loads', 'route' => 'wallet-loads.history', 'icon' => 'wallet', 'group' => 'counter', 'permission' => 'wallet-loads'],
             ['label' => 'NADRA Verification', 'route' => 'nadra-verifications.history', 'icon' => 'identification', 'group' => 'counter', 'permission' => 'nadra-verifications'],
@@ -108,7 +118,7 @@
             // Off on the plan: hidden, except that a shop which already has purchase orders keeps
             // a way back to them for anyone who could open them before. This replaces the old
             // "Purchase Orders" link on Stock In History, which existed for that case.
-            ->reject(fn ($item) => $item['route'] === 'purchase-orders.index' && ! $user?->shop?->purchase_orders_enabled
+            ->reject(fn ($item) => in_array($item['route'], ['purchase-orders.index', 'import-shipments.index'], true) && ! $user?->shop?->purchase_orders_enabled
                 && ! ($user?->hasAccessTo('purchase-orders') && \App\Models\PurchaseOrder::query()->exists()))
             ->reject(fn ($item) => $item['route'] === 'whatsapp-orders.index' && ! $user?->shop?->whatsapp_ordering_enabled)
             ->reject(fn ($item) => $item['route'] === 'online-orders.index' && ! $user?->shop?->online_store_enabled)
@@ -163,6 +173,7 @@
     $groupLabels = [
         'school' => 'School',
         'food' => 'Food',
+        'company' => 'Company',
         'sell' => 'Sell',
         'stock' => 'Stock',
         'counter' => 'Counter services',

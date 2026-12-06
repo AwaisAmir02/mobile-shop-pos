@@ -4,7 +4,7 @@ namespace App\Enums;
 
 /**
  * Step 1 of the signup business picker. Only groups with real feature support
- * are listed; Company and Clinic/Lab are left out until built.
+ * are listed; Clinic/Lab is left out until built.
  * Service businesses are "service_trades", not "services": that name is the
  * mobile shop's Services module, feature and route.
  * Nothing is stored for the group: the shop keeps only its BusinessCategory.
@@ -17,6 +17,7 @@ enum BusinessGroup: string
     case ServiceTrades = 'service_trades';
     case Education = 'education';
     case Food = 'food';
+    case Company = 'company';
 
     public function label(): string
     {
@@ -27,6 +28,7 @@ enum BusinessGroup: string
             self::ServiceTrades => 'Services & appointments',
             self::Education => 'Schools & academies',
             self::Food => 'Food & restaurants',
+            self::Company => 'Companies & agencies',
         };
     }
 
@@ -39,6 +41,7 @@ enum BusinessGroup: string
             self::ServiceTrades => 'A workshop, salon, spa, gym or trainer: you sell your time and work.',
             self::Education => 'A school, college, academy or tuition centre: students, monthly fees and attendance.',
             self::Food => 'A restaurant, café, fast food counter, home kitchen, bakery or caterer: menu, kitchen tickets, delivery and events.',
+            self::Company => 'A factory, importer or agency: production, quotations, sales tax invoices and client billing.',
         };
     }
 
@@ -75,6 +78,7 @@ enum BusinessGroup: string
             self::Online, self::Food => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers],
             self::ServiceTrades => [FeatureKey::Barcode, FeatureKey::PurchaseOrders],
             self::Education => [FeatureKey::ResultAlerts],
+            self::Company => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering],
         };
 
         $features = [...self::UNIVERSAL_PLAN_FEATURES, ...$own];
@@ -121,6 +125,7 @@ enum BusinessGroup: string
             self::ServiceTrades => [BusinessCategory::RepairWorkshop, BusinessCategory::Salon, BusinessCategory::Spa, BusinessCategory::Gym, BusinessCategory::PersonalTraining],
             self::Education => [BusinessCategory::School, BusinessCategory::College, BusinessCategory::Academy],
             self::Food => [BusinessCategory::Restaurant, BusinessCategory::HomeKitchen, BusinessCategory::Bakery, BusinessCategory::Catering],
+            self::Company => [BusinessCategory::Manufacturer, BusinessCategory::TradingCompany, BusinessCategory::Agency],
         };
     }
 

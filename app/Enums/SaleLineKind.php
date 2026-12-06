@@ -23,6 +23,11 @@ enum SaleLineKind: string
      * ingredients are taken when it is billed (App\Actions\Recipes) and line_cost holds what they cost.
      */
     case Menu = 'menu';
+    /**
+     * A line billed by its description alone (Company group): a quoted line with no product,
+     * a project milestone or a month of a retainer. Not stock; booked as service sales.
+     */
+    case Custom = 'custom';
 
     public function label(): string
     {
@@ -33,6 +38,7 @@ enum SaleLineKind: string
             self::Package => 'From package',
             self::Fee => 'Fee',
             self::Menu => 'Menu item',
+            self::Custom => 'Billed item',
         };
     }
 

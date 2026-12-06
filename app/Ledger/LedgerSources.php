@@ -60,6 +60,9 @@ class LedgerSources
         'customer_deposit' => ['model' => \App\Models\CustomerDeposit::class, 'builder' => Builders\CustomerDepositBuilder::class],
         'gift_voucher' => ['model' => \App\Models\GiftVoucher::class, 'builder' => Builders\GiftVoucherBuilder::class],
         'production_run' => ['model' => \App\Models\ProductionRun::class, 'builder' => Builders\ProductionRunBuilder::class],
+        'work_order' => ['model' => \App\Models\WorkOrder::class, 'builder' => Builders\WorkOrderBuilder::class],
+        'landed_charge' => ['model' => \App\Models\LandedCharge::class, 'builder' => Builders\LandedChargeBuilder::class],
+        'exchange_difference' => ['model' => \App\Models\ExchangeDifference::class, 'builder' => Builders\ExchangeDifferenceBuilder::class],
     ];
 
     /** @var array<class-string<Model>, array{0: string, 1: string}> child model => [document key, foreign key] */

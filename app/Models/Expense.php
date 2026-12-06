@@ -31,6 +31,8 @@ class Expense extends Model
         'expense_date',
         'status',
         'cancelled_at',
+        // Company group P2: an agency's expense on a project, for its profit.
+        'project_id',
         'cancelled_by',
         'cancel_reason',
     ];

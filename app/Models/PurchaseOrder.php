@@ -28,6 +28,9 @@ class PurchaseOrder extends Model
         'order_date',
         'expected_date',
         'note',
+        // Company group P2: an order in a foreign currency, at the rate expected when it was placed.
+        'currency',
+        'exchange_rate',
         'status',
         'closed_at',
         'closed_by',
@@ -37,6 +40,12 @@ class PurchaseOrder extends Model
     ];
 
     protected $attributes = ['status' => 'open'];
+
+    /** An importer's shipments against this order (Company group P2). */
+    public function importShipments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(ImportShipment::class)->orderBy('number');
+    }
 
     /** Visible across branches like Stock-In; lists narrow it with inCurrentBranch(). */
     public static function appliesBranchScope(): bool
@@ -50,6 +59,8 @@ class PurchaseOrder extends Model
             'order_date' => 'date',
             'expected_date' => 'date',
             'status' => PurchaseOrderStatus::class,
+            'currency' => \App\Enums\Currency::class,
+            'exchange_rate' => 'decimal:4',
             'closed_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];

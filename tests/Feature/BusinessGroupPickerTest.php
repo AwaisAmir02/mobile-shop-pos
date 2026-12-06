@@ -40,23 +40,24 @@ class BusinessGroupPickerTest extends TestCase
         return User::where('email', $email)->sole()->shop;
     }
 
-    public function test_step_one_offers_exactly_the_six_built_groups(): void
+    public function test_step_one_offers_exactly_the_seven_built_groups(): void
     {
-        $this->assertSame(['retail', 'wholesale', 'online', 'service_trades', 'education', 'food'], array_map(fn ($g) => $g->value, BusinessGroup::cases()));
+        $this->assertSame(['retail', 'wholesale', 'online', 'service_trades', 'education', 'food', 'company'], array_map(fn ($g) => $g->value, BusinessGroup::cases()));
 
         $html = Livewire::test('signup.form')->html();
 
-        $this->assertSame(6, substr_count($html, 'data-business-group='));
+        $this->assertSame(7, substr_count($html, 'data-business-group='));
         $this->assertStringContainsString('Services &amp; appointments', $html);
         $this->assertStringContainsString('Schools &amp; academies', $html);
         $this->assertStringContainsString('Food &amp; restaurants', $html);
+        $this->assertStringContainsString('Companies &amp; agencies', $html);
         $this->assertStringContainsString('What kind of business are you?', $html);
         $this->assertStringContainsString('Shops (Retail)', $html);
         $this->assertStringContainsString('Wholesale / Distribution', $html);
         $this->assertStringContainsString('Online seller', $html);
         $this->assertSame(0, substr_count($html, 'data-business-type='), 'Sub-types appear only after a group is picked.');
 
-        foreach (['Bakery', 'Services', 'Company'] as $hidden) {
+        foreach (['Bakery', 'Services', 'Clinic'] as $hidden) {
             $this->assertStringNotContainsString('data-business-group="'.strtolower($hidden).'"', $html);
         }
         $this->assertStringNotContainsString('Bakery &amp; sweets', $html);
@@ -137,7 +138,7 @@ class BusinessGroupPickerTest extends TestCase
             }
         }
 
-        $this->assertSame(23, $n);
+        $this->assertSame(26, $n);
     }
 
     public function test_the_google_completion_page_uses_the_same_picker(): void
@@ -145,7 +146,7 @@ class BusinessGroupPickerTest extends TestCase
         session([\App\Http\Controllers\Auth\SocialLoginController::PENDING_KEY => ['provider' => 'google', 'provider_user_id' => 'g-1', 'email' => 'sana@example.pk', 'name' => 'Sana']]);
 
         $component = Livewire::test('signup.complete');
-        $this->assertSame(6, substr_count($component->html(), 'data-business-group='));
+        $this->assertSame(7, substr_count($component->html(), 'data-business-group='));
 
         $component->set('shopName', 'Sana Traders')->set('businessGroup', 'wholesale')->set('businessCategory', 'trader')->set('phone', '0321 5556667')
             ->call('submit')->assertHasNoErrors();

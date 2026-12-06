@@ -63,6 +63,7 @@ class ServiceLines
                 SaleLineKind::Package => self::packageRow($line, $shopId, $customerId, $saleDate, $key, $quantity),
                 SaleLineKind::Fee => self::feeRow($line, $shopId, $customerId, $key),
                 SaleLineKind::Menu => self::menuRow($line, $shopId, $key),
+                SaleLineKind::Custom => self::customRow($line, $key),
                 default => throw ValidationException::withMessages([$key => 'That line isn\'t a service, a membership or a package session.']),
             };
 
@@ -219,6 +220,19 @@ class ServiceLines
      * its name with the add-ons chosen, its price, and the menu item and order
      * line whose recipe Recipes takes once the bill is saved.
      */
+    /** A line billed by what it says (Company group): a quoted service, a milestone, a month of a retainer. */
+    protected static function customRow(array $line, string $key): array
+    {
+        $name = mb_substr(trim((string) ($line['name'] ?? '')), 0, 255);
+        $price = $line['unit_price'] ?? null;
+
+        if ($name === '' || ! is_numeric($price) || (float) $price < 0) {
+            throw ValidationException::withMessages([$key => 'Each line needs a description and a price.']);
+        }
+
+        return ['product_name' => $name, 'service_item_id' => null, 'membership_plan_id' => null, 'membership_id' => null, 'unit_price' => round((float) $price, 2)];
+    }
+
     protected static function menuRow(array $line, int $shopId, string $key): array
     {
         $name = mb_substr(trim((string) ($line['name'] ?? '')), 0, 255);

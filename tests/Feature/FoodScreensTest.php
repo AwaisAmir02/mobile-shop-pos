@@ -94,7 +94,7 @@ class FoodScreensTest extends TestCase
 
     public function test_the_kitchen_ticket_and_the_receipt_print_from_the_browser(): void
     {
-        FoodSetup::saveSettings($this->shop->fresh(), ['food_dine_in' => true, 'food_tips_enabled' => true, 'food_tax_enabled' => true, 'food_tax_cash_rate' => 16, 'food_tax_card_rate' => 8, 'food_tax_authority' => 'Our tax office']);
+        FoodSetup::saveSettings($this->shop->fresh(), ['food_dine_in' => true, 'food_tips_enabled' => true, 'sales_tax_enabled' => true, 'sales_tax_rate' => 16, 'sales_tax_card_rate' => 8, 'sales_tax_authority' => 'Our tax office']);
         $order = FoodOrders::open($this->shop, ['order_type' => 'dine_in', 'dining_table_id' => $this->t2->id], $this->owner->id);
         $line = FoodOrders::addMenuItem($order, $this->zinger->id, 1, [$this->regular()], 'No mayo');
         FoodOrders::send($order);
@@ -157,7 +157,7 @@ class FoodScreensTest extends TestCase
             ->assertHasNoErrors();
 
         $shop = $this->shop->fresh();
-        $this->assertSame([true, '16.00', '8.00', '5.00', ['dine_in']], [$shop->food_tax_enabled, $shop->food_tax_cash_rate, $shop->food_tax_card_rate, $shop->food_service_charge_percent, $shop->food_service_charge_types]);
+        $this->assertSame([true, '16.00', '8.00', '5.00', ['dine_in']], [$shop->sales_tax_enabled, $shop->sales_tax_rate, $shop->sales_tax_card_rate, $shop->food_service_charge_percent, $shop->food_service_charge_types]);
     }
 
     public function test_riders_send_deliver_and_hand_in_on_the_screen(): void

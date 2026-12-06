@@ -56,11 +56,11 @@ new #[Layout('layouts.app')] #[Title('Food Setup')] class extends Component
     {
         $shop = Auth::user()->shop;
         $this->dineIn = (bool) $shop->food_dine_in;
-        $this->taxEnabled = (bool) $shop->food_tax_enabled;
-        $this->taxAuthority = (string) $shop->food_tax_authority;
-        $this->taxCashRate = (float) $shop->food_tax_cash_rate > 0 ? (string) (0 + $shop->food_tax_cash_rate) : '';
-        $this->taxCardRate = (float) $shop->food_tax_card_rate > 0 ? (string) (0 + $shop->food_tax_card_rate) : '';
-        $this->taxInclusive = (bool) $shop->food_tax_inclusive;
+        $this->taxEnabled = (bool) $shop->sales_tax_enabled;
+        $this->taxAuthority = (string) $shop->sales_tax_authority;
+        $this->taxCashRate = (float) $shop->sales_tax_rate > 0 ? (string) (0 + $shop->sales_tax_rate) : '';
+        $this->taxCardRate = (float) $shop->sales_tax_card_rate > 0 ? (string) (0 + $shop->sales_tax_card_rate) : '';
+        $this->taxInclusive = (bool) $shop->sales_tax_inclusive;
         $this->serviceChargePercent = (float) $shop->food_service_charge_percent > 0 ? (string) (0 + $shop->food_service_charge_percent) : '';
         $this->serviceChargeTypes = $shop->food_service_charge_types ?? [FoodOrderType::DineIn->value];
         $this->tipsEnabled = (bool) $shop->food_tips_enabled;
@@ -75,8 +75,8 @@ new #[Layout('layouts.app')] #[Title('Food Setup')] class extends Component
     {
         try {
             FoodSetup::saveSettings(Auth::user()->shop, [
-                'food_dine_in' => $this->dineIn, 'food_tax_enabled' => $this->taxEnabled, 'food_tax_authority' => $this->taxAuthority,
-                'food_tax_cash_rate' => $this->taxCashRate, 'food_tax_card_rate' => $this->taxCardRate, 'food_tax_inclusive' => $this->taxInclusive,
+                'food_dine_in' => $this->dineIn, 'sales_tax_enabled' => $this->taxEnabled, 'sales_tax_authority' => $this->taxAuthority,
+                'sales_tax_rate' => $this->taxCashRate, 'sales_tax_card_rate' => $this->taxCardRate, 'sales_tax_inclusive' => $this->taxInclusive,
                 'food_service_charge_percent' => $this->serviceChargePercent, 'food_service_charge_types' => $this->serviceChargeTypes, 'food_tips_enabled' => $this->tipsEnabled,
                 'catering_forfeit_days' => $this->forfeitDays, 'reservation_deposits' => $this->reservationDeposits, 'reservation_minutes' => $this->reservationMinutes,
                 'reservation_hold_minutes' => $this->holdMinutes, 'qr_orders_need_approval' => $this->qrNeedsApproval,

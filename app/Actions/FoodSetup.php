@@ -28,12 +28,22 @@ class FoodSetup
     }
 
     /**
-     * @param  array{food_dine_in?: bool, food_tax_enabled?: bool, food_tax_authority?: ?string, food_tax_cash_rate?: mixed, food_tax_card_rate?: mixed,
-     *     food_tax_inclusive?: bool, food_service_charge_percent?: mixed, food_service_charge_types?: list<string>, food_tips_enabled?: bool}  $settings
+     * The sales tax part is any shop's (SalesTaxSettings): a kitchen sets it here, with a cash and a card rate.
+     *
+     * @param  array{food_dine_in?: bool, sales_tax_enabled?: bool, sales_tax_authority?: ?string, sales_tax_rate?: mixed, sales_tax_card_rate?: mixed,
+     *     sales_tax_inclusive?: bool, food_service_charge_percent?: mixed, food_service_charge_types?: list<string>, food_tips_enabled?: bool}  $settings
      */
     public static function saveSettings(Shop $shop, array $settings): Shop
     {
-        foreach (['food_tax_cash_rate' => 'taxCashRate', 'food_tax_card_rate' => 'taxCardRate', 'food_service_charge_percent' => 'serviceChargePercent'] as $field => $key) {
+        $tax = SalesTaxSettings::columns([
+            'enabled' => $settings['sales_tax_enabled'] ?? false,
+            'rate' => $settings['sales_tax_rate'] ?? 0,
+            'card_rate' => $settings['sales_tax_card_rate'] ?? 0,
+            'inclusive' => $settings['sales_tax_inclusive'] ?? false,
+            'authority' => $settings['sales_tax_authority'] ?? null,
+        ], ['rate' => 'taxCashRate', 'card_rate' => 'taxCardRate']);
+
+        foreach (['food_service_charge_percent' => 'serviceChargePercent'] as $field => $key) {
             $value = $settings[$field] ?? 0;
 
             if ($value === '' || $value === null) {
@@ -53,23 +63,14 @@ class FoodSetup
             throw ValidationException::withMessages(['serviceChargeTypes' => 'Tick the orders the service charge is for (usually dine-in).']);
         }
 
-        if (! empty($settings['food_tax_enabled']) && $settings['food_tax_cash_rate'] == 0.0 && $settings['food_tax_card_rate'] == 0.0) {
-            throw ValidationException::withMessages(['taxCashRate' => 'Enter your tax rates, or switch sales tax off.']);
-        }
-
         $dineIn = (bool) ($settings['food_dine_in'] ?? $shop->food_dine_in);
 
         if (! $dineIn && $shop->food_dine_in && FoodOrder::withoutGlobalScopes()->where('shop_id', $shop->id)->where('order_type', FoodOrderType::DineIn->value)->where('status', FoodOrderStatus::Open->value)->exists()) {
             throw ValidationException::withMessages(['dineIn' => 'Bill or cancel the open dine-in orders first.']);
         }
 
-        $shop->update([
+        $shop->update($tax + [
             'food_dine_in' => $dineIn,
-            'food_tax_enabled' => (bool) ($settings['food_tax_enabled'] ?? false),
-            'food_tax_authority' => filled($settings['food_tax_authority'] ?? null) ? mb_substr(trim((string) $settings['food_tax_authority']), 0, 60) : null,
-            'food_tax_cash_rate' => $settings['food_tax_cash_rate'],
-            'food_tax_card_rate' => $settings['food_tax_card_rate'],
-            'food_tax_inclusive' => (bool) ($settings['food_tax_inclusive'] ?? false),
             'food_service_charge_percent' => $settings['food_service_charge_percent'],
             'food_service_charge_types' => $types === [] ? null : $types,
             'food_tips_enabled' => (bool) ($settings['food_tips_enabled'] ?? true),

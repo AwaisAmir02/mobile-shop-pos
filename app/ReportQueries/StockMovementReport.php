@@ -108,6 +108,7 @@ class StockMovementReport
             $source instanceof StockWriteOff => 'WO-'.str_pad((string) $source->id, 6, '0', STR_PAD_LEFT),
             $source instanceof StockIn => $source->receiptNumber(),
             $source instanceof \App\Models\ProductionRun => 'Production #'.$source->id,
+            $source instanceof \App\Models\WorkOrder => $source->reference(),
             $source instanceof Product => 'Product',
             default => '—',
         };

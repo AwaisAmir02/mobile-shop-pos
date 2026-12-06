@@ -150,7 +150,7 @@ class PlanBusinessGroupSiteTest extends TestCase
             ->assertSee('aria-current="page"', false);
 
         $this->get('/pricing/service_trades')->assertNotFound();
-        $this->get('/pricing/company')->assertNotFound();
+        $this->get('/pricing/clinic')->assertNotFound();
     }
 
     public function test_the_sitemap_lists_every_groups_pricing_page_and_industry_pages_link_to_theirs(): void

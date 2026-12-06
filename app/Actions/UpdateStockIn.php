@@ -71,6 +71,11 @@ class UpdateStockIn
                 throw ValidationException::withMessages(['editCostPrice' => 'An approved vendor invoice set this cost. Cancel the invoice to change it.']);
             }
 
+            // Company group P2: import charges are in this cost, or it was bought in a foreign currency.
+            if (($entry->currency !== null || (float) $entry->landed_cost > 0) && ($fields['cost_price'] === null || round((float) $fields['cost_price'], 2) !== round((float) $entry->cost_price, 2))) {
+                throw ValidationException::withMessages(['editCostPrice' => 'This stock was imported, so its cost comes from its order and shipment charges. Cancel those to change it.']);
+            }
+
             $newQuantityRemaining = $entry->quantity_remaining;
             $newStockDate = \Carbon\Carbon::parse($fields['stock_date'])->toDateString();
             $dateChanged = $newStockDate !== $snapshot['stock_date'];

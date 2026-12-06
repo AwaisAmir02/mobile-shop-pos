@@ -49,6 +49,14 @@ enum BusinessCategory: string
     // Food group P2: events quoted per head and billed on the final headcount.
     case Catering = 'catering';
 
+    // Companies & agencies (2026-12-05). A chain is not a type: it is any type with branches.
+    case Manufacturer = 'manufacturer';
+    // An importer or trading house buys in bulk and sells on to businesses; distinct from
+    // Wholesale's Trader, which it starts out trading like (import tools come in P2).
+    case TradingCompany = 'trading_company';
+    // An ad, design or software agency: sells time and deliverables, keeps no stock.
+    case Agency = 'agency';
+
     // Not offered at signup any more
     case OnlineSeller = 'online_seller';
 
@@ -78,6 +86,9 @@ enum BusinessCategory: string
             self::HomeKitchen => 'Home kitchen (orders & delivery)',
             self::Bakery => 'Bakery & sweets',
             self::Catering => 'Catering & events',
+            self::Manufacturer => 'Manufacturer / factory',
+            self::TradingCompany => 'Importer / trading house',
+            self::Agency => 'Agency / software house',
             self::OnlineSeller => 'Online seller (Daraz / social media)',
         };
     }
@@ -89,14 +100,14 @@ enum BusinessCategory: string
 
     /**
      * Whether this trade keeps stock, so stock, purchase and returns reports
-     * apply to it. Schools, colleges, academies, salons, spas, gyms and
-     * trainers sell services; Shop::keepsStock() also counts any of them
-     * that has received stock anyway.
+     * apply to it. Schools, colleges, academies, salons, spas, gyms,
+     * trainers and agencies sell services; Shop::keepsStock() also counts
+     * any of them that has received stock anyway.
      */
     public function keepsStock(): bool
     {
         return $this->group() !== BusinessGroup::Education
-            && ! in_array($this, [self::Salon, self::Spa, self::Gym, self::PersonalTraining], true);
+            && ! in_array($this, [self::Salon, self::Spa, self::Gym, self::PersonalTraining, self::Agency], true);
     }
 
     public function showsMobileModules(): bool
@@ -138,6 +149,10 @@ enum BusinessCategory: string
             self::Wholesaler => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity],
             self::Trader => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::Contra],
             self::Distributor => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::SalesOrders, WholesaleTool::Routes, WholesaleTool::Schemes],
+            // A factory sells to dealers on credit, against orders it makes up and delivers.
+            self::Manufacturer => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::SalesOrders],
+            // An importer trades like a trader until its import tools come (P2).
+            self::TradingCompany => self::Trader->wholesaleTools(),
             // Every retail shop sends expired, damaged or wrong stock back to its vendor too.
             self::MobileElectronics, self::Kiryana, self::Pharmacy, self::Clothing, self::Other => [WholesaleTool::PurchaseReturns],
             default => [],
@@ -182,6 +197,10 @@ enum BusinessCategory: string
             self::School, self::College, self::Academy => [ServiceTradeTool::StaffAttendance, ServiceTradeTool::Biometric],
             // Kitchens reuse staff attendance (waiters, cooks and riders clock in) and the fingerprint device as they are.
             self::Restaurant, self::HomeKitchen, self::Bakery, self::Catering => [ServiceTradeTool::StaffAttendance, ServiceTradeTool::Biometric],
+            // A factory floor or warehouse clocks in, by PIN or on the fingerprint device.
+            self::Manufacturer, self::TradingCompany => [ServiceTradeTool::StaffAttendance, ServiceTradeTool::Biometric],
+            // An agency sells from a service menu, takes advances and keeps client notes.
+            self::Agency => [ServiceTradeTool::ServiceMenu, ServiceTradeTool::Deposits, ServiceTradeTool::ClientNotes, ServiceTradeTool::StaffAttendance],
             default => [],
         };
     }
@@ -231,6 +250,25 @@ enum BusinessCategory: string
     }
 
     /**
+     * The Company group's tools each sub-type uses (CompanyTool), in one
+     * place. Every company quotes and records tax its clients withhold; a
+     * manufacturer also produces from a bill of materials; an agency bills
+     * projects by milestone and retainers by month. A manufacturer that also
+     * imports (business_addons) gets both lists. Every other trade gets none.
+     *
+     * @return list<CompanyTool>
+     */
+    public function companyTools(): array
+    {
+        return match ($this) {
+            self::Manufacturer => [CompanyTool::Manufacturing, CompanyTool::Quotations, CompanyTool::ClientWithholding],
+            self::TradingCompany => [CompanyTool::Quotations, CompanyTool::ClientWithholding, CompanyTool::Imports],
+            self::Agency => [CompanyTool::Quotations, CompanyTool::Projects, CompanyTool::Retainers, CompanyTool::ClientWithholding],
+            default => [],
+        };
+    }
+
+    /**
      * Related trades one shop may also run (a salon that is also a spa, a gym
      * with personal training, a school with an evening academy, a restaurant
      * with a bakery counter). Only these pairs combine; nothing else does.
@@ -252,6 +290,9 @@ enum BusinessCategory: string
             self::Bakery => [self::Restaurant],
             // A restaurant that also caters events.
             self::Catering => [self::Restaurant],
+            // A factory that also imports and trades.
+            self::Manufacturer => [self::TradingCompany],
+            self::TradingCompany => [self::Manufacturer],
             default => [],
         };
     }
@@ -274,6 +315,7 @@ enum BusinessCategory: string
         return match ($this) {
             self::RepairWorkshop => ['Labour', 'Site visits'],
             self::Salon => ['Hair', 'Skin', 'Nails', 'Makeup'],
+            self::Agency => ['Design', 'Development', 'Marketing'],
             self::Spa => ['Massage', 'Skin', 'Body'],
             self::Gym => ['Memberships', 'Personal training', 'Classes'],
             self::PersonalTraining => ['Personal training', 'Classes'],
@@ -300,6 +342,8 @@ enum BusinessCategory: string
             self::School, self::College, self::Academy => ['Books', 'Uniforms', 'Stationery'],
             // Stock in a kitchen is what recipes take (ingredients) and what is sold as it is (drinks).
             self::Restaurant, self::HomeKitchen, self::Catering => ['Ingredients', 'Drinks'],
+            // What a factory buys, what it packs in and what it makes; an importer keeps the same three.
+            self::Manufacturer, self::TradingCompany => ['Raw material', 'Packing', 'Finished goods'],
             default => [],
         };
     }

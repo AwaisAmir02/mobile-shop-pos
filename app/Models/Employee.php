@@ -34,6 +34,8 @@ class Employee extends Model
         'attendance_pin',
         'badge_token',
         'notes',
+        // Company group P2: what an hour of theirs costs on a timesheet; blank works it out from the salary.
+        'hourly_cost',
     ];
 
     protected $attributes = ['salary_type' => 'fixed', 'is_active' => true];
@@ -45,6 +47,7 @@ class Employee extends Model
         return [
             'salary_type' => SalaryType::class,
             'rate' => 'decimal:2',
+            'hourly_cost' => 'decimal:2',
             'joined_on' => 'date',
             'is_active' => 'boolean',
             'takes_appointments' => 'boolean',

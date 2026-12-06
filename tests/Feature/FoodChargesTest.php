@@ -68,7 +68,7 @@ class FoodChargesTest extends TestCase
 
     public function test_tax_on_top_uses_the_cash_or_the_card_rate_by_how_the_share_is_paid(): void
     {
-        $this->settings(['food_tax_enabled' => true, 'food_tax_cash_rate' => 16, 'food_tax_card_rate' => 8, 'food_service_charge_percent' => 10, 'food_service_charge_types' => ['dine_in']]);
+        $this->settings(['sales_tax_enabled' => true, 'sales_tax_rate' => 16, 'sales_tax_card_rate' => 8, 'food_service_charge_percent' => 10, 'food_service_charge_types' => ['dine_in']]);
         [$order, $line] = $this->order();
 
         $sales = FoodOrders::bill($order, [
@@ -83,7 +83,7 @@ class FoodChargesTest extends TestCase
 
     public function test_tax_inside_the_prices_is_worked_out_of_them_and_adds_nothing(): void
     {
-        $this->settings(['food_tax_enabled' => true, 'food_tax_cash_rate' => 16, 'food_tax_card_rate' => 8, 'food_tax_inclusive' => true]);
+        $this->settings(['sales_tax_enabled' => true, 'sales_tax_rate' => 16, 'sales_tax_card_rate' => 8, 'sales_tax_inclusive' => true]);
         [$order, $line] = $this->order('takeaway');
         [$sale] = FoodOrders::bill($order, [['quantities' => [$line->id => 4], 'payment_method' => 'cash']], $this->owner->id);
 
@@ -92,7 +92,7 @@ class FoodChargesTest extends TestCase
 
     public function test_the_preview_and_the_bill_agree(): void
     {
-        $this->settings(['food_tax_enabled' => true, 'food_tax_cash_rate' => 16, 'food_tax_card_rate' => 8, 'food_service_charge_percent' => 5, 'food_service_charge_types' => ['dine_in']]);
+        $this->settings(['sales_tax_enabled' => true, 'sales_tax_rate' => 16, 'sales_tax_card_rate' => 8, 'food_service_charge_percent' => 5, 'food_service_charge_types' => ['dine_in']]);
         [$order, $line] = $this->order();
         $preview = FoodOrders::preview($order, [$line->id => 4], 100, 50, 'account', $this->meezan->id, false);
         [$sale] = FoodOrders::bill($order, [['quantities' => [$line->id => 4], 'discount' => 100, 'tip' => 50, 'payment_method' => 'account', 'shop_account_id' => $this->meezan->id]], $this->owner->id);
@@ -104,7 +104,7 @@ class FoodChargesTest extends TestCase
 
     public function test_a_non_food_shop_never_gets_food_charges(): void
     {
-        $kiryana = Shop::create(['name' => 'Corner store', 'business_category' => 'kiryana', 'food_tax_enabled' => true, 'food_tax_cash_rate' => 16]);
+        $kiryana = Shop::create(['name' => 'Corner store', 'business_category' => 'kiryana', 'sales_tax_enabled' => true, 'sales_tax_rate' => 16]);
 
         $this->assertSame(['service_charge' => 0.0, 'tax_amount' => 0.0, 'tax_rate' => null, 'tax_inclusive' => false, 'added' => 0.0], FoodCharges::compute($kiryana, 'dine_in', 1000, 'cash', null));
     }
@@ -119,7 +119,7 @@ class FoodChargesTest extends TestCase
         }
 
         try {
-            $this->settings(['food_tax_enabled' => true, 'food_tax_cash_rate' => 0, 'food_tax_card_rate' => 0]);
+            $this->settings(['sales_tax_enabled' => true, 'sales_tax_rate' => 0, 'sales_tax_card_rate' => 0]);
             $this->fail('Tax on with no rates saved.');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('taxCashRate', $e->errors());

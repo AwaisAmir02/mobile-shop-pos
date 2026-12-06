@@ -24,6 +24,8 @@ Schedule::command('backup:run')->dailyAt('03:30')->timezone('Asia/Karachi')->wit
 Schedule::command('backup:monitor')->hourly()->withoutOverlapping();
 Schedule::command('couriers:refresh')->everyThirtyMinutes()->withoutOverlapping(25);
 Schedule::command('credits:expire')->dailyAt('00:20')->timezone('Asia/Karachi')->withoutOverlapping();
+// Company group: retainers that bill themselves each month (App\Actions\Retainers).
+Schedule::command('retainers:bill')->dailyAt('00:40')->timezone('Asia/Karachi')->withoutOverlapping();
 Schedule::command('members:sync-devices')->dailyAt('00:30')->timezone('Asia/Karachi')->withoutOverlapping();
 Schedule::command('services:reminders')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('school:alerts')->everyTenMinutes()->withoutOverlapping();

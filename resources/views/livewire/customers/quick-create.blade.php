@@ -21,7 +21,7 @@ new class extends Component
             'businessName' => ['nullable', 'string', 'max:255'],
         ], [], ['businessName' => 'business name']);
 
-        $wholesale = (bool) \Illuminate\Support\Facades\Auth::user()->shop?->isWholesale();
+        $wholesale = (bool) \Illuminate\Support\Facades\Auth::user()->shop?->billsBusinesses();
         $customer = CreateCustomer::handle($this->name, $this->phone, null, $wholesale && trim($this->businessName) !== '' ? ['business_name' => trim($this->businessName)] : []);
 
         $this->toastSuccess('Customer added.');
@@ -52,7 +52,7 @@ new class extends Component
                     <x-ui.input wire:model="phone" id="quickCustomerPhone" type="tel" placeholder="03xx-xxxxxxx" />
                 </x-ui.field>
 
-                @if (auth()->user()->shop?->isWholesale())
+                @if (auth()->user()->shop?->billsBusinesses())
                     <x-ui.field label="Business name" name="businessName" for="quickCustomerBusiness" help="Optional. More details, price and credit on the Customers list">
                         <x-ui.input wire:model="businessName" id="quickCustomerBusiness" />
                     </x-ui.field>

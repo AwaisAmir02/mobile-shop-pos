@@ -49,6 +49,12 @@ class CancelSale
             // Memberships sold on it end; a booking or job card it billed opens again (Services group).
             ServiceLines::cancelWith($sale);
 
+            // Company group: the quotation this bill came from is open again, to be billed again or declined.
+            Quotations::billCancelled($sale);
+            // ...and the project milestone it billed can be billed again. (A retainer month stays recorded,
+            // so the daily run never bills it on its own; Retainers shows "Bill again".)
+            Projects::billCancelled($sale);
+
             $snapshot = [
                 'subtotal' => (float) $sale->subtotal,
                 'discount_amount' => (float) $sale->discount_amount,

@@ -12,10 +12,13 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Production yield: what was made in a period, product by product, what the
- * ingredients taken for it cost, what the recipes wanted but stock didn't
- * hold (the shortfall, as on Food Reports), and where the batches went since:
- * still on the shelf, written off (wastage, staff meals...), or sold and used.
+ * Production yield: what was made in a period, product by product, what it
+ * cost (the ingredients or materials taken, plus a factory's labour and
+ * overhead), what the recipes wanted but stock didn't hold (the shortfall,
+ * as on Food Reports), and where the batches went since: still on the shelf,
+ * written off (wastage, staff meals...), or sold and used. "Made" counts
+ * what went into stock: a factory's rejects are left out (their cost is
+ * carried by the good units; Production Costs shows them).
  */
 class ProductionReport
 {
@@ -53,10 +56,10 @@ class ProductionReport
             /** @var ProductionRun $first */
             $first = $productRuns->first();
             $productBatches = $batches->whereIn('production_run_id', $productRuns->pluck('id'));
-            $made = Quantity::sum($productRuns->pluck('quantity'));
+            $made = Quantity::sum($productRuns->map(fn (ProductionRun $run) => Quantity::subtract($run->quantity, $run->rejected_quantity ?? 0)));
             $onShelf = Quantity::sum($productBatches->pluck('quantity_remaining'));
             $off = Quantity::sum($productBatches->map(fn (StockIn $batch) => $writtenOff[$batch->id] ?? 0));
-            $cost = round((float) $productRuns->sum('total_cost'), 2);
+            $cost = round((float) $productRuns->sum('total_cost') + (float) $productRuns->sum('conversion_cost'), 2);
 
             return [
                 'name' => $first->product?->name ?? 'Deleted product',
@@ -95,7 +98,7 @@ class ProductionReport
 
     public function tableHeaders(): array
     {
-        return ['Product', 'Runs', 'Made', 'Ingredient Cost', 'Cost Each', 'Shortfall', 'Sold or Used', 'Written Off', 'On the Shelf'];
+        return ['Product', 'Runs', 'Made', 'Cost', 'Cost Each', 'Shortfall', 'Sold or Used', 'Written Off', 'On the Shelf'];
     }
 
     public function tableRows(bool $forExcel): array

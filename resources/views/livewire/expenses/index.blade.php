@@ -18,6 +18,9 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
     use Toasts, WithPagination;
 
     public string $description = '';
+
+    // Company group P2: an agency tags an expense to a project, for its profit.
+    public string $projectId = '';
     public string $amount = '';
     public string $expenseDate = '';
 
@@ -59,7 +62,13 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
         return [
             'expenses' => $this->filteredQuery()->latest('expense_date')->latest('id')->paginate(10),
             'totalExpenses' => $this->filteredQuery()->where('status', '!=', 'cancelled')->sum('amount'),
+            'projects' => $this->tagsProjects() ? \App\Models\Project::query()->where('status', \App\Enums\ProjectStatus::Active)->orderByDesc('number')->get(['id', 'number', 'name']) : collect(),
         ];
+    }
+
+    protected function tagsProjects(): bool
+    {
+        return (bool) Auth::user()->shop?->usesTool(\App\Enums\CompanyTool::Projects);
     }
 
     public function save(): void
@@ -79,10 +88,11 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
             'description' => $this->description,
             'amount' => $this->amount,
             'expense_date' => $this->expenseDate,
+            'project_id' => $this->tagsProjects() && $this->projectId !== '' ? \App\Models\Project::query()->findOrFail((int) $this->projectId)->id : null,
         ]);
 
         $this->toastSuccess('Expense logged.');
-        $this->reset(['description', 'amount', 'paidFrom']);
+        $this->reset(['description', 'amount', 'paidFrom', 'projectId']);
         $this->expenseDate = now()->toDateString();
         $this->resetPage();
     }
@@ -177,6 +187,17 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
             </x-ui.field>
 
             <x-ledger.paid-from :value="$paidFrom" class="sm:w-48" />
+
+            @if ($projects->isNotEmpty())
+                <x-ui.field label="Project" name="projectId" for="projectId" class="sm:w-56" help="Optional: counts against its profit">
+                    <select wire:model="projectId" id="projectId" class="block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link" data-expense-project>
+                        <option value="">None</option>
+                        @foreach ($projects as $project)
+                            <option value="{{ $project->id }}">{{ $project->reference() }} · {{ $project->name }}</option>
+                        @endforeach
+                    </select>
+                </x-ui.field>
+            @endif
 
             <x-ui.field label="Date" name="expenseDate" for="expenseDate" class="sm:w-44" required>
                 <x-ui.input wire:model="expenseDate" id="expenseDate" type="date" />

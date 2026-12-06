@@ -16,7 +16,7 @@ class FoodIngredientUse extends Model
 {
     use BelongsToShop;
 
-    protected $fillable = ['shop_id', 'sale_id', 'sale_item_id', 'production_run_id', 'product_id', 'stock_in_id', 'quantity', 'cost_price', 'shortfall', 'used_on'];
+    protected $fillable = ['shop_id', 'sale_id', 'sale_item_id', 'production_run_id', 'work_order_id', 'product_id', 'stock_in_id', 'quantity', 'cost_price', 'shortfall', 'used_on'];
 
     protected $attributes = ['shortfall' => false];
 

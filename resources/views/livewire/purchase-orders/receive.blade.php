@@ -20,6 +20,10 @@ new #[Layout('layouts.app')] #[Title('Receive Goods')] class extends Component
     public string $note = '';
     public bool $confirmOverReceipt = false;
 
+    // Company group P2: the shipment it came on, and a foreign order's rate on the day.
+    public string $importShipmentId = '';
+    public string $exchangeRate = '';
+
     /** One row per batch: a delivery can carry two expiry dates of the same product. */
     public array $rows = [];
     public int $nextRow = 1;
@@ -34,6 +38,8 @@ new #[Layout('layouts.app')] #[Title('Receive Goods')] class extends Component
         $this->orderId = $po->id;
         $this->receivedOn = now()->toDateString();
         $this->branchId = (string) ($po->branch_id ?? BranchContext::current()->recordingBranchIdFor(Auth::user()->shop_id));
+        $this->exchangeRate = $po->exchange_rate !== null ? rtrim(rtrim((string) $po->exchange_rate, '0'), '.') : '';
+        $this->importShipmentId = (string) ($po->importShipments()->withoutGlobalScopes()->whereNull('cancelled_at')->latest('id')->value('id') ?? '');
 
         foreach ($po->lines as $line) {
             if ($line->product !== null) {
@@ -85,6 +91,7 @@ new #[Layout('layouts.app')] #[Title('Receive Goods')] class extends Component
             'poLines' => $order->lines->keyBy('id'),
             'expiryEnabled' => (bool) Auth::user()->shop?->expiry_tracking_enabled,
             'branches' => $context->restrictedBranchId() ? collect() : $context->branchesFor(Auth::user()->shop_id),
+            'shipments' => $order->importShipments()->withoutGlobalScopes()->whereNull('cancelled_at')->get(),
         ];
     }
 
@@ -128,6 +135,8 @@ new #[Layout('layouts.app')] #[Title('Receive Goods')] class extends Component
             $this->note,
             Auth::id(),
             $this->confirmOverReceipt,
+            $this->importShipmentId !== '' ? (int) $this->importShipmentId : null,
+            $order->currency !== null ? $this->exchangeRate : null,
         );
 
         session()->flash('status', $grn->number().' recorded.');
@@ -160,6 +169,23 @@ new #[Layout('layouts.app')] #[Title('Receive Goods')] class extends Component
                 <x-ui.field label="Note" name="note" for="note" help="Optional">
                     <x-ui.input wire:model="note" id="note" />
                 </x-ui.field>
+
+                @if ($shipments->isNotEmpty())
+                    <x-ui.field label="Shipment" name="importShipmentId" for="importShipmentId" help="Its import charges are spread over what arrived on it">
+                        <x-ui.select wire:model="importShipmentId" id="importShipmentId">
+                            <option value="">Not on a shipment</option>
+                            @foreach ($shipments as $shipment)
+                                <option value="{{ $shipment->id }}">{{ $shipment->reference() }}{{ $shipment->bl_number ? ' · B/L '.$shipment->bl_number : '' }}</option>
+                            @endforeach
+                        </x-ui.select>
+                    </x-ui.field>
+                @endif
+
+                @if ($order->currency)
+                    <x-ui.field label="Exchange Rate" name="exchangeRate" for="exchangeRate" :help="'Rupees for 1 '.$order->currency->value.' today. Costs below are in '.$order->currency->value.'.'">
+                        <x-ui.input wire:model="exchangeRate" id="exchangeRate" type="number" min="0" step="0.0001" />
+                    </x-ui.field>
+                @endif
             </div>
         </x-ui.card>
 
@@ -194,7 +220,7 @@ new #[Layout('layouts.app')] #[Title('Receive Goods')] class extends Component
                             <x-ui.field :label="$line->unit->allowsDecimals() ? 'Quantity ('.$line->unit->symbol().')' : 'Quantity'" name="rows.{{ $key }}.quantity" for="row-quantity-{{ $key }}">
                                 <x-ui.input wire:model="rows.{{ $key }}.quantity" id="row-quantity-{{ $key }}" type="number" :min="$line->unit->inputMin()" :step="$line->unit->inputStep()" />
                             </x-ui.field>
-                            <x-ui.field label="Cost Price" name="rows.{{ $key }}.cost_price" for="row-cost-{{ $key }}" help="Optional">
+                            <x-ui.field :label="$order->currency ? 'Cost Price ('.$order->currency->value.')' : 'Cost Price'" name="rows.{{ $key }}.cost_price" for="row-cost-{{ $key }}" help="Optional">
                                 <x-ui.input wire:model="rows.{{ $key }}.cost_price" id="row-cost-{{ $key }}" type="number" min="0" step="0.01" />
                             </x-ui.field>
                             <x-ui.field label="Selling Price" name="rows.{{ $key }}.selling_price" for="row-sell-{{ $key }}">

@@ -70,6 +70,11 @@ class SitePricing
                 'Table QR ordering & bookings for restaurants',
                 'Production & cake orders for bakeries, per-head quotes for caterers',
             ],
+            BusinessGroup::Company => [
+                'Quotations, proforma invoices & sales tax invoices for companies',
+                'Production from a bill of materials, with a cost sheet, for manufacturers',
+                'Projects billed by milestone & self-billing retainers for agencies',
+            ],
         };
     }
 

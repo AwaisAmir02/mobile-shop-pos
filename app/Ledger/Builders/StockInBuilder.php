@@ -22,8 +22,9 @@ class StockInBuilder implements EntryBuilder
 {
     public function lines(Model $document): array
     {
-        // A bakery's own production (Food group): nothing was bought; ProductionRunBuilder posts what little there is.
-        if ($document->production_run_id !== null) {
+        // A bakery's or factory's own production: nothing was bought; ProductionRunBuilder posts what little there is.
+        // Job work (Company group P2) is the exception: the job worker's charge is owed on the batch, like a purchase.
+        if ($document->production_run_id !== null && $document->vendor_id === null) {
             return [];
         }
 

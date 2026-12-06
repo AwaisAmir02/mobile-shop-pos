@@ -149,6 +149,9 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('purchase-orders/{order}', 'purchase-orders.show')->name('purchase-orders.show')->whereNumber('order')->middleware('shop.access:purchase-orders,receive-goods');
         Volt::route('purchase-orders/{order}/edit', 'purchase-orders.form')->name('purchase-orders.edit')->whereNumber('order')->middleware('shop.access:purchase-orders');
         Volt::route('purchase-orders/{order}/receive', 'purchase-orders.receive')->name('purchase-orders.receive')->whereNumber('order')->middleware('shop.access:receive-goods');
+        // An importer's shipments (Company group P2).
+        Volt::route('import-shipments', 'import-shipments.index')->name('import-shipments.index')->middleware(['shop.access:purchase-orders,receive-goods', 'shop.tool:imports']);
+        Volt::route('import-shipments/{shipment}', 'import-shipments.show')->name('import-shipments.show')->whereNumber('shipment')->middleware(['shop.access:purchase-orders,receive-goods', 'shop.tool:imports']);
 
         Volt::route('vendors', 'vendors.index')->name('vendors.index')->middleware('shop.access:vendors');
         Volt::route('vendors/{vendor}', 'vendors.show')->name('vendors.show')->middleware('shop.access:vendors');
@@ -270,7 +273,10 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('menu', 'menu.index')->name('menu.index')->middleware(['shop.access:menu', 'shop.tool:menu']);
         Volt::route('food-setup', 'food-setup.index')->name('food-setup.index')->middleware(['shop.access:settings', 'shop.tool:food_orders']);
         Volt::route('riders', 'riders.index')->name('riders.index')->middleware(['shop.access:food-orders', 'shop.tool:riders']);
-        Volt::route('production', 'production.index')->name('production.index')->middleware(['shop.access:production', 'shop.tool:production']);
+        Volt::route('production', 'production.index')->name('production.index')->middleware(['shop.access:production', 'shop.tool:production,manufacturing']);
+        // Company group P2: a factory's work orders (in-house or job work).
+        Volt::route('work-orders', 'work-orders.index')->name('work-orders.index')->middleware(['shop.access:production', 'shop.tool:manufacturing']);
+        Volt::route('work-orders/{workOrder}', 'work-orders.show')->name('work-orders.show')->whereNumber('workOrder')->middleware(['shop.access:production', 'shop.tool:manufacturing']);
         Volt::route('cake-orders', 'cake-orders.index')->name('cake-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:cake_orders']);
         Volt::route('food-reports', 'food-reports.index')->name('food-reports.index')->middleware(['shop.access:reports', 'shop.tool:food_orders']);
 
@@ -284,6 +290,17 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('platform-orders', 'platform-orders.index')->name('platform-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:platforms']);
         Route::get('food-setup/tables/{table}/qr', fn (\App\Models\DiningTable $table, \App\Services\TableQrPdfService $posters) => $posters->download($table))
             ->name('food-setup.table-qr')->whereNumber('table')->middleware(['shop.access:settings', 'shop.tool:qr_ordering']);
+
+        // Company group P1: quotations and proforma invoices (another shop's are out of scope, so 404).
+        Volt::route('quotations', 'quotations.index')->name('quotations.index')->middleware(['shop.access:sales', 'shop.tool:quotations']);
+        Route::get('quotations/{quotation}/pdf', fn (\App\Models\Quotation $quotation, \App\Services\QuotationPdfService $pdf) => $pdf->download($quotation))
+            ->name('quotations.pdf')->whereNumber('quotation')->middleware(['shop.access:sales', 'shop.tool:quotations']);
+        // Company group P1, agencies: projects billed by milestone, retainers that bill themselves.
+        Volt::route('projects', 'projects.index')->name('projects.index')->middleware(['shop.access:sales', 'shop.tool:projects']);
+        Volt::route('projects/{project}', 'projects.show')->name('projects.show')->whereNumber('project')->middleware(['shop.access:sales', 'shop.tool:projects']);
+        // Company group P2: hours on projects; anyone who can see projects logs their own.
+        Volt::route('timesheets', 'timesheets.index')->name('timesheets.index')->middleware(['shop.access:sales', 'shop.tool:projects']);
+        Volt::route('retainers', 'retainers.index')->name('retainers.index')->middleware(['shop.access:sales', 'shop.tool:retainers']);
 
         Volt::route('balance-loads', 'balance-loads.create')->name('balance-loads.index')->middleware('shop.access:balance-loads');
         Volt::route('balance-loads/history', 'balance-loads.history')->name('balance-loads.history')->middleware('shop.access:balance-loads');
@@ -363,7 +380,9 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('reports/client-visits', 'reports.client-visits')->name('reports.client-visits')->middleware(['shop.access:reports', 'shop.access:customers', 'shop.tool:client_notes']);
         Volt::route('reports/appointments', 'reports.appointments')->name('reports.appointments')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:appointments']);
         Volt::route('reports/job-cards', 'reports.job-cards')->name('reports.job-cards')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:job_cards']);
-        Volt::route('reports/production', 'reports.production')->name('reports.production')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:production']);
+        Volt::route('reports/production', 'reports.production')->name('reports.production')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:production,manufacturing']);
+        Volt::route('reports/project-profit', 'reports.project-profit')->name('reports.project-profit')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:projects']);
+        Volt::route('reports/manufacturing', 'reports.manufacturing')->name('reports.manufacturing')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:manufacturing']);
         Volt::route('reports/catering', 'reports.catering')->name('reports.catering')->middleware(['shop.access:reports', 'shop.access:catering', 'shop.tool:catering']);
         Volt::route('store-credit', 'store-credit.index')->name('store-credit.index')->middleware('shop.access:reports');
         Volt::route('prescriptions', 'prescriptions.index')->name('prescriptions.index')->middleware('shop.access:reports');

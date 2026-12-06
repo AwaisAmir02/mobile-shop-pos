@@ -24,6 +24,9 @@ class Grn extends Model
         'user_id',
         'received_on',
         'note',
+        // Company group P2: the shipment it came on, and the rate a foreign order's costs were booked at.
+        'import_shipment_id',
+        'exchange_rate',
         'status',
         'cancelled_at',
         'cancelled_by',

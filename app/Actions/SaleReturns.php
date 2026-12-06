@@ -209,6 +209,11 @@ class SaleReturns
                 throw ValidationException::withMessages(['lines' => 'This is a food bill: take it back by cancelling the bill (its ingredients go back to stock) instead of a return.']);
             }
 
+            // A refund would leave the bill's sales tax behind; the invoice is cancelled and issued again.
+            if ((float) $sale->tax_amount > 0) {
+                throw ValidationException::withMessages(['lines' => 'This bill carries sales tax, so goods can\'t be returned against it. Cancel the bill and issue it again for what was kept.']);
+            }
+
             $shop = Shop::findOrFail($sale->shop_id);
             $date = $returnDate ?: BatchExpiry::today();
 

@@ -37,6 +37,12 @@ use Illuminate\Support\Facades\DB;
  * - Vendor payments (Stock In), Expenses (salary and advance write-off lines
  *   excluded: payroll counts once, as the payslip), Payslips (net pay),
  *   employee advances given/repaid, owner withdrawals, withholding payments.
+ * - Landed charges (Company group P2): duty, clearing and freight paid to land
+ *   an import, from cash or the account it was paid from (−).
+ * - Exchange differences (Company group P2): the rupees a foreign-currency
+ *   payment moved over or under what it settled at the bill's booked rate;
+ *   the booked part is in Sales or Vendor payments, so the two add up to
+ *   what really moved.
  * - MoneyEntry: opening balances and count corrections ('entry', left out of
  *   in/out totals), and money moved between buckets ('move').
  */
@@ -64,6 +70,8 @@ class MoneyFlow
         'bill' => 'Bills paid',
         'vendor' => 'Vendor payments',
         'vendor_refund' => 'Money back from vendors',
+        'landed' => 'Import charges',
+        'fx' => 'Exchange differences',
         'expense' => 'Expenses',
         'payroll' => 'Payroll',
         'owner' => 'Owner money',
@@ -131,6 +139,8 @@ class MoneyFlow
             ->concat($this->billPrincipal($from, $to))
             ->concat($this->vendorPayments($from, $to))
             ->concat($this->vendorRefunds($from, $to))
+            ->concat($this->landedCharges($from, $to))
+            ->concat($this->exchangeDifferences($from, $to))
             ->concat($this->expenses($from, $to))
             ->concat($this->payroll($from, $to))
             ->concat($this->ownerMoney($from, $to))
@@ -257,7 +267,8 @@ class MoneyFlow
             // A contra sets bills off against what the shop owes the same party: no money either.
             // Cash a courier collected arrives with its payout, net of deductions (courierPayouts()).
             // A gift voucher or deposit was money when it came in (prepaid()).
-            ->where(fn ($q) => $q->whereNull('sale_payments.payment_method')->orWhereNotIn('sale_payments.payment_method', ['trade_in', 'store_credit', 'exchange', 'contra', 'courier', 'gift_voucher', 'deposit']))
+            // Tax a client withheld went to the tax department, never to the shop.
+            ->where(fn ($q) => $q->whereNull('sale_payments.payment_method')->orWhereNotIn('sale_payments.payment_method', ['trade_in', 'store_credit', 'exchange', 'contra', 'courier', 'gift_voucher', 'deposit', 'tax_withheld']))
             ->when($from, fn ($q) => $q->where('sale_payments.payment_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('sale_payments.payment_date', '<=', $to))
             ->get(['sale_payments.id', 'sale_payments.amount', 'sale_payments.payment_date', 'sale_payments.payment_method', 'sale_payments.shop_account_id', 'sales.id as sale_id', 'sales.branch_id'])
@@ -526,6 +537,48 @@ class MoneyFlow
                 (float) $row->amount,
                 'vendor_refund',
                 'Money back from '.$row->vendor_name,
+                null,
+                $row->id,
+            ))->all();
+    }
+
+    /** Duty, clearing, freight paid to land an import (Company group P2). */
+    private function landedCharges(?string $from, ?string $to): array
+    {
+        return DB::table('landed_charges')
+            ->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled')
+            ->when($from, fn ($q) => $q->where('paid_on', '>=', $from))
+            ->when($to, fn ($q) => $q->where('paid_on', '<=', $to))
+            ->get()
+            ->map(fn ($row) => $this->row(
+                $this->dateOf($row->paid_on),
+                $this->bucketFor($row->payment_method, $row->shop_account_id, $row->branch_id),
+                -(float) $row->amount,
+                'landed',
+                'Import charge: '.\App\Enums\LandedChargeKind::from($row->kind)->label().($row->label ? ' ('.$row->label.')' : ''),
+                null,
+                $row->id,
+            ))->all();
+    }
+
+    /**
+     * A foreign payment's rupees over or under the booked part (Company group
+     * P2): stored as rupees moved less rupees booked, so a client's payment
+     * adds it and a payment to a vendor takes it away.
+     */
+    private function exchangeDifferences(?string $from, ?string $to): array
+    {
+        return DB::table('exchange_differences')
+            ->where('shop_id', $this->shopId)
+            ->when($from, fn ($q) => $q->where('moved_on', '>=', $from))
+            ->when($to, fn ($q) => $q->where('moved_on', '<=', $to))
+            ->get()
+            ->map(fn ($row) => $this->row(
+                $this->dateOf($row->moved_on),
+                $this->bucketFor($row->payment_method, $row->shop_account_id, $row->branch_id),
+                $row->sale_payment_id !== null ? (float) $row->amount : -(float) $row->amount,
+                'fx',
+                'Exchange difference: '.$row->currency.' '.number_format((float) $row->foreign_amount, 2).' at '.rtrim(rtrim(number_format((float) $row->paid_rate, 4, '.', ''), '0'), '.'),
                 null,
                 $row->id,
             ))->all();

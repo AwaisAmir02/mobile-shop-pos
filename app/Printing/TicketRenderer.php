@@ -84,7 +84,7 @@ final class TicketRenderer
 
         if ((float) $sale->tax_amount > 0) {
             $rate = rtrim(rtrim(number_format((float) $sale->tax_rate, 2), '0'), '.');
-            $p->pair('Sales tax '.$rate.'%'.($sale->tax_inclusive ? ' (included)' : '').($shop->food_tax_authority ? ' - '.$shop->food_tax_authority : ''), number_format((float) $sale->tax_amount, 2));
+            $p->pair('Sales tax '.$rate.'%'.($sale->tax_inclusive ? ' (included)' : '').($shop->sales_tax_authority ? ' - '.$shop->sales_tax_authority : ''), number_format((float) $sale->tax_amount, 2));
         }
 
         $p->bold()->pair('TOTAL', 'Rs '.number_format((float) $sale->total, 2))->bold(false);

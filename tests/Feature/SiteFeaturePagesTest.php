@@ -98,9 +98,9 @@ class SiteFeaturePagesTest extends TestCase
 
     public function test_every_business_group_and_business_type_has_its_page(): void
     {
-        $this->assertSame(['retail-shops', 'wholesale-distribution', 'online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants'], SiteIndustries::groupSlugs());
+        $this->assertSame(['retail-shops', 'wholesale-distribution', 'online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants', 'companies-agencies'], SiteIndustries::groupSlugs());
         $this->assertSame(
-            ['mobile-shop', 'pharmacy', 'kiryana-store', 'clothing-shoes', 'wholesaler', 'trader', 'distributor', 'social-seller', 'daraz-seller', 'online-brand', 'repair-workshop', 'salon', 'spa', 'gym', 'personal-training', 'school', 'college', 'academy', 'restaurants', 'home-kitchens', 'bakeries-sweets', 'catering-events'],
+            ['mobile-shop', 'pharmacy', 'kiryana-store', 'clothing-shoes', 'wholesaler', 'trader', 'distributor', 'social-seller', 'daraz-seller', 'online-brand', 'repair-workshop', 'salon', 'spa', 'gym', 'personal-training', 'school', 'college', 'academy', 'restaurants', 'home-kitchens', 'bakeries-sweets', 'catering-events', 'manufacturers', 'importers-trading', 'agencies'],
             SiteIndustries::pageSlugs(),
         );
         $this->assertSame([...SiteIndustries::groupSlugs(), ...SiteIndustries::pageSlugs()], SiteIndustries::slugs());
@@ -212,7 +212,7 @@ class SiteFeaturePagesTest extends TestCase
     public function test_groups_not_yet_proven_on_live_shops_say_new_on_every_page(): void
     {
         // Schools and Food were built after Online and Services and aren't proven on live shops either.
-        foreach (['online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants'] as $groupSlug) {
+        foreach (['online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants', 'companies-agencies'] as $groupSlug) {
             $group = SiteIndustries::findGroup($groupSlug);
             $this->assertSame('New', $group['badge']);
             $this->get('/industries/'.$groupSlug)->assertSee('role="note"', false)->assertSee($group['notice']);
@@ -296,6 +296,10 @@ class SiteFeaturePagesTest extends TestCase
             ->assertSee('Delivery apps such as foodpanda aren’t connected to us yet');
         $this->get('/')->assertSee('HisabOKitab doesn’t file anything with a tax department');
         $this->get('/industries/home-kitchens')->assertSee('Customers pay cash on delivery or at pickup for now');
+        // Companies (2026-12-05): tax at the shop's own rates, and the parts left for P2 named.
+        $this->get('/industries/companies-agencies')->assertSee('doesn’t connect to or file anything with FBR or a provincial tax department');
+        $this->get('/industries/importers-trading')->assertSee('Landed cost, purchases in foreign currency and shipment tracking aren’t built yet');
+        $this->get('/industries/agencies')->assertSee('Timesheets come next');
 
         // Plan-gated parts say which plans: payroll, result alerts and the online store connection.
         $this->get('/industries/schools-academies')->assertSee('paid through payroll on plans that include it')->assertSee('On plans that include result alerts');
@@ -369,7 +373,7 @@ class SiteFeaturePagesTest extends TestCase
                 $urls[] = $item['url'];
             }
         }
-        $this->assertCount(28, $urls);
+        $this->assertCount(32, $urls);
 
         foreach (['/', '/pricing', '/industries', '/industries/pharmacy', '/industries/online-sellers', '/features/udhaar'] as $path) {
             $html = $this->get($path)->assertOk()->getContent();
@@ -438,18 +442,24 @@ class SiteFeaturePagesTest extends TestCase
         $this->assertStringContainsString('<a href="'.route('site.industries').'" class="hover:text-brand-700">All industries</a>', $footer);
         $this->assertStringContainsString('salons, gyms and workshops', $footer);
 
-        $this->assertStringContainsString('schools and academies, and restaurants, bakeries and caterers', $footer);
+        $this->assertStringContainsString('schools and academies, restaurants, bakeries and caterers, and manufacturers, importers and agencies', $footer);
 
         $this->get('/')->assertSee('Does it work for salons, gyms and workshops?')->assertSee('Can a wholesaler or distributor use it?')
             ->assertSee('Can a school or academy use it?')->assertSee('Does it work for restaurants and bakeries?')
-            ->assertSee('Six kinds of business.')->assertDontSee('Four kinds of business.');
-        $this->get('/about')->assertSee('workshops, salons, spas, gyms and trainers')->assertSee('restaurants, home kitchens, bakeries and caterers');
+            ->assertSee('Can a factory, importer or agency use it?')
+            ->assertSee('Seven kinds of business.')->assertDontSee('Six kinds of business.');
+        $this->get('/about')->assertSee('workshops, salons, spas, gyms and trainers')->assertSee('restaurants, home kitchens, bakeries and caterers')->assertSee('milestone and retainer billing for agencies');
 
-        // Six groups sit in even rows of three: the mega-menu, the home cards and the features trade cards.
-        $this->assertStringContainsString('grid min-h-0 grid-cols-3 gap-2', $html);
-        $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-3', $whoItsFor);
+        // Seven groups sit four across, then three: the mega-menu, the home cards, the features trade cards and pricing.
+        $this->assertStringContainsString('grid min-h-0 grid-cols-4 gap-2', $html);
+        $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-12', $whoItsFor);
+        $this->assertSame(4, substr_count($whoItsFor, 'lg:col-span-3'));
+        $this->assertSame(3, substr_count($whoItsFor, 'lg:col-span-4'));
         $features = str($this->get('/features')->getContent())->after('id="services"')->before('id="control"')->toString();
-        $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-3', $features);
+        $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-12', $features);
+        $this->assertSame([4, 3], [substr_count($features, 'lg:col-span-3'), substr_count($features, 'lg:col-span-4')]);
+        $pricing = $this->get('/pricing')->getContent();
+        $this->assertSame([4, 3], [substr_count($pricing, 'data-pricing-card="') > 0 ? substr_count($pricing, 'lg:col-span-3') : 0, substr_count($pricing, 'lg:col-span-4')]);
     }
 
     public function test_pricing_names_counter_services_plainly_and_lists_every_groups_tools(): void

@@ -137,8 +137,9 @@ class LedgerHealthReport
         $owed = 0.0;
         $explained = 0.0;
 
-        // A bakery's own production (Food group) was never bought, so nobody is owed for it.
-        foreach (DB::table('stock_ins')->where('shop_id', $this->shop->id)->where('status', '!=', RecordStatus::Cancelled->value)->whereNull('production_run_id')->get(['id', 'total_cost', 'amount_paid', 'payment_status']) as $row) {
+        // A bakery's or factory's own production was never bought, so nobody is owed for it;
+        // job work (Company group P2) owes the job worker their charge, on a batch with a vendor.
+        foreach (DB::table('stock_ins')->where('shop_id', $this->shop->id)->where('status', '!=', RecordStatus::Cancelled->value)->where(fn ($q) => $q->whereNull('production_run_id')->orWhereNotNull('vendor_id'))->get(['id', 'total_cost', 'amount_paid', 'payment_status']) as $row) {
             $screens = $row->payment_status === 'paid' ? 0.0 : max(0.0, (float) ($row->total_cost ?? 0) - (float) $row->amount_paid);
             $ledger = (float) ($row->total_cost ?? 0) - (float) ($paidByRow[$row->id] ?? 0);
             $owed += $screens;

@@ -33,6 +33,11 @@ class CancelStockIn
                 throw ValidationException::withMessages(['cancelReason' => 'This stock was made in-house. Undo it from Production instead, so its ingredients go back to stock.']);
             }
 
+            // Company group P2: import charges were spread into it; they come out first.
+            if ((float) $entry->landed_cost > 0) {
+                throw ValidationException::withMessages(['cancelReason' => 'Import charges are spread into this stock. Cancel them on its shipment first.']);
+            }
+
             // A used phone's batch goes with its buyback record.
             if (! $fromBuyback && Buybacks::forStockIn($entry->id)) {
                 throw ValidationException::withMessages(['quantity' => 'This stock is a used phone bought from a customer. Cancel it from Used Phone Buyback instead.']);

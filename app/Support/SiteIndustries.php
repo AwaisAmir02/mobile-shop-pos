@@ -11,7 +11,7 @@ use App\Enums\BusinessGroup;
  * footer and the sitemap. Two levels, both served at /industries/{slug}:
  *
  *  - groups(): one overview page per BusinessGroup (Shops, Wholesale,
- *    Online, Services, Schools, Food), listing its business types;
+ *    Online, Services, Schools, Food, Companies), listing its business types;
  *  - all(): one full page per business type (BusinessCategory), with the
  *    same shape as a SiteFeatures page plus `group`, `category` and `short`.
  *
@@ -208,6 +208,32 @@ class SiteIndustries
                     ['Your rates, your returns', 'Service charge and tax use the rates you set. HisabOKitab doesn’t connect to or file anything with a tax department, so keep filing your returns the way you do now.'],
                 ],
                 'related' => ['pos', 'online-store', 'payroll'],
+            ],
+            'companies-agencies' => [
+                'group' => BusinessGroup::Company,
+                'name' => 'Companies & Agencies',
+                'seo_title' => 'Manufacturing, Import & Agency Software in Pakistan',
+                'summary' => 'Production from a bill of materials, quotations and proforma invoices, sales tax invoices with both NTNs, tax withheld by clients, and project and retainer billing for agencies.',
+                'icon' => 'briefcase',
+                'badge' => 'New',
+                'notice' => 'New: factory, importer and agency tools are built and tested, and rolling out now. Sales tax is worked out at the rates you set; HisabOKitab doesn’t connect to or file anything with FBR or a provincial tax department, so keep filing your returns the way you do now.',
+                'eyebrow' => 'Manufacturers, importers & agencies',
+                'title' => 'Quote it, make it or do it, then bill it properly',
+                'lead' => 'Send a quotation or proforma invoice, turn the accepted one into an invoice, an order or a project, and bill businesses with your sales tax and both tax numbers on it.',
+                'description' => 'Software for manufacturers, importers and agencies in Pakistan: production from a bill of materials, quotations and proforma invoices, sales tax invoices, tax withheld by clients, milestone and retainer billing.',
+                'shared_title' => 'What every company gets',
+                'items' => [
+                    ['receipt', 'Quotations & proforma invoices', 'Quote products or any line you type, as a PDF; the one they accept becomes an invoice in one step.'],
+                    ['tag', 'Sales tax at your rates', 'Your sales tax rate, a different one for card payments if you need it, added on top or included in the price.'],
+                    ['id', 'Both tax numbers on the invoice', 'Your NTN and STRN, and your customer’s business name, NTN and STRN, on every invoice.'],
+                    ['calculator', 'Tax withheld by clients', 'A client pays less and sends a certificate for the rest; record it against the invoice and the bill is settled.'],
+                    ['chart', 'Dues & statements', 'Who owes what on which invoice, a running statement for every customer, and payments against the oldest bills first.'],
+                    ['finger', 'Staff attendance', 'Staff clock in with a PIN, a QR badge or, for a factory or warehouse, a fingerprint device.'],
+                ],
+                'spotlights' => [
+                    ['Your rates, your returns', 'Sales tax uses the rates you set, and every invoice shows it. HisabOKitab doesn’t connect to or file anything with a tax department.'],
+                ],
+                'related' => ['udhaar', 'payroll', 'reports'],
             ],
         ];
     }
@@ -832,6 +858,83 @@ class SiteIndustries
                 ],
                 'pair' => ['A restaurant too?', 'Sign up as a caterer and tick “Restaurant”: tables and kitchen tickets join your events.'],
                 'related' => ['pos', 'udhaar', 'payroll'],
+            ],
+            'manufacturers' => [
+                'group' => 'companies-agencies',
+                'category' => BusinessCategory::Manufacturer,
+                'name' => 'Manufacturers & Factories',
+                'short' => 'Manufacturers',
+                'seo_title' => 'Manufacturing Software Pakistan: Production & Costing',
+                'summary' => 'Production from a bill of materials that stops when materials are short, labour and overhead per unit, rejects, a cost sheet per run, and dealer orders on credit.',
+                'icon' => 'cog',
+                'eyebrow' => 'Manufacturers, factories & workshops',
+                'title' => 'What it took to make, and what it cost',
+                'lead' => 'Record a production run and its materials come off stock, the finished goods go in at what they really cost — materials, labour and overhead — and a run you don’t have the materials for is stopped before it’s saved.',
+                'description' => 'Manufacturing software for Pakistan: bill of materials, production runs into stock, labour and overhead costing, rejects, material consumption and cost sheets, dealer orders, quotations and sales tax invoices.',
+                'items' => [
+                    ['layers', 'Bill of materials', 'What one unit takes: kilos of steel, litres of paint, a carton. A run of 200 takes 200 times that.'],
+                    ['shield', 'No run without the materials', 'If your stock is short of any material, the run is refused and the shortfall listed, so stock never goes below zero.'],
+                    ['calculator', 'Labour & overhead per unit', 'Add a fixed labour and overhead cost per unit, so the finished goods carry their full cost.'],
+                    ['trash', 'Rejects', 'Made 200, 6 rejected? The good 194 go into stock and carry the cost of all 200.'],
+                    ['chart', 'Cost sheet & materials used', 'Each run’s materials, labour and overhead and cost per good unit, and every material used over a period.'],
+                    ['truck', 'Dealer orders', 'Book a dealer’s order, deliver it from stock and bill it, with cheques tracked until they clear.'],
+                ],
+                'spotlights' => [
+                    ['One rate for labour and overhead', 'The labour and overhead rate is a fixed figure per unit that you set and change. It isn’t worked out from actual wages and bills each month.'],
+                ],
+                'pair' => ['Import and trade as well?', 'Sign up as a manufacturer and tick “Importer / trading house”: a trader’s contra and the importer’s tools join production.'],
+                'related' => ['stock', 'purchase-orders', 'reports'],
+            ],
+            'importers-trading' => [
+                'group' => 'companies-agencies',
+                'category' => BusinessCategory::TradingCompany,
+                'name' => 'Importers & Trading Houses',
+                'short' => 'Importers',
+                'seo_title' => 'Import & Trading Company Software in Pakistan',
+                'summary' => 'Wholesale rates, contra with parties you buy from and sell to, cheques and post-dated cheques, bonus stock, quotations and sales tax invoices for importers and trading houses.',
+                'icon' => 'container',
+                'eyebrow' => 'Importers, indenters & trading houses',
+                'title' => 'Buy in bulk, sell to businesses, keep the books square',
+                'lead' => 'Sell to businesses at your wholesale rates with quotations and sales tax invoices, track cheques until they clear, and settle parties you both buy from and sell to by contra.',
+                'description' => 'Software for importers and trading companies in Pakistan: wholesale rates, contra settlement, cheques and PDC, purchase returns, bonus stock, quotations, proforma invoices and sales tax invoices.',
+                'items' => [
+                    ['tag', 'Wholesale rates', 'A second, lower price on every product for business customers.'],
+                    ['arrows', 'Contra', 'A party you buy from and sell to? Set one balance against the other.'],
+                    ['banknotes', 'Cheques & PDC', 'Cheques received and given, tracked until they clear or bounce.'],
+                    ['return', 'Purchase returns', 'Send damaged or wrong stock back to the supplier against what you owe.'],
+                    ['gift', 'Bonus stock', 'Free units from a supplier go into stock at no cost.'],
+                    ['receipt', 'Proforma invoices', 'A proforma invoice for an advance or an LC, turned into the real invoice when the goods go.'],
+                ],
+                'spotlights' => [
+                    ['Import costing comes next', 'Landed cost, purchases in foreign currency and shipment tracking aren’t built yet. For now, enter the full rupee cost on Stock In.'],
+                ],
+                'pair' => ['Make things too?', 'Sign up as an importer and tick “Manufacturer / factory”: production from a bill of materials joins your trading tools.'],
+                'related' => ['purchase-orders', 'udhaar', 'stock'],
+            ],
+            'agencies' => [
+                'group' => 'companies-agencies',
+                'category' => BusinessCategory::Agency,
+                'name' => 'Agencies & Software Houses',
+                'short' => 'Agencies',
+                'seo_title' => 'Agency & Software House Billing Software Pakistan',
+                'summary' => 'Quotations that become projects, milestone billing, monthly retainers that bill themselves, advances, and tax withheld by clients for ad, design and software agencies.',
+                'icon' => 'code',
+                'eyebrow' => 'Ad, design & digital agencies, software houses',
+                'title' => 'Quote the work, bill it as it’s delivered',
+                'lead' => 'Turn an accepted quotation into a project, bill each milestone when it’s reached, let monthly retainers invoice themselves, and see what every client still owes.',
+                'description' => 'Billing software for agencies and software houses in Pakistan: quotations, projects with milestone invoices, monthly retainers, advances, sales tax invoices and income tax withheld by clients.',
+                'items' => [
+                    ['clipboard', 'Projects & milestones', 'A project’s milestones, each billed as its own invoice when it’s reached, with what’s billed and still owed.'],
+                    ['calendar', 'Monthly retainers', 'A fixed monthly fee invoices itself on its day each month, until you pause or end it.'],
+                    ['receipt', 'Quote to project', 'Accept a quotation as a project and each of its lines becomes a milestone.'],
+                    ['sparkles', 'Service menu', 'Your services and rates, ready to quote and bill.'],
+                    ['banknotes', 'Advances', 'Take an advance before work starts and use it against the client’s bill when you invoice.'],
+                    ['chat', 'Client notes', 'Briefs, preferences and what was agreed, noted against each client.'],
+                ],
+                'spotlights' => [
+                    ['Timesheets come next', 'Hours logged against a project, and billing by the hour, aren’t built yet. Bill by milestone or retainer for now.'],
+                ],
+                'related' => ['udhaar', 'payroll', 'reports'],
             ],
         ];
     }

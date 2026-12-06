@@ -25,6 +25,8 @@ class GrnLine extends Model
         'quantity',
         'unit',
         'cost_price',
+        // A foreign order's unit cost in its currency (Company group P2); cost_price is it in rupees.
+        'foreign_cost',
         'selling_price',
         'expiry_date',
     ];

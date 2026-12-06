@@ -24,6 +24,8 @@ enum SalePaymentMethod: string
     case GiftVoucher = 'gift_voucher';
     /** A deposit the customer paid ahead on a booking or job (App\Actions\CustomerDeposits). The money came in then. */
     case Deposit = 'deposit';
+    /** Income tax the client kept back and paid on the shop's behalf, by its certificate (App\Actions\ClientWithholding). No money moves. */
+    case TaxWithheld = 'tax_withheld';
 
     public function label(): string
     {
@@ -37,6 +39,7 @@ enum SalePaymentMethod: string
             self::Courier => 'Courier payout',
             self::GiftVoucher => 'Gift voucher',
             self::Deposit => 'Deposit',
+            self::TaxWithheld => 'Tax withheld by client',
         };
     }
 
@@ -79,6 +82,10 @@ enum SalePaymentMethod: string
 
         if ($case === self::GiftVoucher || $case === self::Deposit) {
             throw ValidationException::withMessages(['paymentMethod' => 'A gift voucher or deposit is used through its own option on New Sale.']);
+        }
+
+        if ($case === self::TaxWithheld) {
+            throw ValidationException::withMessages(['paymentMethod' => 'Tax a client kept back is recorded on the invoice, with its certificate.']);
         }
 
         if ($case === self::StoreCredit) {

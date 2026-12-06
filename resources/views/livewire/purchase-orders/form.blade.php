@@ -21,6 +21,10 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
     public string $expectedDate = '';
     public string $note = '';
 
+    // An importer's order in a foreign currency (Company group P2): costs in it, at the rate expected.
+    public string $currency = '';
+    public string $exchangeRate = '';
+
     /** @var array<int, array{product_id: string, quantity: string, expected_cost: string}> */
     public array $lines = [];
     public int $nextRow = 1;
@@ -47,6 +51,8 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
         $this->orderDate = $po->order_date->toDateString();
         $this->expectedDate = $po->expected_date?->toDateString() ?? '';
         $this->note = (string) $po->note;
+        $this->currency = (string) $po->currency?->value;
+        $this->exchangeRate = $po->exchange_rate !== null ? rtrim(rtrim((string) $po->exchange_rate, '0'), '.') : '';
 
         foreach ($po->lines as $line) {
             $this->lines[$this->nextRow++] = ['product_id' => (string) $line->product_id, 'quantity' => (string) $line->quantity, 'expected_cost' => (string) ($line->expected_cost ?? '')];
@@ -67,7 +73,8 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
     {
         [$row, $field] = explode('.', $key);
 
-        if ($field === 'product_id' && is_numeric($value)) {
+        // The product's cost is in rupees, so a foreign order's costs are typed in.
+        if ($field === 'product_id' && is_numeric($value) && $this->currency === '') {
             $this->lines[$row]['expected_cost'] = (string) (Product::find($value)?->cost_price ?? '');
         }
     }
@@ -83,6 +90,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
             'products' => $products,
             'productsById' => $products->keyBy('id'),
             'branches' => $context->restrictedBranchId() ? collect() : $context->branchesFor($shopId),
+            'imports' => Auth::user()->shop->usesTool(\App\Enums\CompanyTool::Imports),
         ];
     }
 
@@ -116,6 +124,8 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
                 'order_date' => $this->orderDate,
                 'expected_date' => $this->expectedDate !== '' ? $this->expectedDate : null,
                 'note' => $this->note,
+                'currency' => $this->currency,
+                'exchange_rate' => $this->exchangeRate,
             ],
             array_values(array_map(fn (array $line) => [
                 'product_id' => (int) $line['product_id'],
@@ -166,6 +176,25 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
                 @endif
             </div>
 
+            @if ($imports)
+                <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" data-order-currency>
+                    <x-ui.field label="Currency" name="currency" for="currency" help="Rupees, or the supplier's currency">
+                        <x-ui.select wire:model.live="currency" id="currency">
+                            <option value="">Pakistani rupee (PKR)</option>
+                            @foreach (\App\Enums\Currency::options() as $code => $label)
+                                <option value="{{ $code }}">{{ $label }}</option>
+                            @endforeach
+                        </x-ui.select>
+                    </x-ui.field>
+
+                    @if ($currency !== '')
+                        <x-ui.field label="Exchange Rate" name="exchangeRate" for="exchangeRate" :help="'Rupees for 1 '.$currency.', expected. Each receipt is booked at the rate on its day.'">
+                            <x-ui.input wire:model="exchangeRate" id="exchangeRate" type="number" min="0" step="0.0001" />
+                        </x-ui.field>
+                    @endif
+                </div>
+            @endif
+
             <div class="mt-4">
                 <x-ui.field label="Note" name="note" for="note" help="Optional">
                     <x-ui.input wire:model="note" id="note" />
@@ -194,7 +223,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
                             <x-ui.input wire:model="lines.{{ $row }}.quantity" id="line-quantity-{{ $row }}" type="number" :min="$rowUnit->inputMin()" :step="$rowUnit->inputStep()" />
                         </x-ui.field>
 
-                        <x-ui.field :label="$rowUnit->allowsDecimals() ? 'Expected Cost (per '.$rowUnit->symbol().')' : 'Expected Cost'" name="lines.{{ $row }}.expected_cost" for="line-cost-{{ $row }}" help="Optional">
+                        <x-ui.field :label="($rowUnit->allowsDecimals() ? 'Expected Cost (per '.$rowUnit->symbol().')' : 'Expected Cost').($currency !== '' ? ' '.$currency : '')" name="lines.{{ $row }}.expected_cost" for="line-cost-{{ $row }}" help="Optional">
                             <x-ui.input wire:model="lines.{{ $row }}.expected_cost" id="line-cost-{{ $row }}" type="number" min="0" step="0.01" wire:key="line-cost-input-{{ $row }}-{{ $line['product_id'] }}" />
                         </x-ui.field>
 

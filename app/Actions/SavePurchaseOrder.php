@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\CompanyTool;
 use App\Enums\RevisionAction;
 use App\Models\ModuleRevision;
 use App\Models\Product;
@@ -9,6 +10,7 @@ use App\Models\PurchaseOrder;
 use App\Models\Shop;
 use App\Models\Vendor;
 use App\Support\BranchContext;
+use App\Support\ForeignMoney;
 use App\Support\Quantity;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -17,8 +19,8 @@ use Illuminate\Validation\ValidationException;
 class SavePurchaseOrder
 {
     /**
-     * @param  array{vendor_id: int, branch_id: ?int, order_date: string, expected_date: ?string, note: ?string}  $fields
-     * @param  array<int, array{product_id: int, quantity: int|float|string, expected_cost: ?float}>  $lines
+     * @param  array{vendor_id: int, branch_id: ?int, order_date: string, expected_date: ?string, note: ?string, currency?: ?string, exchange_rate?: mixed}  $fields
+     * @param  array<int, array{product_id: int, quantity: int|float|string, expected_cost: ?float}>  $lines  expected_cost in the order's currency
      */
     public static function handle(?PurchaseOrder $order, array $fields, array $lines, ?int $userId): PurchaseOrder
     {
@@ -32,8 +34,16 @@ class SavePurchaseOrder
             throw ValidationException::withMessages(['lines' => 'Each product can only be on one line of an order.']);
         }
 
-        return DB::transaction(function () use ($order, $fields, $lines, $userId) {
+        // An importer's order can be in a foreign currency (Company group P2), at the rate expected when placed.
+        $currency = ForeignMoney::currency($fields['currency'] ?? null);
+        $rate = $currency !== null ? ForeignMoney::rate($fields['exchange_rate'] ?? null) : null;
+
+        return DB::transaction(function () use ($order, $fields, $lines, $userId, $currency, $rate) {
             $vendor = Vendor::findOrFail($fields['vendor_id']);
+
+            if ($currency !== null && ! Shop::find($vendor->shop_id)?->usesTool(CompanyTool::Imports)) {
+                throw ValidationException::withMessages(['currency' => 'Orders in a foreign currency are for importers.']);
+            }
 
             $snapshot = null;
 
@@ -50,6 +60,8 @@ class SavePurchaseOrder
                     'order_date' => $order->order_date->toDateString(),
                     'expected_date' => $order->expected_date?->toDateString(),
                     'note' => $order->note,
+                    'currency' => $order->currency?->value,
+                    'exchange_rate' => $order->exchange_rate,
                     'lines' => $order->lines->map(fn ($line) => $line->only(['product_id', 'product_name', 'expected_cost']) + ['quantity' => $line->quantity, 'unit' => $line->unit->value])->all(),
                 ];
             }
@@ -60,6 +72,8 @@ class SavePurchaseOrder
                 'order_date' => $fields['order_date'],
                 'expected_date' => $fields['expected_date'] ?: null,
                 'note' => filled($fields['note'] ?? null) ? $fields['note'] : null,
+                'currency' => $currency,
+                'exchange_rate' => $rate,
             ]);
             $order->shop_id = $vendor->shop_id;
             $order->branch_id = self::branchFor($vendor->shop_id, $fields['branch_id'] ?? null);

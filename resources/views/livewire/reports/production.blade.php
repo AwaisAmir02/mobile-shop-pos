@@ -58,7 +58,7 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
     </x-ui.filter-bar>
 
     <x-ui.stat-row>
-        <x-ui.stat label="Ingredient Cost" :value="'Rs '.number_format($totals['cost'], 2)" :sub="$totals['runs'].' runs'" tone="brand" />
+        <x-ui.stat label="Cost" :value="'Rs '.number_format($totals['cost'], 2)" :sub="$totals['runs'].' runs'" tone="brand" />
         <x-ui.stat label="Shortfall" :value="'Rs '.number_format($totals['shortfall'], 2)" sub="What recipes wanted but stock didn't hold" />
     </x-ui.stat-row>
 

@@ -1,11 +1,12 @@
 @php
     $faqs = [
         ['What is HisabOKitab?', 'HisabOKitab is POS, inventory and accounts software made in Pakistan. It records your sales, stock, udhaar, cash and expenses in one place, and adds WhatsApp ordering, Facebook and Instagram posting and Meta ads on the plans that include them.'],
-        ['Which businesses is it for?', 'Six kinds of business. Shops: mobile and electronics shops, pharmacies and medical stores, kiryana and general stores, clothing and shoe shops, and any other counter. Wholesale: wholesalers, traders and distributors. Online sellers on Facebook, Instagram, WhatsApp and Daraz, and small online brands. Services: repair workshops, salons and barbers, spas, gyms and personal trainers. Schools, colleges and academies. Restaurants, cafés and fast food, home kitchens, bakeries and sweet shops, and caterers. Screens like job cards, load sheets, fee vouchers or kitchen tickets only appear for the businesses that need them.'],
+        ['Which businesses is it for?', 'Seven kinds of business. Shops: mobile and electronics shops, pharmacies and medical stores, kiryana and general stores, clothing and shoe shops, and any other counter. Wholesale: wholesalers, traders and distributors. Online sellers on Facebook, Instagram, WhatsApp and Daraz, and small online brands. Services: repair workshops, salons and barbers, spas, gyms and personal trainers. Schools, colleges and academies. Restaurants, cafés and fast food, home kitchens, bakeries and sweet shops, and caterers. Companies: manufacturers, importers and trading houses, and agencies and software houses. Screens like job cards, load sheets, fee vouchers or kitchen tickets only appear for the businesses that need them.'],
         ['Can a wholesaler or distributor use it?', 'Yes. Wholesalers, traders and distributors get trade prices per customer, credit limits, payment terms with a dues aging report, a cheque and PDC register, purchase returns and bonus stock — and distributors also get sales orders, load sheets, routes and trade schemes with claims.'],
         ['Does it work for salons, gyms and workshops?', 'Yes. Service businesses get appointments and a walk-in queue, a service menu billed with products, staff commission that flows into payroll, memberships and packages, staff attendance and WhatsApp reminders. Workshops get job cards, and gyms can check members in with a fingerprint device or a QR card.'],
         ['Can a school or academy use it?', 'Yes. Schools, colleges and academies issue a month’s fee vouchers per family in one action, follow up defaulters, mark attendance with WhatsApp alerts to parents, and run exams with report cards. Schools and colleges also get timetables and transport routes; academies get batches with a teacher’s share of the fees.'],
         ['Does it work for restaurants and bakeries?', 'Yes. Restaurants get tables, kitchen tickets by station, table QR ordering, bookings and split bills; home kitchens get delivery orders and riders; bakeries get production from recipes and cake orders; caterers get per-head quotes and deposits. Service charge and tax use your own rates: HisabOKitab doesn’t file anything with a tax department.'],
+        ['Can a factory, importer or agency use it?', 'Yes. Manufacturers record production from a bill of materials, with labour and overhead per unit and rejects, and a run is stopped when materials are short. Every company sends quotations and proforma invoices, bills with sales tax at its own rates and both NTNs on the invoice, and records tax a client withheld. Agencies bill projects by milestone and monthly retainers that invoice themselves. HisabOKitab doesn’t file anything with FBR.'],
         ['Can customers return or exchange items?', 'Yes, on every plan. Take items back against the original invoice with a credit note PDF, refund in cash or as store credit, or exchange for another item in one step. You can also run promotions with start and end dates that apply at the counter automatically.'],
         ['Do I need to install anything?', 'No. HisabOKitab runs in your browser on a phone, tablet or computer. Log in and start selling.'],
         ['Is it available in Urdu?', 'Every screen has a guide in Roman Urdu and English, and the WhatsApp chatbot replies to customers in Urdu or English, whichever they write in.'],
@@ -59,7 +60,7 @@
     ];
 @endphp
 
-<x-site.layout :schema="$schema" description="Business software in Pakistan for shops, wholesalers, online sellers, salons, gyms and workshops, schools and academies, and restaurants: sales, stock, udhaar, cash and WhatsApp orders.">
+<x-site.layout :schema="$schema" description="Business software in Pakistan for shops, wholesalers, online sellers, salons, gyms, workshops, schools, restaurants, factories and agencies: sales, stock, udhaar, cash and WhatsApp orders.">
     <section class="relative overflow-hidden">
         <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
             <div class="absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,#000_60%,transparent_100%)] opacity-60"></div>
@@ -165,11 +166,12 @@
 
     <section class="bg-slate-50 py-24 lg:py-28">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <x-site.section-heading eyebrow="Who it’s for" title="Made for the way you do business" lead="One app, set up for your kind of business — shops, wholesale, online selling, services, schools or food, from a single counter to several branches." />
+            <x-site.section-heading eyebrow="Who it’s for" title="Made for the way you do business" lead="One app, set up for your kind of business — shops, wholesale, online selling, services, schools, food or companies, from a single counter to several branches." />
             {{-- Driven by SiteIndustries, so a new business type shows up here, in the menu and in the footer together. --}}
-            <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {{-- Seven groups: four across, then three (lg:col-span-3, then 4, of 12). --}}
+            <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-12">
                 @foreach (\App\Support\SiteIndustries::menu() as $i => $group)
-                    <div class="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 transition duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-xl hover:shadow-brand-950/5" data-reveal style="--reveal-delay: {{ ($i % 3) * 80 }}ms">
+                    <div @class(['flex flex-col rounded-2xl border border-slate-200 bg-white p-6 transition duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-xl hover:shadow-brand-950/5', 'lg:col-span-3' => $i < 4, 'lg:col-span-4' => $i >= 4]) data-reveal style="--reveal-delay: {{ ($i < 4 ? $i : $i - 4) * 80 }}ms">
                         <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-50 text-accent-600"><x-site.icon :name="$group['icon']" /></span>
                         <h3 class="mt-5 text-base font-semibold text-slate-900"><a href="{{ $group['url'] }}" class="hover:text-brand-700">{{ $group['name'] }}</a>@if ($group['badge'])<span class="ml-1.5 inline-flex rounded-full bg-accent-100 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-accent-700">{{ $group['badge'] }}</span>@endif</h3>
                         <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">{{ $group['summary'] }}</p>

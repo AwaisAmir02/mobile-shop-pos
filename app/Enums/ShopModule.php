@@ -168,7 +168,7 @@ enum ShopModule: string
             self::Batches => 'Academy: Batches & Teacher Fee Share',
             self::FoodOrders => 'Food: Orders, Kitchen & Riders',
             self::Menu => 'Food: Menu & Recipes',
-            self::Production => 'Bakery: Production',
+            self::Production => 'Production',
             self::Catering => 'Food: Catering & Events',
             default => $this->mainScreen()->label(),
         };
@@ -225,6 +225,11 @@ enum ShopModule: string
 
         if ($shop !== null && ! $shop->isFood()) {
             unset($groups['Food']);
+        }
+
+        // A factory's Production screen is the bakery's, listed under its own group (Company group P1).
+        if ($shop !== null && $shop->usesTool(\App\Enums\CompanyTool::Manufacturing)) {
+            $groups['Company'] = [self::Production];
         }
 
         return $groups;

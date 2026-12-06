@@ -142,9 +142,13 @@
                         {{ $sale->shop->phone }}
                     </div>
                 @endif
+                @if ($sellerTax = collect([$sale->shop->ntn ? 'NTN '.$sale->shop->ntn : null, $sale->shop->strn ? 'STRN '.$sale->shop->strn : null])->filter()->implode(' · '))
+                    <div class="shop-meta" data-seller-tax>{{ $sellerTax }}</div>
+                @endif
             </td>
             <td class="text-right">
-                <div class="invoice-title">Invoice</div>
+                {{-- A bill carrying the shop's sales tax is a sales tax invoice; rates only, nothing is filed anywhere. --}}
+                <div class="invoice-title">{{ (float) $sale->tax_amount > 0 && ! $sale->shop->isFood() ? 'Sales Tax Invoice' : 'Invoice' }}</div>
                 <div class="invoice-meta">{{ $sale->invoiceNumber() }}</div>
                 <div class="invoice-meta">{{ $sale->created_at->format('d M Y, h:i A') }}</div>
             </td>
@@ -153,8 +157,10 @@
 
     @php
         $hasItemDiscounts = $sale->items->contains(fn ($item) => (float) $item->discount_amount > 0);
-        // Wholesale businesses bill another business: who it is, and where their account stands.
-        $billTo = $sale->shop->isWholesale() && $sale->customer_id ? $sale->customer : null;
+        // Wholesale businesses and companies bill another business, and a sales tax invoice names its buyer:
+        // who it is, and where their account stands.
+        $salesTaxed = (float) $sale->tax_amount > 0 && ! $sale->shop->isFood();
+        $billTo = ($sale->shop->billsBusinesses() || $salesTaxed) && $sale->customer_id ? $sale->customer : null;
     @endphp
 
     @if ($billTo)
@@ -243,6 +249,12 @@
                 <td class="text-right">Rs {{ number_format($sale->discount_amount, 2) }}</td>
             </tr>
         @endif
+        @if ($salesTaxed)
+            <tr data-sales-tax>
+                <td>{{ \App\Support\SalesTax::label($sale->shop, $sale->tax_rate !== null ? (float) $sale->tax_rate : null, (bool) $sale->tax_inclusive) }}</td>
+                <td class="text-right">{{ $sale->tax_inclusive ? '' : '+ ' }}Rs {{ number_format($sale->tax_amount, 2) }}</td>
+            </tr>
+        @endif
 @if ((float) $sale->delivery_charge > 0)
             <tr>
                 <td>Delivery charge</td>
@@ -253,6 +265,15 @@
             <td>Total</td>
             <td class="text-right">Rs {{ number_format($sale->total, 2) }}</td>
         </tr>
+        @if ($sale->currency)
+            <tr class="total-row">
+                <td>Amount in {{ $sale->currency->value }}</td>
+                <td class="text-right">{{ $sale->currency->format($sale->foreign_total) }}</td>
+            </tr>
+            <tr>
+                <td colspan="2">Booked at Rs {{ rtrim(rtrim(number_format((float) $sale->exchange_rate, 4), '0'), '.') }} per {{ $sale->currency->value }}. Export of services: no sales tax charged.</td>
+            </tr>
+        @endif
         @if (! $sale->isCancelled() && ($returned = $sale->returnedValue()) > 0)
             <tr>
                 <td>Returned</td>

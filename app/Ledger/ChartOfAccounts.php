@@ -20,9 +20,13 @@ class ChartOfAccounts
     public const BANK = '1100';
     public const NOT_CLASSIFIED = '1150';
     public const TAX_DEDUCTED = '1170';
+    /** Income tax a client kept back when paying an invoice (Company group, ClientWithholding). */
+    public const TAX_DEDUCTED_BY_CUSTOMERS = '1180';
     public const RECEIVABLE = '1200';
     public const EMPLOYEE_ADVANCES = '1250';
     public const INVENTORY = '1300';
+    /** Materials issued to a factory's work orders and not yet made into stock (Company group P2, WorkOrderBuilder). */
+    public const WORK_IN_PROGRESS = '1310';
     /** A traded-in phone: the sale's Trade-in payment and the buyback's payment meet here and net to zero. */
     public const TRADE_IN = '1350';
     public const EXCHANGE_CLEARING = '1360';
@@ -53,10 +57,14 @@ class ChartOfAccounts
     public const SCHEME_INCOME = '4450';
     public const DELIVERY_INCOME = '4460';
     public const FORFEITED_DEPOSITS = '4470';
+    /** Rupees a foreign-currency payment moved over or under its bill's booked rate (Company group P2): gains credit it, losses debit it. */
+    public const EXCHANGE_DIFFERENCE = '4490';
     public const SERVICE_CHARGE_INCOME = '4480';
     public const COGS = '5000';
     public const WRITE_OFFS = '5100';
     public const ADJUSTMENTS = '5200';
+    /** A factory's labour and overhead put into the stock it made (Company group, ProductionRunBuilder): a credit against those costs. */
+    public const OVERHEAD_ABSORBED = '5250';
     public const SALARIES = '6000';
     public const EXPENSES = '6100';
     public const COURIER_CHARGES = '6150';
@@ -67,9 +75,11 @@ class ChartOfAccounts
         self::BANK => ['Bank & Wallets', LedgerAccount::ASSET],
         self::NOT_CLASSIFIED => ['Receipts Not Classified', LedgerAccount::ASSET],
         self::TAX_DEDUCTED => ['Tax Deducted by Couriers', LedgerAccount::ASSET],
+        self::TAX_DEDUCTED_BY_CUSTOMERS => ['Tax Deducted by Customers', LedgerAccount::ASSET],
         self::RECEIVABLE => ['Accounts Receivable', LedgerAccount::ASSET],
         self::EMPLOYEE_ADVANCES => ['Employee Advances', LedgerAccount::ASSET],
         self::INVENTORY => ['Inventory', LedgerAccount::ASSET],
+        self::WORK_IN_PROGRESS => ['Work in Progress', LedgerAccount::ASSET],
         self::TRADE_IN => ['Trade-in Clearing', LedgerAccount::ASSET],
         self::EXCHANGE_CLEARING => ['Exchange Clearing', LedgerAccount::ASSET],
         self::VENDOR_CREDITS => ['Vendor Credits (debit notes & claims)', LedgerAccount::ASSET],
@@ -99,10 +109,12 @@ class ChartOfAccounts
         self::SCHEME_INCOME => ['Scheme Claims Received', LedgerAccount::INCOME],
         self::DELIVERY_INCOME => ['Delivery Charges Income', LedgerAccount::INCOME],
         self::FORFEITED_DEPOSITS => ['Forfeited Deposits', LedgerAccount::INCOME],
+        self::EXCHANGE_DIFFERENCE => ['Exchange Gain/Loss', LedgerAccount::INCOME],
         self::SERVICE_CHARGE_INCOME => ['Service Charge Income', LedgerAccount::INCOME],
         self::COGS => ['Cost of Goods Sold', LedgerAccount::EXPENSE],
         self::WRITE_OFFS => ['Inventory Write-offs', LedgerAccount::EXPENSE],
         self::ADJUSTMENTS => ['Inventory Adjustments', LedgerAccount::EXPENSE],
+        self::OVERHEAD_ABSORBED => ['Production Overhead Absorbed', LedgerAccount::EXPENSE],
         self::SALARIES => ['Salaries & Wages', LedgerAccount::EXPENSE],
         self::EXPENSES => ['General Expenses', LedgerAccount::EXPENSE],
         self::COURIER_CHARGES => ['Courier & Delivery Charges', LedgerAccount::EXPENSE],
@@ -125,7 +137,11 @@ class ChartOfAccounts
      *   income tax; the accountant should confirm its treatment.
      * - Services group (service sales, deposits, gift vouchers, kept deposits).
      * - Education group (fee income from fee vouchers).
-     * - Food group (the sales tax on bills, tips held for staff, service charges).
+     * - Food group (tips held for staff, service charges) and the sales tax on
+     *   bills, now any shop's (Company group P1).
+     * - Company group (labour and overhead absorbed into what a factory makes;
+     *   tax clients withheld, an asset claimed against income tax: the
+     *   accountant should confirm both treatments).
      *
      * A chart created before 2026-11-27 already has the four Online accounts (the
      * check below didn't match then); they stay, at zero, and nothing removes them.
@@ -135,6 +151,8 @@ class ChartOfAccounts
         self::SERVICE_SALES, self::CUSTOMER_DEPOSITS, self::GIFT_VOUCHERS, self::FORFEITED_DEPOSITS,
         self::FEE_INCOME,
         self::SALES_TAX_PAYABLE, self::TIPS_PAYABLE, self::SERVICE_CHARGE_INCOME,
+        self::OVERHEAD_ABSORBED, self::TAX_DEDUCTED_BY_CUSTOMERS,
+        self::WORK_IN_PROGRESS, self::EXCHANGE_DIFFERENCE,
     ];
 
     public static function ensureFor(Shop $shop): void
@@ -187,6 +205,7 @@ class ChartOfAccounts
             $method === 'courier' => self::COURIER_CLEARING,
             $method === 'gift_voucher' => self::GIFT_VOUCHERS,
             $method === 'deposit' => self::CUSTOMER_DEPOSITS,
+            $method === 'tax_withheld' => self::TAX_DEDUCTED_BY_CUSTOMERS,
             default => $unrecorded,
         };
     }

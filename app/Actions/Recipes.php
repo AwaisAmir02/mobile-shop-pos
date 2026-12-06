@@ -177,7 +177,7 @@ class Recipes
      *
      * @param  array{sale_id?: int, sale_item_id?: int, production_run_id?: int}  $for
      */
-    public static function take(int $productId, int|float $quantity, int $shopId, string $date, array $for): float
+    public static function take(int $productId, int|float $quantity, int $shopId, string $date, array $for, StockMovementKind $kind = StockMovementKind::RecipeUse): float
     {
         $product = Product::withoutGlobalScopes()->where('shop_id', $shopId)->whereKey($productId)->lockForUpdate()->first();
 
@@ -220,7 +220,7 @@ class Recipes
                 $slices[] = ['quantity' => Quantity::subtract(0, $allocation['quantity']), 'stock_in_id' => $allocation['stock_in_id'], 'cost_price' => $cost, 'line_id' => $for['sale_item_id'] ?? null];
             }
 
-            StockMovements::move($product, Quantity::subtract(0, $taking), StockMovementKind::RecipeUse, self::documentFor($for, $product), $date, auth()->id(), $slices);
+            StockMovements::move($product, Quantity::subtract(0, $taking), $kind, self::documentFor($for, $product), $date, auth()->id(), $slices);
         }
 
         if (Quantity::compare($short, 0) > 0) {
@@ -244,7 +244,7 @@ class Recipes
      *
      * @param  iterable<FoodIngredientUse>  $uses
      */
-    public static function giveBack(iterable $uses): void
+    public static function giveBack(iterable $uses, StockMovementKind $kind = StockMovementKind::RecipeReturned): void
     {
         foreach ($uses as $use) {
             if ($use->stock_in_id !== null) {
@@ -255,7 +255,7 @@ class Recipes
 
             if ($product !== null) {
                 $back = Quantity::normalize($use->quantity);
-                StockMovements::move($product, $back, StockMovementKind::RecipeReturned, self::documentFor($use->only(['sale_id', 'production_run_id']), $product), BatchExpiry::today(), auth()->id(), [
+                StockMovements::move($product, $back, $kind, self::documentFor($use->only(['sale_id', 'production_run_id', 'work_order_id']), $product), BatchExpiry::today(), auth()->id(), [
                     ['quantity' => $back, 'stock_in_id' => $use->stock_in_id, 'cost_price' => $use->cost_price, 'line_id' => $use->sale_item_id],
                 ]);
             }
@@ -272,6 +272,7 @@ class Recipes
         return match (true) {
             ! empty($for['sale_id']) => Sale::withoutGlobalScopes()->find($for['sale_id']) ?? $product,
             ! empty($for['production_run_id']) => \App\Models\ProductionRun::withoutGlobalScopes()->find($for['production_run_id']) ?? $product,
+            ! empty($for['work_order_id']) => \App\Models\WorkOrder::withoutGlobalScopes()->find($for['work_order_id']) ?? $product,
             default => $product,
         };
     }

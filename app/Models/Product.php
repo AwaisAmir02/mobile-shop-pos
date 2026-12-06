@@ -42,6 +42,8 @@ class Product extends Model
         'image_path',
         'price',
         'cost_price',
+        // A factory's labour and overhead per unit made (Company group P1, ProductionRuns).
+        'conversion_cost',
         'wholesale_price',
         'stock_quantity',
         'unit',
@@ -59,13 +61,14 @@ class Product extends Model
         'details',
     ];
 
-    protected $attributes = ['unit' => 'piece'];
+    protected $attributes = ['unit' => 'piece', 'conversion_cost' => 0];
 
     protected function casts(): array
     {
         return [
             'price' => 'decimal:2',
             'cost_price' => 'decimal:2',
+            'conversion_cost' => 'decimal:2',
             'wholesale_price' => 'decimal:2',
             'stock_quantity' => QuantityCast::class,
             'unit' => QuantityUnit::class,

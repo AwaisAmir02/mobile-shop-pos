@@ -45,6 +45,7 @@ final class ReportCards
                 ['Sales report', 'Sales by day or month, customer, cashier, payment method, category or product.', 'reports.sales', 'cart', $can('sales')],
                 ['Gross profit', 'Revenue against the cost of goods sold, product by product.', 'profit.index', 'trend', $stock && $can('sales-view-cost-price')],
                 ['Sales history', 'Every sale with its payment status, customer and invoice.', 'sales.history', 'cart', $can('sales')],
+                ['Project profit', 'What each project billed against the staff time and expenses it took.', 'reports.project-profit', 'trend', $can('sales') && $uses(\App\Enums\CompanyTool::Projects)],
                 ['Sales returns', 'Every return: how it was refunded and whether the goods went back to stock.', 'reports.sales-returns', 'receipt', $stock && $can('sales-returns')],
                 ['Promotions', 'What each promotion sold and what it took off.', 'reports.promotions', 'coins', $stock && $can('promotions')],
                 ['Sales by booker & route', 'Sales and gross profit by booker, route and brand.', 'sales-performance.index', 'trend', $uses(WholesaleTool::Routes)],
@@ -66,7 +67,8 @@ final class ReportCards
                 ['Purchase returns', 'Stock sent back to vendors, with each debit note.', 'purchase-returns.index', 'box', $stock && $can('stock-ins') && $uses(WholesaleTool::PurchaseReturns)],
                 ['Goods receipts', 'What arrived against each purchase order.', 'purchase-orders.receipts', 'box', $purchasing && $can('receive-goods')],
                 ['Vendor invoices', 'Vendor bills matched to goods received, and what is approved to pay.', 'purchase-orders.invoices', 'receipt', $purchasing && $can('vendor-invoices', 'vendor-invoices-approve')],
-                ['Production', 'What was made, what it cost, and what was sold, wasted or is still on the shelf.', 'reports.production', 'box', $can('production') && $uses(FoodTool::Production)],
+                ['Production', 'What was made, what it cost, and what was sold, wasted or is still on the shelf.', 'reports.production', 'box', $can('production') && ($uses(FoodTool::Production) || $uses(\App\Enums\CompanyTool::Manufacturing))],
+                ['Production costs', 'Each product made: materials, labour and overhead, rejects and the cost of one good unit; and the materials used.', 'reports.manufacturing', 'scale', $can('production') && $uses(\App\Enums\CompanyTool::Manufacturing)],
             ],
             'Online' => [
                 ['Courier payouts', 'Cash on delivery each courier holds for you and what it has paid out.', 'courier-settlements.index', 'wallet', $can('sales') && $uses(OnlineTool::CourierSettlements)],
@@ -94,7 +96,7 @@ final class ReportCards
                 ['Udhaar', 'Who owes the shop, and how much.', 'udhaar.index', 'coins', $can('udhaar')],
                 // Wholesale businesses: who owes, for how long, by area.
                 ['Cheques', 'Post-dated cheques in hand and given out, and which have bounced.', 'cheques.index', 'wallet', $can('udhaar') && $uses(WholesaleTool::Cheques)],
-                ['Dues aging', 'Unpaid bills and udhaar by age: 0-30, 31-60, 61-90 and over 90 days.', 'dues-aging.index', 'clock', $can('udhaar') && (bool) $shop?->isWholesale()],
+                ['Dues aging', 'Unpaid bills and udhaar by age: 0-30, 31-60, 61-90 and over 90 days.', 'dues-aging.index', 'clock', $can('udhaar') && (bool) $shop?->billsBusinesses()],
                 ['Store credit', 'Credit given on returns, what has been used and who still holds it.', 'store-credit.index', 'coins', $can('sales-returns') && ($stock || StoreCreditEntry::query()->exists())],
                 ['Staff attendance', 'Who was in, late or absent, day by day and for the month.', 'staff-attendance.index', 'clock', $can('users') && $uses(ServiceTradeTool::StaffAttendance)],
                 ['Payroll history', 'Payslips and salaries paid, month by month.', 'payroll.history', 'briefcase', ModuleNav::payrollHistoryVisible($user)],

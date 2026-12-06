@@ -11,6 +11,9 @@ class CreateCustomer
     /** A business customer's details, price level and credit terms (wholesale businesses); all optional. */
     public const BUSINESS_FIELDS = ['business_name', 'contact_person', 'phone_2', 'area', 'ntn', 'strn', 'cnic', 'price_tier', 'credit_limit', 'payment_terms_days'];
 
+    /** Who the client is and its tax numbers: the part of BUSINESS_FIELDS a company (factory, importer, agency) keeps. */
+    public const IDENTITY_FIELDS = ['business_name', 'contact_person', 'phone_2', 'area', 'ntn', 'strn', 'cnic'];
+
     public static function rules(): array
     {
         return [

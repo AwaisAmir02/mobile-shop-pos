@@ -10,11 +10,16 @@ use App\Support\Quantity;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A bakery production run (Food group P1). The ingredients' value moves from
- * their batches into the finished batch inside Inventory, so nothing posts,
- * except the paisa that rounding the run's cost into a per-unit cost leaves
- * between the two (to Inventory Adjustments), so the ledger keeps matching
- * the batches exactly.
+ * A production run (bakery or factory). The materials' value moves from
+ * their batches into the finished batch inside Inventory, so that part posts
+ * nothing. What does post:
+ * - the conversion cost (labour and overhead per unit, Company group P1):
+ *   Inventory against Production Overhead Absorbed, so the factory's own
+ *   wages and overheads, booked as expenses, are offset by what went into
+ *   stock;
+ * - the paisa that rounding the run's cost into a per-unit cost leaves
+ *   between the two (to Inventory Adjustments), so the ledger keeps
+ *   matching the batches exactly.
  */
 class ProductionRunBuilder implements EntryBuilder
 {
@@ -30,15 +35,33 @@ class ProductionRunBuilder implements EntryBuilder
             return [];
         }
 
-        $difference = round(Quantity::money($batch->cost_price ?? 0, $batch->quantity) - (float) $document->total_cost, 2);
+        $lines = [];
+        $conversion = round((float) $document->conversion_cost, 2);
+        $materials = round((float) $document->total_cost, 2);
 
-        if ($difference == 0.0) {
-            return [];
+        // A work order's completion: the materials it claimed come back from Work in Progress (WorkOrderBuilder).
+        if ($document->work_order_id !== null && $materials > 0) {
+            $lines[] = Line::debit(Chart::INVENTORY, $materials, $document->made_on, $batch->branch_id);
+            $lines[] = Line::credit(Chart::WORK_IN_PROGRESS, $materials, $document->made_on, $batch->branch_id);
         }
 
-        return $difference > 0
-            ? [Line::debit(Chart::INVENTORY, $difference, $document->made_on, $batch->branch_id), Line::credit(Chart::ADJUSTMENTS, $difference, $document->made_on, $batch->branch_id)]
-            : [Line::debit(Chart::ADJUSTMENTS, -$difference, $document->made_on, $batch->branch_id), Line::credit(Chart::INVENTORY, -$difference, $document->made_on, $batch->branch_id)];
+        if ($conversion > 0) {
+            $lines[] = Line::debit(Chart::INVENTORY, $conversion, $document->made_on, $batch->branch_id);
+            $lines[] = Line::credit(Chart::OVERHEAD_ABSORBED, $conversion, $document->made_on, $batch->branch_id);
+        }
+
+        // A job worker's charge is posted with their batch (StockInBuilder), so it is no rounding.
+        $difference = round(Quantity::money($batch->cost_price ?? 0, $batch->quantity) - $materials - $conversion - round((float) $document->outside_charge, 2), 2);
+
+        if ($difference > 0) {
+            $lines[] = Line::debit(Chart::INVENTORY, $difference, $document->made_on, $batch->branch_id);
+            $lines[] = Line::credit(Chart::ADJUSTMENTS, $difference, $document->made_on, $batch->branch_id);
+        } elseif ($difference < 0) {
+            $lines[] = Line::debit(Chart::ADJUSTMENTS, -$difference, $document->made_on, $batch->branch_id);
+            $lines[] = Line::credit(Chart::INVENTORY, -$difference, $document->made_on, $batch->branch_id);
+        }
+
+        return $lines;
     }
 
     public function description(Model $document): string

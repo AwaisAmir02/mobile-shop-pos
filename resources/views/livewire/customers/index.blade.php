@@ -76,6 +76,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
 
         return [
             'wholesale' => $wholesale,
+            'company' => (bool) Auth::user()->shop?->isCompany(),
             'customers' => Customer::query()
                 ->when($this->search, fn ($query) => $query->where(fn ($q) => $q
                     ->where('name', 'like', "%{$this->search}%")
@@ -128,9 +129,12 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
     public function save(): void
     {
         $wholesale = $this->isWholesale();
-        $this->validate(CreateCustomer::rules() + ($wholesale ? CreateCustomer::businessRules() : []), [], CreateCustomer::businessAttributes());
+        // A company bills businesses too, but keeps only who they are and their tax numbers.
+        $company = (bool) Auth::user()->shop?->isCompany();
+        $fields = $wholesale ? CreateCustomer::BUSINESS_FIELDS : ($company ? CreateCustomer::IDENTITY_FIELDS : []);
+        $this->validate(CreateCustomer::rules() + array_intersect_key(CreateCustomer::businessRules(), array_flip($fields)), [], CreateCustomer::businessAttributes());
 
-        $business = $wholesale ? CreateCustomer::businessAttributesFrom($this->only(CreateCustomer::BUSINESS_FIELDS)) : [];
+        $business = $fields !== [] ? array_intersect_key(CreateCustomer::businessAttributesFrom($this->only($fields)), array_flip($fields)) : [];
         $business += $this->p2Attributes();
 
         if ($this->editingId) {
@@ -319,7 +323,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
         </div>
     @endif
 
-    <x-ui.modal name="customer-form" :max-width="$wholesale ? '2xl' : 'md'">
+    <x-ui.modal name="customer-form" :max-width="$wholesale || $company ? '2xl' : 'md'">
         <form wire:submit="save" class="p-6">
             <h2 class="text-lg font-bold text-ink">
                 {{ $editingId ? 'Edit Customer' : 'Add Customer' }}
@@ -340,7 +344,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
                     </x-ui.field>
                 </div>
 
-                @if ($wholesale)
+                @if ($wholesale || $company)
                     <div class="space-y-4 border-t border-line pt-5" data-business-fields>
                         <p class="text-sm font-semibold text-ink">Business details <span class="font-normal text-ink-faint">· all optional</span></p>
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -374,7 +378,9 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
                             </x-ui.field>
                         </div>
                     </div>
+                @endif
 
+                @if ($wholesale)
                     <div class="space-y-4 border-t border-line pt-5" data-credit-fields>
                         <p class="text-sm font-semibold text-ink">Price and credit</p>
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">

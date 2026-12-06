@@ -159,7 +159,7 @@ enum ShopScreen: string
             self::FoodOrders => 'Food Orders: Tables, Billing, Riders & Cake Orders',
             self::Kitchen => 'Kitchen Display',
             self::Menu => 'Menu & Recipes',
-            self::Production => 'Bakery Production',
+            self::Production => 'Production',
             self::Catering => 'Catering: Events, Quotes & Bills',
         };
     }
@@ -275,6 +275,11 @@ enum ShopScreen: string
 
         if ($shop !== null && ! $shop->isFood()) {
             unset($groups['Food']);
+        }
+
+        // A factory's Production screen is the bakery's, listed under its own group (Company group P1).
+        if ($shop !== null && $shop->usesTool(\App\Enums\CompanyTool::Manufacturing)) {
+            $groups['Company'] = [self::Production];
         }
 
         return $groups;

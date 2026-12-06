@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\CompanyTool;
 use App\Enums\EducationTool;
 use App\Enums\FoodTool;
 use App\Enums\OnlineTool;
@@ -14,22 +15,26 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * A screen behind one of a trade's tools (shop.tool:cheques, shop.tool:settlements):
  * not found unless the shop's trade uses it (BusinessCategory::wholesaleTools /
- * onlineTools / serviceTradeTools / educationTools / foodTools). Goes after
- * shop.access, so a user without the screen still gets 403 first. Tool values are
- * unique across the five enums.
+ * onlineTools / serviceTradeTools / educationTools / foodTools / companyTools).
+ * Several tools (shop.tool:production,manufacturing) open the screen when the
+ * shop uses any one of them: one Production screen serves a bakery and a
+ * factory. Goes after shop.access, so a user without the screen still gets 403
+ * first. Tool values are unique across the six enums.
  */
 class EnsureShopUsesTool
 {
-    public function handle(Request $request, Closure $next, string $tool): Response
+    public function handle(Request $request, Closure $next, string ...$tools): Response
     {
-        abort_unless((bool) $request->user()?->shop?->usesTool(self::tool($tool)), 404);
+        $shop = $request->user()?->shop;
+
+        abort_unless($shop !== null && collect($tools)->contains(fn (string $tool) => $shop->usesTool(self::tool($tool))), 404);
 
         return $next($request);
     }
 
-    public static function tool(string $value): WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool
+    public static function tool(string $value): WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool
     {
-        return WholesaleTool::tryFrom($value) ?? OnlineTool::tryFrom($value) ?? ServiceTradeTool::tryFrom($value) ?? EducationTool::tryFrom($value) ?? FoodTool::tryFrom($value)
+        return WholesaleTool::tryFrom($value) ?? OnlineTool::tryFrom($value) ?? ServiceTradeTool::tryFrom($value) ?? EducationTool::tryFrom($value) ?? FoodTool::tryFrom($value) ?? CompanyTool::tryFrom($value)
             ?? throw new \InvalidArgumentException("No shop tool is called \"{$value}\".");
     }
 }

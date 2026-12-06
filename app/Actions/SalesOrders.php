@@ -201,6 +201,8 @@ class SalesOrders
                 saleDate: $today,
                 amountPaid: 0,
                 attributes: $attributes,
+                // The shop's sales tax, when it charges one.
+                salesTax: true,
             );
 
             $collected = round(min(max(0.0, $collected), $sale->amountDue()), 2);

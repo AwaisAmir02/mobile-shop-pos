@@ -27,6 +27,10 @@ enum StockMovementKind: string
     case RecipeUse = 'recipe_use';
     case RecipeReturned = 'recipe_returned';
     case Adjustment = 'adjustment';
+    /** Materials issued to a factory work order, or sent out to its job worker (Company group P2). */
+    case MaterialIssued = 'material_issued';
+    /** Unused materials back from a work order, or the whole issue undone when it is cancelled. */
+    case MaterialReturned = 'material_returned';
 
     public function label(): string
     {
@@ -49,6 +53,8 @@ enum StockMovementKind: string
             self::RecipeUse => 'Used in a recipe',
             self::RecipeReturned => 'Recipe use undone',
             self::Adjustment => 'Stock adjustment',
+            self::MaterialIssued => 'Issued to a work order',
+            self::MaterialReturned => 'Back from a work order',
         };
     }
 }

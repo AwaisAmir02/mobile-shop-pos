@@ -38,6 +38,16 @@ class UpdateSale
                 throw ValidationException::withMessages(['lines' => 'This is a food bill, so it can\'t be edited here. Cancel it and bill the order again instead.']);
             }
 
+            // A sales tax invoice may already be in the buyer's records: it is cancelled and issued again, never changed.
+            if ((float) $sale->tax_amount > 0) {
+                throw ValidationException::withMessages(['lines' => 'This bill carries sales tax, so it can\'t be edited. Cancel it and issue it again instead.']);
+            }
+
+            // Company group P2: a foreign bill's rupees are tied to its foreign total and rate.
+            if ($sale->currency !== null) {
+                throw ValidationException::withMessages(['lines' => 'This bill is in '.$sale->currency->value.', so it cannot be edited. Cancel it and bill it again instead.']);
+            }
+
             // Services carry who did them, memberships and package sessions; an edit rebuilds every line.
             if (ServiceLines::on($sale)) {
                 throw ValidationException::withMessages(['lines' => 'This bill has services or memberships on it, so it can\'t be edited. Cancel it and ring it up again instead.']);

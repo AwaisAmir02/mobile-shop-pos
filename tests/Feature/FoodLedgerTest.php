@@ -48,7 +48,7 @@ class FoodLedgerTest extends TestCase
             StartLedger::handle($this->shop->fresh());
         }
 
-        FoodSetup::saveSettings($this->shop->fresh(), ['food_dine_in' => true, 'food_tips_enabled' => true, 'food_tax_enabled' => true, 'food_tax_cash_rate' => 16, 'food_tax_card_rate' => 8, 'food_service_charge_percent' => 10, 'food_service_charge_types' => ['dine_in']]);
+        FoodSetup::saveSettings($this->shop->fresh(), ['food_dine_in' => true, 'food_tips_enabled' => true, 'sales_tax_enabled' => true, 'sales_tax_rate' => 16, 'sales_tax_card_rate' => 8, 'food_service_charge_percent' => 10, 'food_service_charge_types' => ['dine_in']]);
         $this->shop->refresh();
     }
 

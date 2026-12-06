@@ -14,7 +14,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
 {
-    use Toasts, \Livewire\WithFileUploads;
+    use Toasts, \Livewire\WithFileUploads, \App\Livewire\Concerns\ChoosesPaymentSource;
+
+    // Company group P2: a client paying a foreign bill in its currency.
+    public string $foreignAmount = '';
+    public string $paymentRate = '';
 
     /** The prescription register details being filled in or corrected. */
     public array $prescription = [];
@@ -121,6 +125,53 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
     {
         $this->dispatch('close-modal', name: 'cancel-sale-form');
         $this->cancelReason = '';
+    }
+
+    /** Company group: income tax the client kept back, by its certificate (App\Actions\ClientWithholding). */
+    public string $withheldAmount = '';
+    public string $withheldCertificate = '';
+    public string $withheldOn = '';
+
+    public function takesWithholding(): bool
+    {
+        return Auth::user()->shop?->usesTool(\App\Enums\CompanyTool::ClientWithholding)
+            && Auth::user()->hasAccessTo('sales')
+            && ! $this->sale->isCancelled()
+            && $this->sale->customer_id !== null;
+    }
+
+    public function recordWithholding(): void
+    {
+        abort_unless($this->takesWithholding(), 403);
+
+        \App\Actions\ClientWithholding::record($this->sale, $this->withheldAmount, $this->withheldCertificate, $this->withheldOn ?: null, Auth::id());
+
+        $this->sale = $this->sale->fresh(['items', 'customer', 'payments.shopAccount', 'installments']);
+        $this->reset(['withheldAmount', 'withheldCertificate', 'withheldOn']);
+        $this->toastSuccess('Tax withheld by the client recorded.');
+    }
+
+    public function receiveForeign(): void
+    {
+        abort_unless(Auth::user()->hasAccessTo('sales') && $this->sale->currency !== null, 403);
+
+        [$method, $accountId] = $this->paidFromParts();
+        \App\Actions\ForeignPayments::receive($this->sale, $this->foreignAmount, $this->paymentRate, $method, $accountId, Auth::id());
+
+        $this->sale = $this->sale->fresh(['items', 'customer', 'payments.shopAccount', 'installments']);
+        $this->reset(['foreignAmount', 'paymentRate']);
+        $this->paidFrom = 'cash';
+        $this->toastSuccess('Payment recorded.');
+    }
+
+    public function reverseWithholding(int $paymentId): void
+    {
+        abort_unless($this->takesWithholding(), 403);
+
+        \App\Actions\ClientWithholding::reverse(\App\Models\SalePayment::where('sale_id', $this->sale->id)->findOrFail($paymentId), Auth::id());
+
+        $this->sale = $this->sale->fresh(['items', 'customer', 'payments.shopAccount', 'installments']);
+        $this->toastSuccess('Withholding undone.');
     }
 
     public function cancelSale(): void
@@ -300,6 +351,12 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
                         <span class="font-medium tabular-nums text-ink">Rs {{ number_format($sale->discount_amount, 2) }}</span>
                     </div>
                 @endif
+                @if ((float) $sale->tax_amount > 0 && ! $sale->shop->isFood())
+                    <div class="flex items-center justify-between text-sm" data-sales-tax>
+                        <span class="text-ink-faint">{{ \App\Support\SalesTax::label($sale->shop, $sale->tax_rate !== null ? (float) $sale->tax_rate : null, (bool) $sale->tax_inclusive) }}</span>
+                        <span class="font-medium tabular-nums text-ink">{{ $sale->tax_inclusive ? '' : '+ ' }}Rs {{ number_format($sale->tax_amount, 2) }}</span>
+                    </div>
+                @endif
                 @if ((float) $sale->delivery_charge > 0)
                     <div class="flex items-center justify-between text-sm" data-delivery-charge>
                         <span class="text-ink-faint">Delivery charge</span>
@@ -310,6 +367,12 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
                     <span class="font-semibold text-ink-faint">Total</span>
                     <span class="text-display-sm font-extrabold tabular-nums text-ink">Rs {{ number_format($sale->total, 2) }}</span>
                 </div>
+                @if ($sale->currency)
+                    <div class="flex items-center justify-between text-sm" data-foreign-total>
+                        <span class="text-ink-faint">Billed in {{ $sale->currency->value }} at Rs {{ rtrim(rtrim(number_format((float) $sale->exchange_rate, 4), '0'), '.') }}</span>
+                        <span class="font-semibold tabular-nums text-ink">{{ $sale->currency->format($sale->foreign_total) }}</span>
+                    </div>
+                @endif
             </div>
 
             @if ($sale->delivery)
@@ -355,10 +418,55 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
                     @foreach ($recordedPayments as $payment)
                         <li class="flex flex-wrap items-center justify-between gap-2">
                             <span class="text-ink-faint">{{ $payment->payment_date->format('d M Y') }} · Rs {{ number_format($payment->amount, 2) }}</span>
-                            <span class="text-ink-muted">Paid by: <span class="font-semibold text-ink">{{ $payment->methodLabel() }}</span>{{ $payment->note && $payment->payment_method?->value !== 'contra' ? ' · '.$payment->note : '' }}</span>
+                            <span class="text-ink-muted">Paid by: <span class="font-semibold text-ink">{{ $payment->methodLabel() }}</span>{{ $payment->note && ! in_array($payment->payment_method?->value, ['contra', 'tax_withheld'], true) ? ' · '.$payment->note : '' }}
+                                @if ($payment->payment_method === \App\Enums\SalePaymentMethod::TaxWithheld && (float) $payment->amount > 0 && $this->takesWithholding() && ! $sale->payments->contains('note', 'Reverses payment #'.$payment->id))
+                                    <button type="button" wire:click="reverseWithholding({{ $payment->id }})" wire:confirm="Undo this withholding? A reversal is added; nothing is deleted." class="ml-2 text-xs font-semibold text-link hover:underline">Undo</button>
+                                @endif
+                            </span>
                         </li>
                     @endforeach
                 </ul>
+            @endif
+
+            @if ($sale->currency && ! $sale->isCancelled() && $sale->amountDue() > 0 && auth()->user()->hasAccessTo('sales'))
+                <form wire:submit="receiveForeign" class="mt-4 space-y-3 rounded-xl border border-line px-4 py-3" data-foreign-payment-form>
+                    <div>
+                        <h3 class="text-sm font-semibold text-ink">Payment in {{ $sale->currency->value }}</h3>
+                        <p class="text-xs text-ink-faint">{{ $sale->currency->format(\App\Actions\ForeignPayments::foreignDue($sale)) }} still due. It settles that much at the rate the bill was booked at; the rupees over or under at today's rate are kept as an exchange gain or loss.</p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <x-ui.field :label="'Amount ('.$sale->currency->value.')'" name="foreignAmount" for="foreignAmount">
+                            <x-ui.input wire:model="foreignAmount" id="foreignAmount" type="number" min="0" step="0.01" />
+                        </x-ui.field>
+                        <x-ui.field label="Today's rate" name="paymentRate" for="paymentRate" :help="'Rupees for 1 '.$sale->currency->value">
+                            <x-ui.input wire:model="paymentRate" id="paymentRate" type="number" min="0" step="0.0001" />
+                        </x-ui.field>
+                        <x-ledger.paid-from :value="$paidFrom" label="Received Into" blank="Choose" />
+                    </div>
+                    <x-ui.error :messages="$errors->get('paymentMethod')" />
+                    <x-ui.button type="submit" size="sm" variant="secondary">Record payment</x-ui.button>
+                </form>
+            @endif
+
+            @if ($this->takesWithholding() && $sale->amountDue() > 0)
+                <form wire:submit="recordWithholding" class="mt-4 space-y-3 rounded-xl border border-line px-4 py-3" data-withholding-form>
+                    <div>
+                        <h3 class="text-sm font-semibold text-ink">Tax withheld by client</h3>
+                        <p class="text-xs text-ink-faint">When the client paid less and gave you a withholding certificate for the rest. It settles that part of this invoice; no money comes in.</p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <x-ui.field label="Amount (Rs)" name="withheldAmount" for="withheldAmount">
+                            <x-ui.input wire:model="withheldAmount" id="withheldAmount" type="number" min="0" step="0.01" />
+                        </x-ui.field>
+                        <x-ui.field label="Certificate no." name="withheldCertificate" for="withheldCertificate">
+                            <x-ui.input wire:model="withheldCertificate" id="withheldCertificate" maxlength="60" />
+                        </x-ui.field>
+                        <x-ui.field label="Date" name="withheldOn" for="withheldOn" help="Blank for today">
+                            <x-ui.input wire:model="withheldOn" id="withheldOn" type="date" />
+                        </x-ui.field>
+                    </div>
+                    <x-ui.button type="submit" size="sm" variant="secondary">Record withholding</x-ui.button>
+                </form>
             @endif
 
             @php($rxEntries = $sale->prescriptions)

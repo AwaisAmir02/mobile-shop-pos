@@ -78,6 +78,11 @@ class BusinessCategories
                 $shop->update(['measured_units_enabled' => true]);
             }
         }
+
+        // A factory or importer buys materials by the kg, litre and metre.
+        if (in_array($category, [BusinessCategory::Manufacturer, BusinessCategory::TradingCompany], true) && ! $shop->measured_units_enabled) {
+            $shop->update(['measured_units_enabled' => true]);
+        }
     }
 
     /** A service business starts with categories for its service menu (Hair, Skin… or Labour, Site visits). */

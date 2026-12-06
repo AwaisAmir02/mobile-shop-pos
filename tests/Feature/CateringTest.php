@@ -106,7 +106,7 @@ class CateringTest extends TestCase
 
     public function test_tax_and_service_charge_use_the_catering_type_and_the_balance_can_go_on_instalments(): void
     {
-        FoodSetup::saveSettings($this->shop->fresh(), ['food_dine_in' => true, 'food_tax_enabled' => true, 'food_tax_cash_rate' => 16, 'food_tax_card_rate' => 8, 'food_service_charge_percent' => 5, 'food_service_charge_types' => ['catering']]);
+        FoodSetup::saveSettings($this->shop->fresh(), ['food_dine_in' => true, 'sales_tax_enabled' => true, 'sales_tax_rate' => 16, 'sales_tax_card_rate' => 8, 'food_service_charge_percent' => 5, 'food_service_charge_types' => ['catering']]);
         $event = $this->event();
         CateringEvents::confirm($event, $event->options->last()->id, 100, 20000, 'cash', null, $this->owner->id);
 

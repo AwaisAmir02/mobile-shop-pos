@@ -20,9 +20,10 @@
 
     <section class="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <h2 class="text-center text-xl font-bold text-slate-900">What kind of business are you?</h2>
-        <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {{-- Seven groups: four across, then three (lg:col-span-3, then 4, of 12). --}}
+        <div class="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
             @foreach ($groups as $i => ['group' => $group, 'cheapest' => $cheapest])
-                <a href="{{ route('site.pricing.group', $group->slug()) }}" class="group flex flex-col rounded-3xl border border-slate-200 bg-white p-8 shadow-sm transition hover:-translate-y-1 hover:border-brand-200 hover:shadow-xl hover:shadow-brand-950/5" data-pricing-card="{{ $group->slug() }}" data-reveal style="--reveal-delay: {{ ($i % 3) * 100 }}ms">
+                <a href="{{ route('site.pricing.group', $group->slug()) }}" @class(['group flex flex-col rounded-3xl border border-slate-200 bg-white p-8 shadow-sm transition hover:-translate-y-1 hover:border-brand-200 hover:shadow-xl hover:shadow-brand-950/5', 'lg:col-span-3' => $i < 4, 'lg:col-span-4' => $i >= 4]) data-pricing-card="{{ $group->slug() }}" data-reveal style="--reveal-delay: {{ ($i < 4 ? $i : $i - 4) * 100 }}ms">
                     <h3 class="text-lg font-bold text-slate-900 group-hover:text-brand-700">{{ $group->label() }}</h3>
                     <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">{{ $group->description() }}</p>
                     <ul class="mt-4 flex flex-wrap gap-2" aria-label="{{ $group->label() }} businesses">

@@ -31,7 +31,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 {
-    use PicksPaymentMethod, PromptsForMeasuredQuantity, SellsOnline, SellsServices, SellsWholesale, Toasts, \Livewire\WithFileUploads;
+    use \App\Livewire\Concerns\ChargesSalesTax, PicksPaymentMethod, PromptsForMeasuredQuantity, SellsOnline, SellsServices, SellsWholesale, Toasts, \Livewire\WithFileUploads;
 
     /** Register details for prescription medicines in the cart (App\Actions\Prescriptions). */
     public array $prescription = [];
@@ -722,7 +722,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
     {
         $subtotal = $this->subtotal();
 
-        return round(max(0.0, $subtotal - min((float) $this->invoiceDiscount, $subtotal)) + $this->deliveryChargeValue(), 2);
+        return round(max(0.0, $subtotal - min((float) $this->invoiceDiscount, $subtotal)) + $this->salesTaxAdded() + $this->deliveryChargeValue(), 2);
     }
 
     public function completeSale(): void
@@ -857,6 +857,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                 delivery: $online['delivery'],
                 services: $this->serviceSaleLines(),
                 prepaid: $prepaid,
+                salesTax: $this->chargesSalesTax(),
             );
         } catch (ValidationException $e) {
             $errors = [];
@@ -1189,6 +1190,12 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                             <div class="flex items-center justify-between">
                                 <span class="text-ink-faint">Invoice discount</span>
                                 <span class="font-medium tabular-nums text-ink">− Rs {{ number_format(min((float) $invoiceDiscount, $this->subtotal()), 2) }}</span>
+                            </div>
+                        @endif
+                        @if ($this->salesTaxPreview()['tax_amount'] > 0)
+                            <div class="flex items-center justify-between" data-sales-tax-line>
+                                <span class="text-ink-faint">{{ $this->salesTaxLabel() }}</span>
+                                <span class="font-medium tabular-nums text-ink">{{ $this->salesTaxPreview()['tax_inclusive'] ? '' : '+ ' }}Rs {{ number_format($this->salesTaxPreview()['tax_amount'], 2) }}</span>
                             </div>
                         @endif
                         @if ($this->tradeInValue() > 0)
