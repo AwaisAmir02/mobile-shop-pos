@@ -211,16 +211,30 @@ class SiteFeaturePagesTest extends TestCase
 
     public function test_groups_not_yet_proven_on_live_shops_say_new_on_every_page(): void
     {
-        // Schools and Food were built after Online and Services and aren't proven on live shops either.
-        foreach (['online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants', 'companies-agencies'] as $groupSlug) {
+        // Only Company is not yet live (owner, 2026-12-07); its pages all say New.
+        $group = SiteIndustries::findGroup('companies-agencies');
+        $this->assertSame('New', $group['badge']);
+        $this->get('/industries/companies-agencies')->assertSee('role="note"', false)->assertSee($group['notice']);
+        foreach (SiteIndustries::pagesIn('companies-agencies') as $slug => $page) {
+            $this->assertSame('New', $page['badge'], $slug);
+            $this->get('/industries/'.$slug)->assertSee('role="note"', false)->assertSee($page['notice']);
+        }
+
+        // Online, Services, Schools and Food are live (owner, 2026-12-07): no New badge and no
+        // "rolling out" wording, but each keeps a plain note for the parts still untried on real accounts or hardware.
+        foreach (['online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants'] as $groupSlug) {
             $group = SiteIndustries::findGroup($groupSlug);
-            $this->assertSame('New', $group['badge']);
-            $this->get('/industries/'.$groupSlug)->assertSee('role="note"', false)->assertSee($group['notice']);
+            $this->assertArrayNotHasKey('badge', $group, $groupSlug);
+            $this->get('/industries/'.$groupSlug)->assertSee('role="note"', false)->assertSee($group['notice'])->assertDontSee('rolling out');
 
             foreach (SiteIndustries::pagesIn($groupSlug) as $slug => $page) {
-                $this->assertSame('New', $page['badge'], $slug);
-                $this->get('/industries/'.$slug)->assertSee('role="note"', false)->assertSee($page['notice']);
+                $this->assertArrayNotHasKey('badge', $page, $slug);
+                $this->assertStringStartsNotWith('New', $page['notice'], $slug);
+                $this->get('/industries/'.$slug)->assertSee('role="note"', false)->assertSee($page['notice'])->assertDontSee('rolling out');
             }
+        }
+        foreach (SiteIndustries::menu() as $column) {
+            $this->assertSame($column['slug'] === 'companies-agencies' ? 'New' : null, $column['badge'], $column['slug']);
         }
 
         // Pages whose own risk is specific say so in their own words.
@@ -296,10 +310,24 @@ class SiteFeaturePagesTest extends TestCase
             ->assertSee('Delivery apps such as foodpanda aren’t connected to us yet');
         $this->get('/')->assertSee('HisabOKitab doesn’t file anything with a tax department');
         $this->get('/industries/home-kitchens')->assertSee('Customers pay cash on delivery or at pickup for now');
-        // Companies (2026-12-05): tax at the shop's own rates, and the parts left for P2 named.
-        $this->get('/industries/companies-agencies')->assertSee('doesn’t connect to or file anything with FBR or a provincial tax department');
-        $this->get('/industries/importers-trading')->assertSee('Landed cost, purchases in foreign currency and shipment tracking aren’t built yet');
-        $this->get('/industries/agencies')->assertSee('Timesheets come next');
+        // Companies: tax at the shop's own rates. P2 is built (2026-12-07): what's still by hand is named,
+        // the plan gates are said, and importers aren't promised the Wholesale group's trade prices.
+        $this->get('/industries/companies-agencies')->assertSee('doesn’t connect to or file anything with FBR or a provincial tax department')
+            ->assertSee('come with plans that include purchase orders')->assertSee('come with plans that include payroll');
+        $this->get('/industries/importers-trading')
+            ->assertSee('Import shipments')->assertSee('Landed cost')->assertSee('Foreign-currency purchases')
+            ->assertSee('they’re never fetched automatically')->assertSee('Returning imported stock to a supplier is in rupees')
+            ->assertDontSee('Wholesale rates')->assertDontSee('aren’t built yet');
+        $this->get('/industries/agencies')->assertSee('Timesheets')->assertSee('Project profit')
+            ->assertSee('billing by the hour isn’t built')->assertDontSee('come next');
+        $this->get('/industries/manufacturers')->assertSee('Work orders')->assertSee('Job work')->assertSee('Rejects with reasons');
+
+        // Sales tax for every business but food and schools, at its own rates.
+        $this->get('/industries/wholesale-distribution')->assertSee('Sales tax on the invoice');
+        $this->get('/features/pos')->assertSee('Sales tax at your rates')->assertSee('Nothing is sent to or filed with a tax department');
+        foreach (['/industries', '/features', ...array_map(fn ($slug) => '/industries/'.$slug, SiteIndustries::slugs())] as $path) {
+            $this->get($path)->assertDontSee('comes next')->assertDontSee('come next');
+        }
 
         // Plan-gated parts say which plans: payroll, result alerts and the online store connection.
         $this->get('/industries/schools-academies')->assertSee('paid through payroll on plans that include it')->assertSee('On plans that include result alerts');

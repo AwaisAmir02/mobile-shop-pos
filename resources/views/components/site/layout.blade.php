@@ -3,7 +3,7 @@
 @php
     $brand = config('branding.name');
     $pageTitle = $title ? $title.' | '.$brand : 'POS & Business Management Software in Pakistan | '.$brand;
-    $metaDescription = $description ?? 'POS, inventory and accounts software for shops, wholesalers, online sellers, service businesses, schools and restaurants in Pakistan: sales, stock, udhaar, cash, payroll and WhatsApp in one app.';
+    $metaDescription = $description ?? 'POS, inventory and accounts software for shops, wholesalers, online sellers, services, schools, restaurants, factories and agencies in Pakistan: sales, stock, udhaar, cash and payroll in one app.';
     $links = [
         ['route' => 'site.features', 'label' => 'Features'],
         ['route' => 'site.industries', 'label' => 'Industries'],

@@ -72,8 +72,9 @@ class SitePricing
             ],
             BusinessGroup::Company => [
                 'Quotations, proforma invoices & sales tax invoices for companies',
-                'Production from a bill of materials, with a cost sheet, for manufacturers',
-                'Projects billed by milestone & self-billing retainers for agencies',
+                'Production, work orders & job work, with a cost sheet, for manufacturers',
+                'Import shipments, landed cost & foreign-currency purchases for importers (with purchase orders)',
+                'Projects billed by milestone, self-billing retainers & project profit for agencies, with timesheets on plans with payroll',
             ],
         };
     }
@@ -90,7 +91,7 @@ class SitePricing
         return [
             ['Do I need to install anything?', 'No. HisabOKitab runs in your browser on a phone, tablet or computer. Log in and start selling.'],
             ['Who pays for Meta ads?', 'Ads are billed by Meta directly to your own ad account. HisabOKitab never charges you for ad spend, and you confirm the maximum spend before any ad goes live.'],
-            ['Can I run more than one branch?', 'Yes. Each plan includes a set number of branches, and you can add more with a monthly or yearly branch add-on. Products, customers and stock are shared by every branch; each branch records its own sales, stock-ins, udhaar and expenses, and you see them side by side.'],
+            ['Can I run more than one branch?', 'Yes. Each plan includes a set number of branches, and you can add more with a monthly or yearly branch add-on. Products and customers are shared by every branch; each branch records its own sales, stock-ins, udhaar and expenses, and you see them side by side. Stock is one shared pool until you switch on stock per branch in Settings: then each branch sells only what it holds, and stock moves between branches on transfers.'],
             ['Can I keep using WhatsApp Business on my phone?', 'Yes. Your number stays usable in the WhatsApp Business app while HisabOKitab handles chatbot orders and messages.'],
             ['Is my shop’s data private?', 'Yes. Every shop’s records are isolated from every other shop, and staff only see the screens you allow.'],
         ];

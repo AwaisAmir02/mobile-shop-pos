@@ -1,5 +1,5 @@
 <x-site.layout title="Features: POS, Inventory, Udhaar, Payroll & WhatsApp" description="Every HisabOKitab feature: POS and invoices, returns and exchange, inventory with FIFO costing, purchase orders, udhaar, cash and bank balances, payroll, couriers and WhatsApp ordering." :breadcrumbs="[['Home', route('home')], ['Features', route('site.features')]]">
-    <x-site.page-hero eyebrow="Features" title="Built around how Pakistani businesses really work" lead="Shop, wholesaler, online seller, salon, gym, workshop, school or restaurant, with one branch or several — from the first scan at the counter to the supplier’s bill, a customer’s return, the month’s payroll and the WhatsApp message that brings a customer back, here’s everything HisabOKitab does." />
+    <x-site.page-hero eyebrow="Features" title="Built around how Pakistani businesses really work" lead="Shop, wholesaler, online seller, salon, gym, workshop, school, restaurant, factory, importer or agency, with one branch or several — from the first scan at the counter to the supplier’s bill, a customer’s return, the month’s payroll and the WhatsApp message that brings a customer back, here’s everything HisabOKitab does." />
 
     <section>
         <div class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">

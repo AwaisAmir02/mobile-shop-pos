@@ -8,8 +8,9 @@ namespace App\Support;
  * /features/{slug} routes.
  *
  * Copy here must only describe what shops can use today. Not built, so never
- * listed as a feature: per-branch stock or transfers, CRM or ERP modules
- * (those appear only in ROADMAP, marked coming soon). Staff attendance exists
+ * listed as a feature: CRM or ERP modules (those appear only in ROADMAP,
+ * marked coming soon). Stock per branch and transfers (Round B) are built but
+ * off until an owner switches them on, so multi-branch carries a notice. Staff attendance exists
  * for service businesses (SiteIndustries), so it left the roadmap. A page with a 'notice'
  * is built but not on for everyone: the ledger is off until switched on per
  * shop, the online store connection hasn't served a live store yet, and
@@ -66,6 +67,7 @@ class SiteFeatures
                     ['sparkles', 'Promotions applied for you', 'Running a sale? Your active promotions take their discount off at the counter automatically.'],
                     ['layers', 'Returns & exchanges', 'Take an item back against its invoice, refund it or give store credit, or swap it in one step.'],
                     ['qr', 'Barcode labels', 'Generate barcodes for products that don’t have one and print the labels yourself.'],
+                    ['calculator', 'Sales tax at your rates', 'Any business except food businesses and schools (they set tax on their own bills) can switch on sales tax in Settings: your rate, a card rate if you need one, added on top or included, with your NTN and STRN on the invoice. Nothing is sent to or filed with a tax department.'],
                 ],
                 'mockup' => ['component' => 'pos', 'frame' => 'browser', 'url' => 'hisabokitab.com/sales', 'label' => 'Sale screen with cart, batch costs, FIFO profit and payment options'],
                 'related' => ['returns-exchange', 'stock', 'udhaar'],
@@ -115,6 +117,7 @@ class SiteFeatures
                     ['store', 'Cartons, packs & pieces', 'Buy by the carton or box and sell by the pack or piece; stock is always counted in single pieces.'],
                     ['calculator', 'Weighed & measured items', 'Sell by kg, litre, metre, yard or gaz, down to fractions.'],
                     ['receipt', 'Stock write-offs', 'Take damaged, lost or expired stock off the shelf with a reason, valued at what it cost you.'],
+                    ['eye', 'Adjust stock & movement log', 'Correct a count after a stock check with a reason, a permission of its own, and every change — sale, Stock In, return, write-off or adjustment — kept in a log you can’t edit, with the balance after each one.'],
                     ['qr', 'Labels after Stock In', 'Print barcode labels for everything a delivery brought in, straight after you save it.'],
                     ['chart', 'Excel product import', 'Bring a whole catalogue in from an Excel or CSV sheet instead of typing it.'],
                     ['users', 'Vendors & party ledger', 'Know what you owe each supplier and what each party owes you.'],
@@ -275,16 +278,21 @@ class SiteFeatures
             'multi-branch' => [
                 'name' => 'Multi-Branch',
                 'seo_title' => 'Multi-Branch Business Software',
-                'summary' => 'Run several shops, a warehouse or offices from one account — shared catalog and stock, each location’s own records.',
+                'summary' => 'Run several shops, a warehouse or offices from one account — one catalog, each location’s own records, and stock shared or held branch by branch with transfers.',
+                'badge' => 'New',
+                'notice' => 'New: stock per branch, with transfers between branches, is built and off until you switch it on. The owner turns it on in Settings once the business has two or more branches; until then every branch sells from the same shared stock, as before.',
                 'icon' => 'layers',
                 'anchor' => 'branches',
                 'eyebrow' => 'Multi-branch',
                 'title' => 'One business, every location, one account',
-                'lead' => 'Open a second shop, a warehouse for your online store or an office in another city without starting over. Products, customers, suppliers and stock stay shared; each branch records its own work, and you see every branch side by side.',
-                'description' => 'Multi-branch software for Pakistani businesses: several shops, a warehouse or offices on one account, shared catalog and stock, per-branch sales and expenses, side-by-side reports.',
+                'lead' => 'Open a second shop, a warehouse for your online store or an office in another city without starting over. Products, customers and suppliers stay shared, each branch records its own work, and stock can be one pool or held by each branch and moved on transfers.',
+                'description' => 'Multi-branch software for Pakistani businesses: several shops, a warehouse or offices on one account, one catalog, per-branch sales and expenses, optional stock per branch with transfers.',
                 'items' => [
                     ['store', 'Every location in one account', 'Add branches as you grow — another shop, a warehouse or a regional office — under one login and one plan.'],
-                    ['box', 'One catalog, one stock pool', 'Products, prices and stock are shared by every branch, so nothing is set up twice.'],
+                    ['box', 'One catalog, stock your way', 'Products and prices are set up once for every branch. Stock is one shared pool, or switch on stock per branch and each branch sells only what it holds.'],
+                    ['truck', 'Transfers between branches', 'Send stock from one branch to another with a delivery note. It’s on its way, sellable nowhere, until the other branch receives it; anything short is written off with a note.'],
+                    ['eye', 'Stock by branch', 'Each product shows what every branch holds and what’s on its way. Stock lists and reports follow the branch you’re working in.'],
+                    ['return', 'Returns at any branch', 'A customer can bring goods back to any branch; they go back into that branch’s stock at what they cost.'],
                     ['receipt', 'Each branch keeps its own records', 'Sales, stock-ins, udhaar, expenses, repairs and other transactions are recorded against the branch they happened at.'],
                     ['users', 'Staff tied to their branch', 'Give a cashier one branch and they see and record only that branch’s work. You, and staff you don’t tie to a branch, see them all.'],
                     ['layers', 'Switch branch in one click', 'Pick the branch you’re working in, or choose All branches to see the whole business at once.'],
@@ -294,7 +302,8 @@ class SiteFeatures
                 ],
                 'mockup' => null,
                 'spotlights' => [
-                    ['From one counter to many locations', 'A second shop across town, a warehouse behind your online store, or a company with offices in several cities — every location records its own work, while the catalog, customers and stock stay in one place.'],
+                    ['From one counter to many locations', 'A second shop across town, a warehouse behind your online store, or a company with offices in several cities — every location records its own work, while the catalog and customers stay in one place.'],
+                    ['A branch can’t sell what it doesn’t have', 'With stock per branch on, a sale short at one branch is stopped and tells you which branches have it, so you can transfer it over. Online and WhatsApp orders sell from your main branch. Switching on moves every branch’s stock to the main branch on transfers, ready to send out again.'],
                 ],
                 'related' => ['reports', 'payroll', 'purchase-orders'],
             ],
