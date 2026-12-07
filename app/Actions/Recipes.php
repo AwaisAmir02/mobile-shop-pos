@@ -15,6 +15,7 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Enums\StockMovementKind;
 use App\Support\BatchExpiry;
+use App\Support\BranchStock;
 use App\Models\StockIn;
 use App\Support\Quantity;
 use Carbon\Carbon;
@@ -185,24 +186,32 @@ class Recipes
             return 0.0;
         }
 
-        $available = Quantity::compare($product->stock_quantity, 0) > 0 ? Quantity::normalize($product->stock_quantity) : 0;
+        // Round B: a recipe or a material draws on the stock of its document's branch (the sale's, the
+        // production run's, the work order's); what that branch lacks is a shortfall, as before.
+        $document = self::documentFor($for, $product);
+        $pool = BranchStock::pool($shopId, OpeningStock::branchOf($document, $product));
+        $held = BranchStock::held($product, $pool);
+        $available = Quantity::compare($held, 0) > 0 ? $held : 0;
         $taking = Quantity::compare($quantity, $available) > 0 ? $available : Quantity::normalize($quantity);
         $short = Quantity::subtract($quantity, $taking);
         $value = 0.0;
         $slices = [];
 
         if (Quantity::compare($taking, 0) > 0) {
-            $batchesBefore = Quantity::sum(StockIn::withoutGlobalScopes()->where('product_id', $product->id)->where('status', '!=', RecordStatus::Cancelled->value)->pluck('quantity_remaining'));
+            // A branch's opening stock is what "stock no batch covers" used to be, and is valued the same way.
+            $batchesBefore = Quantity::sum(StockIn::withoutGlobalScopes()->where('product_id', $product->id)->where('status', '!=', RecordStatus::Cancelled->value)->costed()->pluck('quantity_remaining'));
             $uncoveredBefore = Quantity::subtract($product->stock_quantity, $batchesBefore);
+            $openingIds = StockIn::openingIdsFor($product->id)->pluck('id')->all();
 
-            foreach (ConsumeStockFifo::handle($product, $taking) as $allocation) {
+            foreach (ConsumeStockFifo::handle($product, $taking, $pool) as $allocation) {
                 $cost = $allocation['cost_price'];
 
-                if ($allocation['stock_in_id'] !== null) {
+                if ($allocation['stock_in_id'] !== null && ! in_array($allocation['stock_in_id'], $openingIds, false)) {
                     $after = StockIn::withoutGlobalScopes()->whereKey($allocation['stock_in_id'])->value('quantity_remaining');
                     $worth = Quantity::money($cost ?? 0, Quantity::add($after, $allocation['quantity'])) - Quantity::money($cost ?? 0, $after);
                 } else {
                     $worth = Quantity::money($cost ?? 0, $uncoveredBefore) - Quantity::money($cost ?? 0, Quantity::subtract($uncoveredBefore, $allocation['quantity']));
+                    $uncoveredBefore = Quantity::subtract($uncoveredBefore, $allocation['quantity']);
                 }
 
                 $worth = round($worth, 2);
@@ -220,7 +229,7 @@ class Recipes
                 $slices[] = ['quantity' => Quantity::subtract(0, $allocation['quantity']), 'stock_in_id' => $allocation['stock_in_id'], 'cost_price' => $cost, 'line_id' => $for['sale_item_id'] ?? null];
             }
 
-            StockMovements::move($product, Quantity::subtract(0, $taking), $kind, self::documentFor($for, $product), $date, auth()->id(), $slices);
+            StockMovements::move($product, Quantity::subtract(0, $taking), $kind, $document, $date, auth()->id(), $slices);
         }
 
         if (Quantity::compare($short, 0) > 0) {
@@ -247,16 +256,25 @@ class Recipes
     public static function giveBack(iterable $uses, StockMovementKind $kind = StockMovementKind::RecipeReturned): void
     {
         foreach ($uses as $use) {
-            if ($use->stock_in_id !== null) {
-                StockIn::withoutGlobalScopes()->whereKey($use->stock_in_id)->lockForUpdate()->first()?->increment('quantity_remaining', Quantity::normalize($use->quantity));
+            $batchId = $use->stock_in_id;
+
+            if ($batchId !== null) {
+                StockIn::withoutGlobalScopes()->whereKey($batchId)->lockForUpdate()->first()?->increment('quantity_remaining', Quantity::normalize($use->quantity));
             }
 
             $product = Product::withoutGlobalScopes()->whereKey($use->product_id)->lockForUpdate()->first();
 
             if ($product !== null) {
                 $back = Quantity::normalize($use->quantity);
-                StockMovements::move($product, $back, $kind, self::documentFor($use->only(['sale_id', 'production_run_id', 'work_order_id']), $product), BatchExpiry::today(), auth()->id(), [
-                    ['quantity' => $back, 'stock_in_id' => $use->stock_in_id, 'cost_price' => $use->cost_price, 'line_id' => $use->sale_item_id],
+                $document = self::documentFor($use->only(['sale_id', 'production_run_id', 'work_order_id']), $product);
+
+                // Taken before every unit had a batch: back to the opening stock of the document's branch.
+                if ($batchId === null) {
+                    $batchId = OpeningStock::add($product, $back, OpeningStock::branchOf($document, $product))->id;
+                }
+
+                StockMovements::move($product, $back, $kind, $document, BatchExpiry::today(), auth()->id(), [
+                    ['quantity' => $back, 'stock_in_id' => $batchId, 'cost_price' => $use->cost_price, 'line_id' => $use->sale_item_id],
                 ]);
             }
         }

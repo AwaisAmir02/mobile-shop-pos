@@ -411,12 +411,15 @@ class SaleReturnTest extends TestCase
 
     public function test_old_stock_with_no_batch_goes_back_to_the_product_and_damaged_old_stock_stays_sold(): void
     {
-        $legacy = Product::create(['shop_id' => $this->shop->id, 'type' => 'accessory', 'name' => 'Old Shawl', 'price' => 900, 'cost_price' => 500, 'stock_quantity' => 4, 'details' => ['category' => null]]);
+        // Stock from before every unit had a batch (Round B): on the product, in no batch.
+        $legacy = Product::create(['shop_id' => $this->shop->id, 'type' => 'accessory', 'name' => 'Old Shawl', 'price' => 900, 'cost_price' => 500, 'stock_quantity' => 0, 'details' => ['category' => null]]);
+        \Illuminate\Support\Facades\DB::table('products')->where('id', $legacy->id)->update(['stock_quantity' => 4]);
         $sale = $this->sell([[$legacy, 3]], 2700);
         $this->assertNull($sale->items()->first()->stock_in_id);
 
         $this->return($sale, [$legacy->id => 1]);
         $this->assertSame(2, $legacy->fresh()->stock_quantity);
+        $this->assertSame(1, \App\Models\StockIn::where('product_id', $legacy->id)->opening()->sole()->quantity_remaining, 'Back into the opening stock of its branch');
 
         $damaged = $this->return($sale, [$legacy->id => 1], damaged: [$legacy->id]);
         $this->assertFalse($damaged->items->sole()->restocked);

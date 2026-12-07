@@ -45,6 +45,7 @@ class PurchaseReport
             ->inCurrentBranch()
             ->whereNull('stock_ins.production_run_id')
             ->whereNull('stock_ins.adjustment_reason')
+            ->whereNull('stock_ins.origin')
             ->when($this->from, fn ($q) => $q->whereDate('stock_date', '>=', $this->from))
             ->when($this->to, fn ($q) => $q->whereDate('stock_date', '<=', $this->to))
             ->when($this->vendorId !== '', fn ($q) => $q->where('vendor_id', $this->vendorId))

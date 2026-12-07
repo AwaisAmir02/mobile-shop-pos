@@ -28,6 +28,11 @@ class StockInBuilder implements EntryBuilder
             return [];
         }
 
+        // A branch's opening stock: ProductStockBuilder values it at the product's cost, as it always did.
+        if ($document->origin !== null) {
+            return [];
+        }
+
         // Stock found on Adjust stock: nothing bought or owed, it's worth what it was valued at.
         if ($document->adjustment_reason !== null) {
             return $document->status === RecordStatus::Cancelled ? [] : [

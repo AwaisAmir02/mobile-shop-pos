@@ -119,7 +119,30 @@ new #[Layout('layouts.app')] #[Title('Return Items')] class extends Component
         }
 
         session()->flash('status', $message);
-        $this->redirectRoute('sales.show', $this->sale, navigate: true);
+        // A sale from another branch isn't on this branch's screens: back to the history here.
+        $this->otherBranch() !== null
+            ? $this->redirectRoute('sales.history', navigate: true)
+            : $this->redirectRoute('sales.show', $this->sale, navigate: true);
+    }
+
+    /**
+     * Round B (decision Q7): the branch that sold it, when goods come back at
+     * another one with stock kept per branch. They go into this branch's stock.
+     *
+     * @return array{sold: string, here: string}|null
+     */
+    protected function otherBranch(): ?array
+    {
+        $shopId = (int) Auth::user()->shop_id;
+        $here = \App\Support\BranchContext::current()->recordingBranchIdFor($shopId);
+
+        if (! \App\Support\BranchStock::isOn($shopId) || (int) $this->sale->branch_id === $here) {
+            return null;
+        }
+
+        $names = \App\Models\Branch::withoutGlobalScopes()->whereIn('id', [$this->sale->branch_id, $here])->pluck('name', 'id');
+
+        return ['sold' => (string) ($names[$this->sale->branch_id] ?? 'another branch'), 'here' => (string) ($names[$here] ?? 'this branch')];
     }
 
     public function with(): array
@@ -147,16 +170,23 @@ new #[Layout('layouts.app')] #[Title('Return Items')] class extends Component
             'toCredit' => ! $shop->cash_refunds_allowed || $this->refundTo === SaleReturns::REFUND_CREDIT,
             'customers' => $this->sale->customer_id === null ? Customer::query()->orderBy('name')->get(['id', 'name', 'phone']) : collect(),
             'creditBalance' => $this->sale->customer_id !== null ? \App\Actions\StoreCredit::balance($this->sale->customer_id) : null,
+            'otherBranch' => $this->otherBranch(),
         ];
     }
 }; ?>
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header back="{{ route('sales.show', $sale) }}" :back-label="$sale->invoiceNumber()" subtitle="Take back items from this sale">Return Items</x-ui.page-header>
+        <x-ui.page-header back="{{ $otherBranch ? route('sales.history') : route('sales.show', $sale) }}" :back-label="$otherBranch ? 'Sales History' : $sale->invoiceNumber()" subtitle="Take back items from this sale">Return Items</x-ui.page-header>
     </x-slot>
 
     <div class="mx-auto max-w-3xl space-y-5">
+        @if ($otherBranch)
+            <x-ui.alert variant="info" data-return-other-branch>
+                Sold at {{ $otherBranch['sold'] }}. What comes back here goes into {{ $otherBranch['here'] }}'s stock, at the cost it was sold at.
+            </x-ui.alert>
+        @endif
+
         @if ($tradeIn)
             <x-ui.alert variant="warning" data-trade-in-warning>
                 A traded-in phone paid for part of this sale. It stays with the shop: what's handed back on this return is paid in money, so in effect the shop has bought that phone at the agreed price. To give the phone back instead, cancel the whole sale.

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\WorkOrderStatus;
+use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToShop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,9 +20,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class WorkOrder extends Model
 {
-    use BelongsToShop;
+    use BelongsToShop, BelongsToBranch;
 
     protected $fillable = ['shop_id', 'number', 'product_id', 'quantity', 'issued_quantity', 'job_worker_id', 'status', 'due_on', 'note', 'user_id', 'issued_at', 'completed_at', 'cancelled_at', 'cancel_reason'];
+    /**
+     * Round B: recorded at a branch (where its stock moves from or to), but its
+     * lists stay shop-wide until per-branch stock is switched on.
+     */
+    public static function appliesBranchScope(): bool
+    {
+        return false;
+    }
+
 
     protected $attributes = ['status' => 'planned', 'issued_quantity' => 0];
 

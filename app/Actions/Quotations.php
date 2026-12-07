@@ -209,6 +209,7 @@ class Quotations
                     saleDate: BatchExpiry::today(),
                     amountPaid: round(max(0.0, $amountPaid), 2),
                     shopId: $quotation->shop_id,
+                    attributes: ['branch_id' => $quotation->branch_id],
                     paymentMethod: $amountPaid > 0 ? $paymentMethod : null,
                     shopAccountId: $amountPaid > 0 ? $shopAccountId : null,
                     services: $custom,

@@ -300,7 +300,7 @@ class SaleReturns
                 self::putBack($return, $item, $row, $quantity, $userId, $date);
 
                 if ($item->restocked && $row->product_id !== null) {
-                    $touched[$row->product_id] = $row->stock_in_id === null || ($touched[$row->product_id] ?? false);
+                    $touched[$row->product_id] = self::outsideReceivedBatches($row->stock_in_id) || ($touched[$row->product_id] ?? false);
                 }
             }
 
@@ -480,7 +480,7 @@ class SaleReturns
                     StockMovements::move($product, $out, StockMovementKind::SaleReturnCancelled, $return, BatchExpiry::today(), $userId, [
                         ['quantity' => $out, 'stock_in_id' => $item->stock_in_id, 'cost_price' => $item->cost_price, 'line_id' => $item->id],
                     ], filled($reason) ? $reason : null);
-                    $touched[$product->id] = $item->stock_in_id === null || ($touched[$product->id] ?? false);
+                    $touched[$product->id] = self::outsideReceivedBatches($item->stock_in_id) || ($touched[$product->id] ?? false);
                 }
             }
 
@@ -561,7 +561,13 @@ class SaleReturns
         return $sold > 0 ? min($remaining, round($rowValue * $take / $sold, 2)) : 0.0;
     }
 
-    /** Back on its batch; a damaged unit is then written off from that same batch. */
+    /**
+     * Back on its batch; a damaged unit is then written off from that same batch.
+     *
+     * Round B (decision Q7): with stock kept per branch, a return made at another
+     * branch than the one the batch stands at is that branch's stock now. It
+     * goes into a split of the batch there (restockHere()), not back across town.
+     */
     protected static function putBack(SaleReturn $return, SaleReturnItem $item, SaleItem $row, int|float $quantity, ?int $userId, string $date): void
     {
         // Damaged old stock with no batch has nowhere exact to go back to: it stays sold.
@@ -571,10 +577,20 @@ class SaleReturns
             return;
         }
 
-        if (! RestoreStockFifo::restoreFromItem($row, $quantity, StockMovementKind::SaleReturn, $return, $date, $userId, $item->id)) {
+        $here = self::returningBranchPool($return, $row);
+        $batch = $here !== null
+            ? self::restockHere($return, $item, $row, $quantity, $here, $userId, $date)
+            : RestoreStockFifo::restoreFromItem($row, $quantity, StockMovementKind::SaleReturn, $return, $date, $userId, $item->id);
+
+        if ($batch === null) {
             $item->update(['restocked' => false]);
 
             return;
+        }
+
+        // Sold before every unit had a batch, or returned at another branch: the item names the batch it went into, which a cancel takes it from again.
+        if ((int) $row->stock_in_id !== (int) $batch->id) {
+            $item->update(['stock_in_id' => $batch->id]);
         }
 
         if ($item->disposition === SaleReturnItem::DAMAGED) {
@@ -585,11 +601,83 @@ class SaleReturns
                 'Returned damaged on '.$return->number(),
                 $userId,
                 $date,
-                $row->stock_in_id,
+                $batch->id,
             );
 
             $item->update(['stock_write_off_id' => $writeOff->id]);
         }
+    }
+
+    /**
+     * The returning branch, when the stock has to land there rather than in the
+     * batch it was sold from: stock kept per branch, and that batch at another
+     * branch. Null otherwise, and the item goes back to its own batch as always.
+     */
+    protected static function returningBranchPool(SaleReturn $return, SaleItem $row): ?int
+    {
+        $pool = \App\Support\BranchStock::pool((int) $return->shop_id, $return->branch_id !== null ? (int) $return->branch_id : null);
+
+        if ($pool === null || $row->stock_in_id === null || $row->product_id === null) {
+            return null;
+        }
+
+        $batchBranch = StockIn::withoutGlobalScopes()->whereKey($row->stock_in_id)->value('branch_id');
+
+        return $batchBranch !== null && (int) $batchBranch !== $pool ? $pool : null;
+    }
+
+    /**
+     * Returned at a branch other than the one its batch stands at: a split of
+     * that batch at the returning branch (same cost, price, dates and batch
+     * number, like a transfer's), or that branch's own opening stock when it
+     * was sold from opening stock. The return posts its value at its branch.
+     */
+    protected static function restockHere(SaleReturn $return, SaleReturnItem $item, SaleItem $row, int|float $quantity, int $branchId, ?int $userId, string $date): ?StockIn
+    {
+        $source = StockIn::withoutGlobalScopes()->whereKey($row->stock_in_id)->lockForUpdate()->first();
+        $product = Product::withoutGlobalScopes()->whereKey($row->product_id)->lockForUpdate()->first();
+
+        if ($source === null || $product === null) {
+            return null;
+        }
+
+        $quantity = Quantity::normalize($quantity);
+        $batch = $source->isOpening()
+            ? OpeningStock::add($product, $quantity, $branchId)
+            : StockIn::withoutGlobalScopes()->create([
+                'shop_id' => $return->shop_id,
+                'branch_id' => $branchId,
+                'product_id' => $product->id,
+                'product_name' => $source->product_name,
+                'user_id' => $userId,
+                'quantity' => $quantity,
+                'unit' => $source->unit,
+                'cost_price' => $source->cost_price,
+                'selling_price' => $source->selling_price,
+                'quantity_remaining' => $quantity,
+                'total_cost' => $source->cost_price !== null ? Quantity::money($source->cost_price, $quantity) : null,
+                // Nothing was bought: no vendor, nothing owed (StockInBuilder posts nothing for it).
+                'payment_status' => \App\Enums\PaymentStatus::Paid,
+                'amount_paid' => 0,
+                'stock_date' => $source->stock_date->toDateString(),
+                'expiry_date' => $source->expiry_date?->toDateString(),
+                'batch_number' => $source->batch_number,
+                'note' => 'Returned on '.$return->number(),
+                'origin' => \App\Enums\StockInOrigin::Returned,
+                'parent_stock_in_id' => $source->id,
+            ]);
+
+        StockMovements::move($product, $quantity, StockMovementKind::SaleReturn, $return, $date, $userId, [
+            ['quantity' => $quantity, 'stock_in_id' => $batch->id, 'cost_price' => $item->cost_price, 'line_id' => $item->id, 'branch_id' => $branchId],
+        ]);
+
+        return $batch;
+    }
+
+    /** Stock the ledger values apart (ProductStockBuilder): sold from no batch, or from a branch's opening stock. */
+    protected static function outsideReceivedBatches(?int $stockInId): bool
+    {
+        return $stockInId === null || StockIn::withoutGlobalScopes()->whereKey($stockInId)->where('origin', \App\Enums\StockInOrigin::Opening->value)->exists();
     }
 
     /**

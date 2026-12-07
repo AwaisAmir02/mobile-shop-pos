@@ -31,6 +31,36 @@ new #[Layout('layouts.app')] #[Title('Sales History')] class extends Component
     public ?int $cancelingId = null;
     public string $cancelReason = '';
 
+    /** Round B: a receipt from another branch, for goods brought back here. */
+    public string $returnInvoice = '';
+
+    /** Whether goods can be taken back here against another branch's sale: stock kept per branch, and more than one. */
+    protected function returnsFromOtherBranches(): bool
+    {
+        $shopId = (int) Auth::user()->shop_id;
+
+        return Auth::user()->hasAccessTo('sales-returns')
+            && \App\Support\BranchStock::isOn($shopId)
+            && \App\Support\BranchContext::current()->hasMultipleBranches($shopId);
+    }
+
+    /** Opens the return screen for a receipt from any branch: INV-000123 or just 123. */
+    public function findForReturn(): void
+    {
+        abort_unless($this->returnsFromOtherBranches(), 403);
+
+        $digits = preg_replace('/\D/', '', $this->returnInvoice);
+        $sale = $digits !== '' ? Sale::findForReturn((int) $digits) : null;
+
+        if ($sale === null || $sale->isCancelled()) {
+            $this->addError('returnInvoice', 'No sale with that receipt number. Check the number on the receipt.');
+
+            return;
+        }
+
+        $this->redirectRoute('sales.return', $sale, navigate: true);
+    }
+
     public function updatingFrom(): void
     {
         $this->resetPage();
@@ -53,6 +83,7 @@ new #[Layout('layouts.app')] #[Title('Sales History')] class extends Component
         return [
             'sales' => $report->query()->latest()->paginate(15),
             'totalOutstanding' => $report->totalOutstanding(),
+            'returnsFromOtherBranches' => $this->returnsFromOtherBranches(),
         ];
     }
 
@@ -207,6 +238,15 @@ new #[Layout('layouts.app')] #[Title('Sales History')] class extends Component
     <x-ui.stat-row>
         <x-ui.stat label="Total Outstanding" :value="'Rs '.number_format($totalOutstanding, 2)" />
     </x-ui.stat-row>
+
+    @if ($returnsFromOtherBranches)
+        <form wire:submit="findForReturn" class="mb-6 flex flex-wrap items-end gap-3" data-return-any-branch>
+            <x-ui.field label="Goods back from a sale at any branch" name="returnInvoice" for="returnInvoice" help="The receipt number. It goes into this branch's stock." class="w-full sm:w-72">
+                <x-ui.input wire:model="returnInvoice" id="returnInvoice" placeholder="INV-000123" />
+            </x-ui.field>
+            <x-ui.button type="submit" variant="secondary">Return Items</x-ui.button>
+        </form>
+    @endif
 
     @if ($sales->isEmpty())
         <x-ui.empty-state

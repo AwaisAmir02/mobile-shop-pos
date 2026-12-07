@@ -418,7 +418,7 @@ class CustomerNotifications
         $shop = Shop::findOrFail($subscription->shop_id);
         $product = Product::withoutGlobalScope(ShopScope::class)->findOrFail($subscription->product_id);
         $contact = WhatsAppContact::withoutGlobalScope(ShopScope::class)->findOrFail($subscription->whatsapp_contact_id);
-        $price = self::money($product->currentSellingPrice());
+        $price = self::money($product->currentSellingPrice(\App\Support\BranchStock::onlinePool((int) $shop->id)));
 
         return $this->messenger->deliver(
             $this->connectionFor($shop, NotificationType::RestockAlert), $contact, NotificationType::RestockAlert, $product,

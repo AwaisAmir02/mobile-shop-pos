@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CateringStatus;
 use App\Enums\RecordStatus;
+use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToShop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,9 +17,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class CateringEvent extends Model
 {
-    use BelongsToShop;
+    use BelongsToShop, BelongsToBranch;
 
     protected $fillable = ['shop_id', 'number', 'customer_id', 'title', 'event_date', 'event_time', 'venue', 'guests_expected', 'guests_guaranteed', 'guests_final', 'status', 'chosen_option_id', 'note', 'sale_id', 'user_id', 'confirmed_at', 'cancelled_at', 'cancel_reason'];
+    /**
+     * Round B: recorded at a branch (where its stock moves from or to), but its
+     * lists stay shop-wide until per-branch stock is switched on.
+     */
+    public static function appliesBranchScope(): bool
+    {
+        return false;
+    }
+
 
     protected $attributes = ['status' => 'enquiry'];
 

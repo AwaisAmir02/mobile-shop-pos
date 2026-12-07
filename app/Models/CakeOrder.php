@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\CakeOrderStatus;
+use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToShop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,9 +15,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CakeOrder extends Model
 {
-    use BelongsToShop;
+    use BelongsToShop, BelongsToBranch;
 
     protected $fillable = ['shop_id', 'number', 'customer_id', 'size', 'flavour', 'message', 'design_note', 'pickup_at', 'price', 'customer_deposit_id', 'status', 'sale_id', 'user_id', 'cancelled_at', 'cancel_reason'];
+    /**
+     * Round B: recorded at a branch (where its stock moves from or to), but its
+     * lists stay shop-wide until per-branch stock is switched on.
+     */
+    public static function appliesBranchScope(): bool
+    {
+        return false;
+    }
+
 
     protected $attributes = ['status' => 'booked'];
 

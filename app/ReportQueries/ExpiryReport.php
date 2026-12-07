@@ -13,8 +13,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Stock still on hand, by what its date says about it: expired, expiring
- * within $days, or with no date yet. Always shop-wide: batches are one shared
- * pool across branches. Valued at cost, from the batch's own cost first.
+ * within $days, or with no date yet. The whole shop's, or with stock kept per
+ * branch (Round B) the branch being looked at. Valued at cost, from the batch's own cost first.
  */
 class ExpiryReport implements ScreenReport
 {
@@ -22,7 +22,10 @@ class ExpiryReport implements ScreenReport
 
     public function query(): Builder
     {
-        return StockIn::query()->whereNotNull('product_id')->where('quantity_remaining', '>', 0)->with('product');
+        // Round B: the branch being looked at, with stock kept per branch.
+        $pool = ($shopId = \Illuminate\Support\Facades\Auth::user()?->shop_id) ? \App\Support\BranchStock::viewingPool((int) $shopId) : null;
+
+        return StockIn::query()->costed()->whereNotNull('product_id')->where('quantity_remaining', '>', 0)->when($pool !== null, fn ($q) => $q->where('branch_id', $pool))->with('product');
     }
 
     /** @return Collection<int, StockIn> */

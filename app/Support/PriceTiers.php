@@ -49,14 +49,14 @@ final class PriceTiers
      * @param  string  $level  self::PIECE, self::PACK or self::OUTER
      * @return array{price: float, tier: ?PriceTier}
      */
-    public static function priceFor(Product $product, ?Customer $customer, string $level = self::PIECE): array
+    public static function priceFor(Product $product, ?Customer $customer, string $level = self::PIECE, ?int $pool = null): array
     {
         $tier = self::forCustomer($customer);
 
         [$normal, $pieces] = match ($level) {
             self::OUTER => [$product->outerPackSellingPrice(), $product->outerPackPieces()],
             self::PACK => [$product->packSellingPrice(), (int) $product->pack_size],
-            default => [$product->currentSellingPrice(), 1],
+            default => [$product->currentSellingPrice($pool), 1],
         };
 
         $piece = $tier === PriceTier::Trade && $product->wholesale_price !== null ? round((float) $product->wholesale_price, 2) : null;

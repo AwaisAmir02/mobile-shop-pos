@@ -6,6 +6,7 @@ use App\Casts\QuantityCast;
 use App\Enums\PaymentStatus;
 use App\Enums\QuantityUnit;
 use App\Enums\RecordStatus;
+use App\Enums\StockInOrigin;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToShop;
 use App\Models\Concerns\HasCancellation;
@@ -58,14 +59,17 @@ class StockIn extends Model
         'exchange_rate',
         'foreign_total',
         'landed_cost',
+        // Round B: a branch's opening stock (StockInOrigin), and a batch split off another by a transfer.
+        'origin',
+        'parent_stock_in_id',
+        'stock_transfer_line_id',
     ];
 
     protected $attributes = ['unit' => 'piece'];
 
     /**
-     * Stock is one shared pool across branches, and these rows
-     * are also the FIFO batches every branch sells from, so they must never
-     * be hidden by branch. Stock-In lists use inCurrentBranch() instead.
+     * These rows are the FIFO batches selling draws from, so they must never be
+     * hidden by branch. Stock-In lists use inCurrentBranch() instead.
      */
     public static function appliesBranchScope(): bool
     {
@@ -91,6 +95,7 @@ class StockIn extends Model
             'expiry_date' => 'date',
             'status' => RecordStatus::class,
             'cancelled_at' => 'datetime',
+            'origin' => StockInOrigin::class,
         ];
     }
 
@@ -169,6 +174,9 @@ class StockIn extends Model
      */
     public function scopeInSellOrder(Builder $query, bool $byExpiry): void
     {
+        // A branch's opening stock sells after every received batch, as stock no batch covered always did.
+        $query->orderByRaw('CASE WHEN '.$query->qualifyColumn('origin').' = ? THEN 1 ELSE 0 END', [StockInOrigin::Opening->value]);
+
         if ($byExpiry) {
             $query->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 WHEN expiry_date < ? THEN 2 ELSE 0 END', [BatchExpiry::today()])
                 ->orderBy('expiry_date');
@@ -177,13 +185,19 @@ class StockIn extends Model
         $query->orderBy('stock_date')->orderBy('id');
     }
 
-    /** $byExpiry comes from the caller when it has the product; otherwise it's looked up, never assumed. */
-    public static function availableBatchesFor(int $productId, ?bool $byExpiry = null)
+    /**
+     * The batches $productId sells from next, in sell order. $pool is the branch
+     * whose batches these are (Round B: App\Support\BranchStock::pool()), or null
+     * for the shop's one pool. Callers always say which. $byExpiry comes from the
+     * caller when it has the product; otherwise it's looked up, never assumed.
+     */
+    public static function availableBatchesFor(int $productId, ?int $pool, ?bool $byExpiry = null)
     {
         $byExpiry ??= (bool) Product::withoutGlobalScopes()->whereKey($productId)->first()?->sellsByExpiry();
 
         return static::query()
             ->where('product_id', $productId)
+            ->when($pool !== null, fn (Builder $query) => $query->where('branch_id', $pool))
             ->where('quantity_remaining', '>', 0)
             ->inSellOrder($byExpiry);
     }
@@ -191,6 +205,10 @@ class StockIn extends Model
     /** What to call quantity that has left this batch: not all of it was necessarily sold. */
     public function consumedLabel(): string
     {
+        if ($this->splitReason() !== null) {
+            return 'sold, written off or sent to another branch';
+        }
+
         return StockWriteOffItem::where('stock_in_id', $this->id)
             ->whereHas('writeOff')
             ->exists() ? 'sold or written off' : 'sold';
@@ -199,5 +217,70 @@ class StockIn extends Model
     public function isExpired(): bool
     {
         return $this->expiry_date !== null && $this->expiry_date->toDateString() < BatchExpiry::today();
+    }
+
+    /** A branch's opening stock (App\Actions\OpeningStock): it follows the product's cost and price. */
+    public function isOpening(): bool
+    {
+        return $this->origin === StockInOrigin::Opening;
+    }
+
+    /** Batches a document brought in: every list of stock-ins, purchases and expiry dates. Never a branch's opening stock. */
+    public function scopeReceived(Builder $query): void
+    {
+        $query->whereNull($query->qualifyColumn('origin'));
+    }
+
+    /**
+     * Batches with a cost of their own: received ones, and those a transfer split
+     * off one (they carry its cost). Not a branch's opening stock, which follows
+     * the product's. What valuation and the ledger's "stock no batch covers" use.
+     */
+    public function scopeCosted(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull($query->qualifyColumn('origin'))->orWhereIn($query->qualifyColumn('origin'), StockInOrigin::splitValues()));
+    }
+
+    /** A batch split off another branch's by a transfer (StockTransfers::receive). */
+    public function isTransferred(): bool
+    {
+        return $this->origin === StockInOrigin::Transfer;
+    }
+
+    /** A batch split off another: by a transfer, or by a return made at another branch (SaleReturns). */
+    public function isSplit(): bool
+    {
+        return in_array($this->origin, [StockInOrigin::Transfer, StockInOrigin::Returned], true);
+    }
+
+    /**
+     * Why this batch's cost, stock date and expiry are fixed: part of it lives
+     * on as another branch's batch with them. Null when nothing was split off.
+     */
+    public function splitReason(): ?string
+    {
+        if ($transfer = \App\Actions\StockTransfers::splitting($this)) {
+            return 'went to another branch on '.$transfer->reference();
+        }
+
+        return static::withoutGlobalScopes()->where('parent_stock_in_id', $this->id)->where('origin', StockInOrigin::Returned->value)->exists()
+            ? 'came back on a return at another branch'
+            : null;
+    }
+
+    /** Branches' opening stock only. */
+    public function scopeOpening(Builder $query): void
+    {
+        $query->where($query->qualifyColumn('origin'), StockInOrigin::Opening->value);
+    }
+
+    /**
+     * The ids of $productId's opening batches, as a subquery: stock in them is
+     * what "stock no batch covers" used to be, so anything that treats that stock
+     * apart (ProductStockBuilder, LedgerOpening, Recipes) treats these the same.
+     */
+    public static function openingIdsFor(int $productId): \Illuminate\Database\Query\Builder
+    {
+        return static::withoutGlobalScopes()->where('product_id', $productId)->where('origin', StockInOrigin::Opening->value)->select('id')->toBase();
     }
 }

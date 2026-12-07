@@ -138,7 +138,8 @@ class StockWriteOffTest extends TestCase
         $writeOff = $this->writeOff($product, 1.5);
 
         $this->assertSame(2.5, $product->fresh()->stock_quantity);
-        $this->assertNull($writeOff->items->first()->stock_in_id);
+        // Round B: from the product's opening batch, still at the product's own cost.
+        $this->assertTrue(\App\Models\StockIn::find($writeOff->items->first()->stock_in_id)->isOpening());
         $this->assertSame(120.0, (float) $writeOff->total_cost);
     }
 

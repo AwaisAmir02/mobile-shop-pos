@@ -184,9 +184,10 @@ class BranchFoundationTest extends TestCase
         $this->actingAs($owner);
         session()->put(BranchContext::SESSION_KEY, $city->id);
 
-        $this->assertSame(2, StockIn::availableBatchesFor($product->id)->count());
-        $this->assertSame(2, $product->stockIns()->count());
-        $this->assertSame(1, StockIn::inCurrentBranch()->count());
+        // The product's own opening stock (Round B) is a batch too; these count the two received.
+        $this->assertSame(2, StockIn::availableBatchesFor($product->id, null)->received()->count());
+        $this->assertSame(2, $product->stockIns()->received()->count());
+        $this->assertSame(1, StockIn::inCurrentBranch()->received()->count());
     }
 
     public function test_branch_limit_blocks_at_the_plan_limit_and_ignores_archived_branches(): void

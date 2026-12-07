@@ -252,7 +252,7 @@ class WebsiteOrders
             ->filter(fn (StoreProduct $row) => $row->isOnSale());
         $products = $rows->pluck('product');
         $available = StoreAvailability::for($connection, $products);
-        $prices = Product::sellingPricesFor($products);
+        $prices = Product::sellingPricesFor($products, \App\Support\BranchStock::onlinePool((int) $connection->shop_id));
 
         return $rows->filter(fn (StoreProduct $row) => ($available[$row->product_id] ?? 0) > 0 && isset($prices[$row->product_id]))
             ->sortBy(fn (StoreProduct $row) => $row->product->name)

@@ -27,6 +27,8 @@ class ChartOfAccounts
     public const INVENTORY = '1300';
     /** Materials issued to a factory's work orders and not yet made into stock (Company group P2, WorkOrderBuilder). */
     public const WORK_IN_PROGRESS = '1310';
+    /** Stock sent from one branch and not yet received at the other (Round B, B2; StockTransferBuilder). */
+    public const STOCK_IN_TRANSIT = '1320';
     /** A traded-in phone: the sale's Trade-in payment and the buyback's payment meet here and net to zero. */
     public const TRADE_IN = '1350';
     public const EXCHANGE_CLEARING = '1360';
@@ -80,6 +82,7 @@ class ChartOfAccounts
         self::EMPLOYEE_ADVANCES => ['Employee Advances', LedgerAccount::ASSET],
         self::INVENTORY => ['Inventory', LedgerAccount::ASSET],
         self::WORK_IN_PROGRESS => ['Work in Progress', LedgerAccount::ASSET],
+        self::STOCK_IN_TRANSIT => ['Stock in Transit', LedgerAccount::ASSET],
         self::TRADE_IN => ['Trade-in Clearing', LedgerAccount::ASSET],
         self::EXCHANGE_CLEARING => ['Exchange Clearing', LedgerAccount::ASSET],
         self::VENDOR_CREDITS => ['Vendor Credits (debit notes & claims)', LedgerAccount::ASSET],
@@ -142,6 +145,7 @@ class ChartOfAccounts
      * - Company group (labour and overhead absorbed into what a factory makes;
      *   tax clients withheld, an asset claimed against income tax: the
      *   accountant should confirm both treatments).
+     * - Round B (stock in transit between branches, only with stock per branch).
      *
      * A chart created before 2026-11-27 already has the four Online accounts (the
      * check below didn't match then); they stay, at zero, and nothing removes them.
@@ -153,6 +157,7 @@ class ChartOfAccounts
         self::SALES_TAX_PAYABLE, self::TIPS_PAYABLE, self::SERVICE_CHARGE_INCOME,
         self::OVERHEAD_ABSORBED, self::TAX_DEDUCTED_BY_CUSTOMERS,
         self::WORK_IN_PROGRESS, self::EXCHANGE_DIFFERENCE,
+        self::STOCK_IN_TRANSIT,
     ];
 
     public static function ensureFor(Shop $shop): void

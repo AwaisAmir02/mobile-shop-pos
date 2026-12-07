@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\QuotationKind;
 use App\Enums\QuotationStatus;
+use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToShop;
 use App\Support\BatchExpiry;
 use Illuminate\Database\Eloquent\Model;
@@ -19,9 +20,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Quotation extends Model
 {
-    use BelongsToShop;
+    use BelongsToShop, BelongsToBranch;
 
     protected $fillable = ['shop_id', 'number', 'customer_id', 'kind', 'quote_date', 'valid_until', 'status', 'subtotal', 'discount', 'note', 'terms', 'sale_id', 'sales_order_id', 'project_id', 'user_id', 'decided_at', 'cancel_reason'];
+    /**
+     * Round B: recorded at a branch (where its stock moves from or to), but its
+     * lists stay shop-wide until per-branch stock is switched on.
+     */
+    public static function appliesBranchScope(): bool
+    {
+        return false;
+    }
+
 
     protected $attributes = ['kind' => 'quotation', 'status' => 'open', 'subtotal' => 0, 'discount' => 0];
 

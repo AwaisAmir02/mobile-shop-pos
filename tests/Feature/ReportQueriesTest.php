@@ -65,7 +65,9 @@ class ReportQueriesTest extends TestCase
     public function test_product_report_values_each_batch_at_its_own_price_not_one_blended_figure(): void
     {
         $shop = $this->shop();
-        $product = Product::create(['shop_id' => $shop->id, 'type' => 'accessory', 'name' => 'Cable', 'price' => 999, 'cost_price' => 999, 'stock_quantity' => 7, 'details' => ['category' => 'Cable']]);
+        // All of its stock came in on the two batches (Round B: stock typed on the product would be a batch of its own).
+        $product = Product::create(['shop_id' => $shop->id, 'type' => 'accessory', 'name' => 'Cable', 'price' => 999, 'cost_price' => 999, 'stock_quantity' => 0, 'details' => ['category' => 'Cable']]);
+        \Illuminate\Support\Facades\DB::table('products')->where('id', $product->id)->update(['stock_quantity' => 7]);
         \App\Models\StockIn::create(['shop_id' => $shop->id, 'product_id' => $product->id, 'product_name' => 'Cable', 'quantity' => 5, 'cost_price' => 300, 'selling_price' => 500, 'quantity_remaining' => 5, 'stock_date' => '2026-01-01']);
         \App\Models\StockIn::create(['shop_id' => $shop->id, 'product_id' => $product->id, 'product_name' => 'Cable', 'quantity' => 2, 'cost_price' => 400, 'selling_price' => 700, 'quantity_remaining' => 2, 'stock_date' => '2026-01-10']);
 
@@ -78,7 +80,9 @@ class ReportQueriesTest extends TestCase
     public function test_product_report_values_stock_beyond_batch_coverage_at_the_products_own_price(): void
     {
         $shop = $this->shop();
-        $product = Product::create(['shop_id' => $shop->id, 'type' => 'accessory', 'name' => 'Cable', 'price' => 250, 'cost_price' => 150, 'stock_quantity' => 8, 'details' => ['category' => 'Cable']]);
+        // 5 typed on the product (its opening stock), 3 received on a batch.
+        $product = Product::create(['shop_id' => $shop->id, 'type' => 'accessory', 'name' => 'Cable', 'price' => 250, 'cost_price' => 150, 'stock_quantity' => 5, 'details' => ['category' => 'Cable']]);
+        \Illuminate\Support\Facades\DB::table('products')->where('id', $product->id)->update(['stock_quantity' => 8]);
         \App\Models\StockIn::create(['shop_id' => $shop->id, 'product_id' => $product->id, 'product_name' => 'Cable', 'quantity' => 3, 'cost_price' => 200, 'selling_price' => 500, 'quantity_remaining' => 3, 'stock_date' => '2026-01-01']);
 
         $report = new ProductReport(search: 'Cable');

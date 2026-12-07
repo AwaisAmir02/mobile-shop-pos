@@ -28,6 +28,18 @@ class CancelStockIn
                 throw new \RuntimeException('This stock-in entry has already been cancelled.');
             }
 
+            if ($entry->isOpening()) {
+                throw ValidationException::withMessages(['cancelReason' => 'This is the opening stock the product was added with, not a stock-in. Use Adjust stock on the product to change it.']);
+            }
+
+            if ($entry->isTransferred()) {
+                throw ValidationException::withMessages(['cancelReason' => 'This stock came from another branch on a transfer, not a stock-in, so it can be changed only by sending it back on a new transfer.']);
+            }
+
+            if ($entry->origin === \App\Enums\StockInOrigin::Returned) {
+                throw ValidationException::withMessages(['cancelReason' => 'This stock came back on a return at this branch, not a stock-in. Cancel the return instead.']);
+            }
+
             // A bakery's own production: undone from Production, which gives its ingredients back.
             if ($entry->production_run_id !== null) {
                 throw ValidationException::withMessages(['cancelReason' => 'This stock was made in-house. Undo it from Production instead, so its ingredients go back to stock.']);

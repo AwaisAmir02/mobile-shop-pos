@@ -259,7 +259,8 @@ class StoreOrders
                 saleDate: now()->toDateString(),
                 amountPaid: $amountPaid,
                 shopId: $order->shop_id,
-                attributes: ['source' => $connection->driver->saleSource()->value],
+                // Online orders sell from, and are recorded at, Main: never wherever the accepting staff member works.
+                attributes: ['source' => $connection->driver->saleSource()->value, 'branch_id' => \App\Support\BranchContext::current()->mainBranchIdFor((int) $order->shop_id)],
                 paymentMethod: $paymentMethod,
                 shopAccountId: $shopAccountId,
                 deliveryCharge: self::deliveryChargeFor($order),

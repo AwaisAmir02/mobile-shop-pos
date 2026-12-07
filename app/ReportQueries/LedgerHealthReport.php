@@ -41,7 +41,24 @@ class LedgerHealthReport
             $this->employeeAdvances(),
             $this->withholdings(),
             $this->storeCredit(),
+            // Only a shop that has moved stock between branches: every other shop's list stays as it was.
+            ...(DB::table('stock_transfers')->where('shop_id', $this->shop->id)->where('status', '!=', 'draft')->exists() ? [$this->stockInTransit()] : []),
         ];
+    }
+
+    /** Round B: what is on its way between branches, at the cost it left with. */
+    protected function stockInTransit(): array
+    {
+        $onItsWay = DB::table('stock_transfer_slices')
+            ->join('stock_transfer_lines', 'stock_transfer_lines.id', '=', 'stock_transfer_slices.stock_transfer_line_id')
+            ->join('stock_transfers', 'stock_transfers.id', '=', 'stock_transfer_lines.stock_transfer_id')
+            ->where('stock_transfers.shop_id', $this->shop->id)
+            ->where('stock_transfers.status', 'sent')
+            ->whereNotNull('stock_transfer_slices.cost_price')
+            ->get(['stock_transfer_slices.cost_price', 'stock_transfer_slices.quantity'])
+            ->sum(fn ($slice) => Quantity::money($slice->cost_price, $slice->quantity));
+
+        return $this->check('Stock in transit', $this->ledgerBalance(Chart::STOCK_IN_TRANSIT), $onItsWay, 0.0, 'Transfers sent and not yet received, at the cost of the batches they left.');
     }
 
     public function isHealthy(): bool
@@ -139,7 +156,8 @@ class LedgerHealthReport
 
         // A bakery's or factory's own production was never bought, so nobody is owed for it;
         // job work (Company group P2) owes the job worker their charge, on a batch with a vendor.
-        foreach (DB::table('stock_ins')->where('shop_id', $this->shop->id)->where('status', '!=', RecordStatus::Cancelled->value)->where(fn ($q) => $q->whereNull('production_run_id')->orWhereNotNull('vendor_id'))->get(['id', 'total_cost', 'amount_paid', 'payment_status']) as $row) {
+        // Round B: a branch's opening stock and a batch a transfer split off were never bought either.
+        foreach (DB::table('stock_ins')->where('shop_id', $this->shop->id)->where('status', '!=', RecordStatus::Cancelled->value)->whereNull('origin')->where(fn ($q) => $q->whereNull('production_run_id')->orWhereNotNull('vendor_id'))->get(['id', 'total_cost', 'amount_paid', 'payment_status']) as $row) {
             $screens = $row->payment_status === 'paid' ? 0.0 : max(0.0, (float) ($row->total_cost ?? 0) - (float) $row->amount_paid);
             $ledger = (float) ($row->total_cost ?? 0) - (float) ($paidByRow[$row->id] ?? 0);
             $owed += $screens;

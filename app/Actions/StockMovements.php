@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Enums\StockMovementKind;
 use App\Models\Product;
+use App\Models\StockIn;
 use App\Models\StockMovement;
 use App\Support\BatchExpiry;
 use App\Support\BranchContext;
@@ -50,7 +51,7 @@ final class StockMovements
     /**
      * Applies a signed change and writes its rows at once.
      *
-     * @param  list<array{quantity: int|float|string, stock_in_id?: ?int, cost_price?: float|string|null, line_id?: ?int, moved_on?: string}>  $slices  signed, adding up to $delta; none means one row for all of it. A slice may carry its own date (an edit's reversal goes on the old one).
+     * @param  list<array{quantity: int|float|string, stock_in_id?: ?int, cost_price?: float|string|null, line_id?: ?int, moved_on?: string, branch_id?: int}>  $slices  signed, adding up to $delta; none means one row for all of it. A slice may carry its own date (an edit's reversal goes on the old one) and its own branch (a transfer's two sides).
      */
     public static function move(Product $product, int|float|string $delta, StockMovementKind $kind, Model $source, string $movedOn, ?int $userId, array $slices = [], ?string $note = null): void
     {
@@ -59,20 +60,23 @@ final class StockMovements
 
     /**
      * A new product's opening stock (the product form, quick-create, an import):
-     * the stock is already on the row it was created with, so only its row is
-     * written. Called from Product's created event.
+     * the stock is already on the row it was created with, so it goes into the
+     * branch's opening batch (OpeningStock) and only its row is written. Called
+     * from Product's created event. Never stock no batch covers (Round B).
      */
     public static function opening(Product $product): void
     {
         $quantity = Quantity::normalize($product->stock_quantity ?? 0);
 
-        if (Quantity::compare($quantity, 0) === 0) {
+        if (Quantity::compare($quantity, 0) <= 0) {
             return;
         }
 
+        $batch = OpeningStock::add($product, $quantity, BranchContext::current()->recordingBranchIdFor((int) $product->shop_id));
+
         (new PendingStockMovement($product, 0, $quantity))->log(
             StockMovementKind::Opening, $product, BatchExpiry::today(), auth()->id(),
-            [['quantity' => $quantity, 'cost_price' => $product->cost_price]], 'Opening stock when the product was added',
+            [['quantity' => $quantity, 'stock_in_id' => $batch->id, 'cost_price' => $product->cost_price]], 'Opening stock when the product was added',
         );
     }
 
@@ -91,7 +95,11 @@ final class StockMovements
         }
 
         $balance = Quantity::toThousandths($before);
-        $branchId = $source->getAttribute('branch_id') ?? BranchContext::current()->recordingBranchIdFor((int) $product->shop_id);
+        $documentBranchId = $source->getAttribute('branch_id') ?? BranchContext::current()->recordingBranchIdFor((int) $product->shop_id);
+        $batchIds = array_values(array_filter(array_map(fn (array $slice) => $slice['stock_in_id'] ?? null, $slices)));
+        // The stock that moved sits at its batch's branch (Round B), which can differ from the document's while stock is one pool.
+        $batchBranches = $batchIds === [] ? [] : StockIn::withoutGlobalScopes()->whereIn('id', $batchIds)->pluck('branch_id', 'id')->all();
+        $branchBalances = [];
         $now = now();
         $rows = [];
 
@@ -102,6 +110,9 @@ final class StockMovements
                 continue;
             }
 
+            $branchId = (int) ($slice['branch_id'] ?? $batchBranches[$slice['stock_in_id'] ?? 0] ?? $documentBranchId);
+            $branchBalances[$branchId] ??= self::branchBalance($product->id, $branchId);
+            $branchBalances[$branchId] += $quantity;
             $balance += $quantity;
             $rows[] = [
                 'shop_id' => $product->shop_id,
@@ -110,6 +121,7 @@ final class StockMovements
                 'stock_in_id' => $slice['stock_in_id'] ?? null,
                 'quantity' => number_format($quantity / 1000, 3, '.', ''),
                 'balance_after' => number_format($balance / 1000, 3, '.', ''),
+                'branch_balance_after' => number_format($branchBalances[$branchId] / 1000, 3, '.', ''),
                 'cost_price' => isset($slice['cost_price']) ? round((float) $slice['cost_price'], 2) : null,
                 'kind' => $kind->value,
                 'source_type' => $source->getMorphClass(),
@@ -125,5 +137,22 @@ final class StockMovements
         if ($rows !== []) {
             StockMovement::withoutGlobalScopes()->insert($rows);
         }
+    }
+
+    /**
+     * The product's stock at the branch as the log last left it, in thousandths:
+     * its latest row there, else nothing yet (a branch with no baseline row held
+     * none of it when per-branch tracking began).
+     */
+    private static function branchBalance(int $productId, int $branchId): int
+    {
+        $last = StockMovement::withoutGlobalScopes()
+            ->where('product_id', $productId)
+            ->where('branch_id', $branchId)
+            ->whereNotNull('branch_balance_after')
+            ->orderByDesc('id')
+            ->value('branch_balance_after');
+
+        return Quantity::toThousandths(Quantity::normalize($last ?? 0));
     }
 }

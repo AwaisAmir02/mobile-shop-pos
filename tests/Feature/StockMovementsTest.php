@@ -185,15 +185,18 @@ class StockMovementsTest extends TestCase
         $this->assertLogAddsUp();
     }
 
-    public function test_a_new_product_with_stock_logs_its_opening_and_uncovered_stock_sells_with_no_batch(): void
+    public function test_a_new_product_with_stock_logs_its_opening_into_its_opening_batch_and_sells_from_it(): void
     {
         $typed = Product::create(['shop_id' => $this->shop->id, 'type' => 'accessory', 'name' => 'Cable', 'price' => 300, 'cost_price' => 120, 'stock_quantity' => 5, 'details' => ['category' => null]]);
+        $opening = \App\Models\StockIn::where('product_id', $typed->id)->sole();
+        $this->assertTrue($opening->isOpening());
         $row = StockMovement::where('product_id', $typed->id)->sole();
-        $this->assertSame([StockMovementKind::Opening, 5, 5, '120.00', null], [$row->kind, $row->quantity, $row->balance_after, $row->cost_price, $row->stock_in_id]);
+        $this->assertSame([StockMovementKind::Opening, 5, 5, '120.00', $opening->id, 5], [$row->kind, $row->quantity, $row->balance_after, $row->cost_price, $row->stock_in_id, $row->branch_balance_after]);
 
         CreateSale::handle(lines: [['product_id' => $typed->id, 'quantity' => 2, 'discount' => 0.0, 'custom_price' => null]], invoiceDiscount: 0, customerId: null, userId: $this->owner->id, saleDate: '2026-11-20', amountPaid: 600, paymentMethod: 'cash');
         $sold = StockMovement::where('product_id', $typed->id)->where('kind', 'sale')->sole();
-        $this->assertSame([-2, null, 3], [$sold->quantity, $sold->stock_in_id, $sold->balance_after]);
+        $this->assertSame([-2, $opening->id, 3, 3], [$sold->quantity, $sold->stock_in_id, $sold->balance_after, $sold->branch_balance_after]);
+        $this->assertSame(3, $opening->fresh()->quantity_remaining);
 
         // No stock, no row.
         $empty = Product::create(['shop_id' => $this->shop->id, 'type' => 'accessory', 'name' => 'Case', 'price' => 300, 'stock_quantity' => 0, 'details' => ['category' => null]]);

@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Support\BatchExpiry;
+use App\Support\BranchStock;
 use App\Support\Quantity;
 use App\Support\SaleCartMath;
 use Illuminate\Support\Facades\Auth;
@@ -78,10 +79,10 @@ new #[Layout('layouts.app')] #[Title('Edit Sale')] class extends Component
             }
 
             $firstItem = $itemsForProduct->first();
-            $listPrice = $product->currentSellingPrice();
+            $listPrice = $product->currentSellingPrice($this->stockPool());
             $wasOverridden = $firstItem->list_price !== null && (float) $firstItem->list_price !== (float) $firstItem->unit_price;
             $totalQuantity = Quantity::sum($itemsForProduct->pluck('quantity'));
-            $frozenCostPrice = $firstItem->cost_price !== null ? (float) $firstItem->cost_price : $product->currentCostPrice();
+            $frozenCostPrice = $firstItem->cost_price !== null ? (float) $firstItem->cost_price : $product->currentCostPrice($this->stockPool());
 
             $this->cart[$product->id] = [
                 'product_id' => $product->id,
@@ -95,7 +96,7 @@ new #[Layout('layouts.app')] #[Title('Edit Sale')] class extends Component
                 'unit' => $product->unit->value,
                 // The line's own discount; a promotion it was sold with is kept and worked out again.
                 'discount' => (string) round($itemsForProduct->sum('discount_amount') - $itemsForProduct->sum('promotion_discount'), 2),
-                'max_stock' => Quantity::add($product->stock_quantity, $totalQuantity),
+                'max_stock' => Quantity::add(BranchStock::held($product, $this->stockPool()), $totalQuantity),
             ];
 
             // Sold at a trade price (PriceTiers): that stays the line's price, and its list price.
@@ -120,17 +121,30 @@ new #[Layout('layouts.app')] #[Title('Edit Sale')] class extends Component
         $this->customerId = (string) $customerId;
     }
 
+    /**
+     * Round B: an edit sells again from the sale's own branch (UpdateSale), so
+     * its figures are that branch's when stock is kept per branch.
+     */
+    protected function stockPool(): ?int
+    {
+        return BranchStock::pool((int) $this->sale->shop_id, $this->sale->branch_id !== null ? (int) $this->sale->branch_id : null);
+    }
+
     public function with(): array
     {
+        $results = $this->search !== ''
+            ? BranchStock::whereHeld(Product::query(), $this->stockPool())
+                ->where('name', 'like', "%{$this->search}%")
+                ->orderBy('name')
+                ->limit(8)
+                ->get()
+            : collect();
+
         return [
-            'results' => $this->search !== ''
-                ? Product::query()
-                    ->where('stock_quantity', '>', 0)
-                    ->where('name', 'like', "%{$this->search}%")
-                    ->orderBy('name')
-                    ->limit(8)
-                    ->get()
-                : collect(),
+            'results' => $results,
+            'held' => BranchStock::heldMap($results, $this->stockPool()),
+            'prices' => Product::sellingPricesFor($results, $this->stockPool()),
+            'stockPool' => $this->stockPool(),
             'customers' => Customer::query()->orderBy('name')->get(),
             'promptProduct' => ($promptProduct = $this->quantityPromptId !== null ? Product::find($this->quantityPromptId) : null),
             'promptLimit' => $promptProduct ? $this->quantityLimitFor($promptProduct) : null,
@@ -159,7 +173,7 @@ new #[Layout('layouts.app')] #[Title('Edit Sale')] class extends Component
     /** Stock on hand, plus whatever this sale already holds (saving puts that back first). */
     protected function quantityLimitFor(Product $product): int|float
     {
-        return $this->cart[$product->id]['max_stock'] ?? $product->stock_quantity;
+        return $this->cart[$product->id]['max_stock'] ?? BranchStock::held($product, $this->stockPool());
     }
 
     protected function cartLineFor(Product $product, int|float $quantity = 1): array
@@ -169,13 +183,13 @@ new #[Layout('layouts.app')] #[Title('Edit Sale')] class extends Component
             'name' => $product->name,
             'category' => $product->typeLabel(),
             'type' => $product->type,
-            'list_price' => (string) $product->currentSellingPrice(),
-            'cost_price' => Auth::user()->hasAccessTo('sales-view-cost-price') ? $product->currentCostPrice() : null,
+            'list_price' => (string) $product->currentSellingPrice($this->stockPool()),
+            'cost_price' => Auth::user()->hasAccessTo('sales-view-cost-price') ? $product->currentCostPrice($this->stockPool()) : null,
             'custom_price' => '',
             'quantity' => $quantity,
             'unit' => $product->unit->value,
             'discount' => '0',
-            'max_stock' => $product->stock_quantity,
+            'max_stock' => BranchStock::held($product, $this->stockPool()),
         ];
     }
 
@@ -244,7 +258,7 @@ new #[Layout('layouts.app')] #[Title('Edit Sale')] class extends Component
             ->map(fn ($group) => Quantity::sum($group->pluck('quantity')))
             ->all();
 
-        return ConsumeStockFifo::previewForEdit($product, Quantity::normalize($item['quantity']), $originalHoldings);
+        return ConsumeStockFifo::previewForEdit($product, Quantity::normalize($item['quantity']), $originalHoldings, $this->stockPool());
     }
 
     /** @return array{expired: int|float, soonest: mixed}|null */
@@ -396,10 +410,10 @@ new #[Layout('layouts.app')] #[Title('Edit Sale')] class extends Component
                                         <x-ui.thumbnail :src="$product->imageUrl()" :label="$product->name" />
                                         <div>
                                             <p class="text-sm font-semibold text-ink">{{ $product->name }}</p>
-                                            <p class="text-xs text-ink-faint">{{ $product->typeLabel() }} · {{ $product->stockLabel() }} in stock</p>
+                                            <p class="text-xs text-ink-faint">{{ $product->typeLabel() }} · {{ $product->unit->amount($held[$product->id] ?? 0) }} in stock</p>
                                         </div>
                                     </div>
-                                    <span class="text-sm font-bold tabular-nums text-ink">Rs {{ number_format($product->currentSellingPrice(), 2) }}{{ $product->unit->perSuffix() }}</span>
+                                    <span class="text-sm font-bold tabular-nums text-ink">Rs {{ number_format($prices[$product->id] ?? 0, 2) }}{{ $product->unit->perSuffix() }}</span>
                                 </button>
                             @empty
                                 <p class="px-4 py-3 text-sm text-ink-faint">No in-stock products match "{{ $search }}".</p>
@@ -511,7 +525,7 @@ new #[Layout('layouts.app')] #[Title('Edit Sale')] class extends Component
         </div>
     </div>
 
-    <x-sales.quantity-prompt :product="$promptProduct" :limit="$promptLimit" />
+    <x-sales.quantity-prompt :product="$promptProduct" :limit="$promptLimit" :pool="$stockPool" />
 
     <livewire:customers.quick-create />
 </div>

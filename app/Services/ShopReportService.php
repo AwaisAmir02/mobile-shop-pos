@@ -105,6 +105,7 @@ class ShopReportService
 
         $stockInQuery = fn () => StockIn::where('shop_id', $shop->id)
             ->inCurrentBranch()
+            ->received()
             ->whereBetween('stock_date', [$start->toDateString(), $end->toDateString()]);
 
         $totalStockInUnits = (int) $stockInQuery()->where('unit', QuantityUnit::Piece->value)->sum('quantity');

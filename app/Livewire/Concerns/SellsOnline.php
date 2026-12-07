@@ -140,7 +140,7 @@ trait SellsOnline
             return;
         }
 
-        StockAvailability::assertFree($lines, fn (int $productId) => "cart.{$productId}.quantity");
+        StockAvailability::assertFree($lines, fn (int $productId) => "cart.{$productId}.quantity", pool: $this->stockPool());
     }
 
     /** @return array{attributes: array<string, string>, deliveryCharge: float, delivery: ?array} the online parts of CreateSale's arguments */

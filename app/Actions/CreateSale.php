@@ -10,6 +10,8 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\Shop;
 use App\Support\BatchExpiry;
+use App\Support\BranchContext;
+use App\Support\BranchStock;
 use App\Support\FoodCharges;
 use App\Support\SalesTax;
 use App\Enums\PriceTier;
@@ -55,6 +57,16 @@ class CreateSale
             $running = null;
             // [PendingStockMovement, first item index, after its last] per product line, logged once the items exist.
             $pendingStock = [];
+            // Round B: the branch the sale is recorded at, worked out once: an explicit branch_id (online orders
+            // at Main, a food order's, a job card's, a sales order's), else where whoever is selling works. With
+            // per-branch stock on, it sells only that branch's batches ($pool); off, the shop's one pool (null).
+            $saleShopId = $shopId ?? (int) auth()->user()?->shop_id;
+            $pool = null;
+
+            if ($saleShopId) {
+                $attributes['branch_id'] = (int) ($attributes['branch_id'] ?? BranchContext::current()->recordingBranchIdFor($saleShopId));
+                $pool = BranchStock::pool($saleShopId, $attributes['branch_id']);
+            }
 
             foreach ($lines as $line) {
                 $productQuery = Product::whereKey($line['product_id']);
@@ -69,13 +81,9 @@ class CreateSale
                 $free = ! empty($line['scheme_id']) ? Quantity::normalize($line['scheme_free'] ?? 0) : 0;
                 $quantity = Quantity::add(Quantity::normalize($line['quantity']), $free);
 
-                if (Quantity::compare($product->stock_quantity, $quantity) < 0) {
-                    throw ValidationException::withMessages([
-                        "lines.{$product->id}" => 'Only '.$product->stockLabel()." left in stock for {$product->name}.",
-                    ]);
-                }
+                BranchStock::assertCovers($product, $quantity, $pool, "lines.{$product->id}");
 
-                $allocations = ConsumeStockFifo::handle($product, $quantity);
+                $allocations = ConsumeStockFifo::handle($product, $quantity, $pool);
                 BatchExpiry::assertNotDrawingExpired($product, $allocations, "lines.{$product->id}");
                 if ($applyPromotions) {
                     $running ??= Promotions::runningOn($shopId ?? $product->shop_id, Carbon::parse($saleDate)->toDateString());

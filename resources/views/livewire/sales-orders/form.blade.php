@@ -206,7 +206,7 @@ new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
 
         $productIds = array_column($this->lines, 'product_id');
         $products = Product::query()->whereIn('id', $productIds)->get()->keyBy('id');
-        $free = \App\Support\StockAvailability::free($products->values(), $this->order ? [\App\Enums\StockHoldKind::SalesOrder, $this->order->id] : null);
+        $free = \App\Support\StockAvailability::free($products->values(), $this->order ? [\App\Enums\StockHoldKind::SalesOrder, $this->order->id] : null, \App\Actions\SalesOrders::poolFor($this->order, (int) Auth::user()->shop_id));
         $today = BatchExpiry::today();
 
         return [

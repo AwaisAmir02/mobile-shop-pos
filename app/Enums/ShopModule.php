@@ -83,6 +83,7 @@ enum ShopModule: string
             self::OnlineOrders => [ShopScreen::OnlineOrders, ShopScreen::OnlineOrdersDecide],
             self::Marketing => [ShopScreen::Marketing, ShopScreen::MarketingAnalytics],
             self::Payroll => [ShopScreen::Payroll, ShopScreen::PayrollRun],
+            self::Branches => [ShopScreen::Branches, ShopScreen::StockTransfers],
             self::Students => [ShopScreen::Students, ShopScreen::StudentAttendance, ShopScreen::FeeVouchers, ShopScreen::FeeSetup],
             self::FoodOrders => [ShopScreen::FoodOrders, ShopScreen::Kitchen],
             default => [ShopScreen::from($this->value)],

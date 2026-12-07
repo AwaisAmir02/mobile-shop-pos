@@ -183,8 +183,15 @@ class FoodOrders
         $product->unit->assertQuantity($quantity, 'quantity', $product->name);
         $already = Quantity::sum(FoodOrderItem::withoutGlobalScopes()->where('food_order_id', $order->id)->where('product_id', $product->id)->where('status', '!=', FoodItemStatus::Void->value)->whereNull('sale_id')->pluck('quantity'));
 
-        if (Quantity::compare($product->stock_quantity, Quantity::add($already, $quantity)) < 0) {
+        // Round B: the order is billed at its own branch, so only that branch's stock counts.
+        $pool = \App\Support\BranchStock::pool((int) $order->shop_id, $order->branch_id !== null ? (int) $order->branch_id : null);
+
+        if ($pool === null && Quantity::compare($product->stock_quantity, Quantity::add($already, $quantity)) < 0) {
             throw ValidationException::withMessages(['quantity' => 'Only '.$product->stockLabel().' of '.$product->name.' left in stock.']);
+        }
+
+        if ($pool !== null) {
+            \App\Support\BranchStock::assertCovers($product, Quantity::add($already, $quantity), $pool, 'quantity');
         }
 
         return FoodOrderItem::create([
@@ -454,7 +461,8 @@ class FoodOrders
                     saleDate: BatchExpiry::today(),
                     amountPaid: $paid,
                     shopId: $shop->id,
-                    attributes: ['source' => $source],
+                    // Round B: billed at, and its products sold from, the order's own branch.
+                    attributes: ['source' => $source, 'branch_id' => $order->branch_id],
                     paymentMethod: $method,
                     shopAccountId: $accountId,
                     deliveryCharge: $figures['delivery'],

@@ -178,6 +178,7 @@ class SidebarVisibilityGuardTest extends TestCase
             'marketing-analytics' => [['Marketing' => '/marketing']],
             'marketing-ads' => [['Marketing' => '/marketing/ads']],
             'branches' => [['Branches' => '/branches']],
+            'stock-transfers' => [[]],
             'purchase-orders' => [['Purchase Orders' => '/purchase-orders']],
             'receive-goods' => [['Purchase Orders' => '/purchase-orders']],
             'vendor-invoices' => [['Purchase Orders' => '/purchase-orders']],

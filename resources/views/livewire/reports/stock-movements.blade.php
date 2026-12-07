@@ -58,7 +58,9 @@ new #[Layout('layouts.app')] #[Title('Stock Movements')] class extends Component
             'summary' => $report->productSummary(),
             'trackedFrom' => $report->trackedFrom(),
             'beforeTracking' => $report->startsBeforeTracking(),
-            'mismatches' => (new StockMovementHealth(Auth::user()->shop_id))->mismatches(),
+            'mismatches' => ($health = new StockMovementHealth(Auth::user()->shop_id))->mismatches(),
+            'uncovered' => $health->uncovered(),
+            'branchMismatches' => $health->branchMismatches(),
             'products' => Product::query()->orderBy('name')->get(['id', 'name', 'unit']),
             'product' => $this->productId !== '' ? Product::find($this->productId) : null,
         ];
@@ -74,6 +76,18 @@ new #[Layout('layouts.app')] #[Title('Stock Movements')] class extends Component
         <div class="mb-4 rounded-xl border border-warning/20 bg-warning-soft px-4 py-3 text-sm text-warning" data-stock-health>
             <p class="font-semibold">{{ $mismatches->count() }} {{ $mismatches->count() === 1 ? 'product\'s' : 'products\'' }} stock doesn't match its movements: {{ $mismatches->take(5)->pluck('name')->implode(', ') }}{{ $mismatches->count() > 5 ? '…' : '' }}</p>
             <p class="mt-1">Something changed stock without logging it. Please tell support.</p>
+        </div>
+    @endif
+
+    @if ($uncovered->isNotEmpty() || $branchMismatches->isNotEmpty())
+        <div class="mb-4 rounded-xl border border-warning/20 bg-warning-soft px-4 py-3 text-sm text-warning" data-stock-batch-health>
+            @if ($uncovered->isNotEmpty())
+                <p class="font-semibold">{{ $uncovered->count() }} {{ str('product')->plural($uncovered->count()) }} with stock its batches don't hold exactly: {{ $uncovered->take(5)->pluck('name')->implode(', ') }}{{ $uncovered->count() > 5 ? '…' : '' }}</p>
+            @endif
+            @if ($branchMismatches->isNotEmpty())
+                <p class="font-semibold">{{ $branchMismatches->count() }} branch {{ str('stock figure')->plural($branchMismatches->count()) }} out of step with the log: {{ $branchMismatches->take(5)->map(fn ($row) => $row->name.' at '.$row->branch)->implode(', ') }}{{ $branchMismatches->count() > 5 ? '…' : '' }}</p>
+            @endif
+            <p class="mt-1">Please tell support.</p>
         </div>
     @endif
 

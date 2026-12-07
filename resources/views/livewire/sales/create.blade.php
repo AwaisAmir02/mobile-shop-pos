@@ -17,6 +17,7 @@ use App\Models\ProductGroup;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Support\BatchExpiry;
+use App\Support\BranchStock;
 use App\Support\Quantity;
 use App\Support\InstallmentSchedule;
 use App\Support\SaleCartMath;
@@ -31,7 +32,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 {
-    use \App\Livewire\Concerns\ChargesSalesTax, PicksPaymentMethod, PromptsForMeasuredQuantity, SellsOnline, SellsServices, SellsWholesale, Toasts, \Livewire\WithFileUploads;
+    use \App\Livewire\Concerns\ChargesSalesTax, PicksPaymentMethod, PromptsForMeasuredQuantity, \App\Livewire\Concerns\SellsFromBranch, SellsOnline, SellsServices, SellsWholesale, Toasts, \Livewire\WithFileUploads;
 
     /** Register details for prescription medicines in the cart (App\Actions\Prescriptions). */
     public array $prescription = [];
@@ -151,7 +152,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
             return;
         }
 
-        $sale = Sale::find((int) $saleId);
+        $sale = Sale::findForReturn((int) $saleId);
 
         if ($sale === null) {
             return;
@@ -169,7 +170,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
     protected function exchangeSale(): ?Sale
     {
-        return $this->exchangeSaleId !== null ? Sale::find($this->exchangeSaleId) : null;
+        return $this->exchangeSaleId !== null ? Sale::findForReturn($this->exchangeSaleId) : null;
     }
 
     protected function exchangeLines(): array
@@ -253,8 +254,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
     {
         $term = "%{$this->search}%";
 
-        return Product::query()
-            ->where('stock_quantity', '>', 0)
+        return BranchStock::whereHeld(Product::query(), $this->stockPool())
             ->where(fn ($query) => $query
                 ->where('name', 'like', $term)
                 ->orWhere('generic_name', 'like', $term)
@@ -277,14 +277,15 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
         $matched = $this->searchMatches()->whereIn('product_group_id', $groupIds)->selectRaw('product_group_id, COUNT(*) as matched')->groupBy('product_group_id')->pluck('matched', 'product_group_id');
         $collapsing = $matched->filter(fn ($count) => (int) $count > 1)->keys();
-        $inStock = Product::query()->whereIn('product_group_id', $collapsing)->where('stock_quantity', '>', 0)->get();
-        $prices = Product::sellingPricesFor($inStock);
+        $inStock = BranchStock::whereHeld(Product::query()->whereIn('product_group_id', $collapsing), $this->stockPool())->get();
+        $prices = Product::sellingPricesFor($inStock, $this->stockPool());
+        $held = BranchStock::heldMap($inStock, $this->stockPool());
         $names = ProductGroup::whereIn('id', $collapsing)->pluck('name', 'id');
 
         return $inStock->groupBy('product_group_id')->map(fn ($variants, $groupId) => [
             'name' => $names[$groupId],
             'count' => $variants->count(),
-            'stock' => Quantity::sum($variants->pluck('stock_quantity')),
+            'stock' => Quantity::sum(array_values(array_intersect_key($held, $variants->keyBy('id')->all()))),
             'unit' => $variants->first()->unit,
             'fromPrice' => min(array_intersect_key($prices, $variants->keyBy('id')->all())),
         ])->all();
@@ -304,11 +305,12 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
         }
 
         $variants = $group->variants->whereNull('archived_at')->values();
-        $prices = Product::sellingPricesFor($variants);
+        $prices = Product::sellingPricesFor($variants, $this->stockPool());
+        $held = BranchStock::heldMap($variants, $this->stockPool());
 
         return [
             'name' => $group->name,
-            'rows' => $variants->map(fn (Product $variant) => ['variant' => $variant, 'price' => $prices[$variant->id]]),
+            'rows' => $variants->map(fn (Product $variant) => ['variant' => $variant, 'price' => $prices[$variant->id], 'held' => $held[$variant->id]]),
         ];
     }
 
@@ -356,9 +358,8 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
             return collect();
         }
 
-        return Product::query()
+        return BranchStock::whereHeld(Product::query(), $this->stockPool())
             ->whereIn('id', $soldIds)
-            ->where('stock_quantity', '>', 0)
             ->whereNull('archived_at')
             ->get()
             ->sortBy(fn (Product $product) => $soldIds->search($product->id))
@@ -375,27 +376,33 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                 ->limit(8)
                 ->get()
             : collect();
+        $quickPicks = empty($this->cart) && $this->search === '' ? $this->quickPicks() : collect();
+        $promptProduct = $this->quantityPromptId !== null ? Product::find($this->quantityPromptId) : null;
 
         return [
             'results' => $results,
+            // What this branch holds of each listed product (Round B): the shop's stock when stock isn't kept per branch.
+            'held' => BranchStock::heldMap($results->concat($quickPicks)->concat($promptProduct ? [$promptProduct] : []), $this->stockPool()),
+            'prices' => Product::sellingPricesFor($results->concat($quickPicks), $this->stockPool()),
             'groupEntries' => $this->groupEntries($results),
             'picker' => $this->pickerVariants(),
             'customers' => Customer::query()->orderBy('name')->get(),
             'paymentAccounts' => $this->paymentAccounts(),
             'barcodeEnabled' => Auth::user()->canUseBarcodes(),
-            'quickPicks' => empty($this->cart) && $this->search === '' ? $this->quickPicks() : collect(),
-            'promptProduct' => $this->quantityPromptId !== null ? Product::find($this->quantityPromptId) : null,
+            'quickPicks' => $quickPicks,
+            'promptProduct' => $promptProduct,
             'offersInstallments' => $this->offersInstallments(),
             'installmentPlan' => $this->installmentPlan(),
-        ] + $this->wholesaleViewData() + $this->onlineViewData() + $this->servicesViewData();
+        ] + $this->wholesaleViewData() + $this->onlineViewData() + $this->servicesViewData() + $this->sellingFromViewData();
     }
 
     public function addToCart(int $productId): void
     {
         $product = Product::findOrFail($productId);
+        $held = $this->heldHere($product);
 
-        if ($product->stock_quantity <= 0) {
-            $this->toastError("{$product->name} is out of stock.");
+        if ($held <= 0) {
+            $this->toastError($this->outOfStockMessage($product));
 
             return;
         }
@@ -415,7 +422,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                 $level = self::sellingLevel($this->cart[$productId]);
                 $this->toastError($level !== null
                     ? 'Only '.Product::countLabel($level['name'], (int) $this->cart[$productId]['max_stock'])." of {$product->name} in stock."
-                    : "Only {$product->stock_quantity} of {$product->name} in stock.");
+                    : 'Only '.$product->unit->amount($held)." of {$product->name} in stock.");
 
                 return;
             }
@@ -431,7 +438,15 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
     protected function quantityLimitFor(Product $product): int|float
     {
-        return $product->stock_quantity;
+        return $this->heldHere($product);
+    }
+
+    /** Out of stock here: with stock kept per branch, says which branches have it (decision Q1). */
+    protected function outOfStockMessage(Product $product): string
+    {
+        $pool = $this->stockPool();
+
+        return $pool === null ? "{$product->name} is out of stock." : BranchStock::shortMessage($product, 0, $pool);
     }
 
     protected function cartLineFor(Product $product, int|float $quantity = 1): array
@@ -440,13 +455,13 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
             'product_id' => $product->id,
             'name' => $product->name,
             'category' => $product->typeLabel(),
-            'list_price' => (string) $product->currentSellingPrice(),
-            'cost_price' => Auth::user()->hasAccessTo('sales-view-cost-price') ? $product->currentCostPrice() : null,
+            'list_price' => (string) $product->currentSellingPrice($this->stockPool()),
+            'cost_price' => Auth::user()->hasAccessTo('sales-view-cost-price') ? $product->currentCostPrice($this->stockPool()) : null,
             'custom_price' => '',
             'quantity' => $quantity,
             'unit' => $product->unit->value,
             'discount' => '0',
-            'max_stock' => $product->stock_quantity,
+            'max_stock' => $this->heldHere($product),
             // A product with a pack (carton, dozen…) can be sold a whole pack at a time.
             'pack' => $product->hasPack() ? ['name' => $product->pack_name, 'size' => $product->pack_size, 'price' => $product->packSellingPrice(), 'has_price' => $product->pack_price !== null] : null,
             'by_pack' => false,
@@ -493,13 +508,14 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
         }
 
         $pieces = (int) $item['quantity'] * (int) ($current['size'] ?? 1);
+        $held = (int) $this->heldHere($product);
 
         if ($target === null) {
             $this->cart[$productId] = array_merge($item, [
                 'by_pack' => false,
                 'by_outer' => false,
-                'quantity' => min($pieces, (int) $product->stock_quantity),
-                'max_stock' => $product->stock_quantity,
+                'quantity' => min($pieces, $held),
+                'max_stock' => $held,
                 'list_price' => (string) $this->piecePriceFor($product),
                 'custom_price' => '',
             ]);
@@ -509,7 +525,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
         $size = (int) $target['size'];
 
-        if ($product->stock_quantity < $size) {
+        if ($held < $size) {
             $this->toastError("Less than one {$target['name']} of {$product->name} in stock.");
 
             return;
@@ -518,8 +534,8 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
         $this->cart[$productId] = array_merge($item, [
             'by_pack' => $mode === 'pack',
             'by_outer' => $mode === 'outer',
-            'quantity' => max(1, min(intdiv($pieces, $size), intdiv((int) $product->stock_quantity, $size))),
-            'max_stock' => intdiv((int) $product->stock_quantity, $size),
+            'quantity' => max(1, min(intdiv($pieces, $size), intdiv($held, $size))),
+            'max_stock' => intdiv($held, $size),
             'list_price' => (string) $target['price'],
             'custom_price' => '',
         ]);
@@ -604,9 +620,10 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
         $this->search = '';
         $this->dispatch('focus-scan');
+        $held = $this->heldHere($product);
 
-        if ($product->stock_quantity <= 0) {
-            $this->toastError("{$product->name} is out of stock.");
+        if ($held <= 0) {
+            $this->toastError($this->outOfStockMessage($product));
 
             return;
         }
@@ -619,8 +636,8 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
         $inCart = Quantity::normalize($this->cart[$product->id]['quantity'] ?? 0);
 
-        if ($inCart + 1 > $product->stock_quantity) {
-            $this->toastError("Only {$product->stock_quantity} in stock — already in cart.");
+        if ($inCart + 1 > $held) {
+            $this->toastError('Only '.$product->unit->amount($held).' in stock — already in cart.');
 
             return;
         }
@@ -680,7 +697,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
         $line = $this->saleLine($item);
         $free = (int) ($line['scheme_free'] ?? 0);
-        $allocations = ConsumeStockFifo::preview($product, Quantity::add(Quantity::normalize($line['quantity']), $free));
+        $allocations = ConsumeStockFifo::preview($product, Quantity::add(Quantity::normalize($line['quantity']), $free), $this->stockPool());
 
         return $free > 0
             ? Promotions::priceLineWithFree($product, $line['custom_price'] ?? ($line['tier_price'] ?? null), $line['discount'], $allocations, $free)
@@ -709,7 +726,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
     {
         $product = Product::find($item['product_id']);
 
-        return $product ? BatchExpiry::noteFor($product, ConsumeStockFifo::preview($product, Quantity::normalize($this->saleLine($item)['quantity']))) : null;
+        return $product ? BatchExpiry::noteFor($product, ConsumeStockFifo::preview($product, Quantity::normalize($this->saleLine($item)['quantity']), $this->stockPool())) : null;
     }
 
     public function subtotal(): float
@@ -852,7 +869,8 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                 storeCredit: $this->creditValue(),
                 applyPromotions: true,
                 prescription: $this->prescriptionDetails(),
-                attributes: $saleAttributes + $online['attributes'],
+                // Round B: recorded at, and sold from, the register's branch (a job card's own when billing one).
+                attributes: $saleAttributes + $online['attributes'] + ['branch_id' => $this->sellingBranchId()],
                 deliveryCharge: $online['deliveryCharge'],
                 delivery: $online['delivery'],
                 services: $this->serviceSaleLines(),
@@ -946,6 +964,16 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
     <x-billing.limit-notice limit="sales_per_month" informational />
 
+    @if ($sellingFrom)
+        {{-- Round B: stock is kept per branch, so say whose shelves this sale comes off. --}}
+        <p class="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted" data-selling-from>
+            <span>Selling from <span class="font-semibold text-ink">{{ $sellingFrom }}</span></span>
+            @if ($sellingFromAllBranches)
+                <span class="text-ink-faint">· You're viewing all branches, so this sale is recorded at {{ $sellingFrom }}. Pick a branch at the top to sell from another.</span>
+            @endif
+        </p>
+    @endif
+
     @php($itemCount = count($cart) + count($serviceLines))
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -1034,12 +1062,12 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                                         type="button"
                                         wire:click="addToCart({{ $row['variant']->id }})"
                                         wire:key="picker-{{ $row['variant']->id }}"
-                                        @disabled($row['variant']->stock_quantity <= 0)
+                                        @disabled($row['held'] <= 0)
                                         class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-surface-sunken disabled:cursor-not-allowed disabled:opacity-50"
                                     >
                                         <div>
                                             <p class="text-sm font-semibold text-ink">{{ $row['variant']->variant_label }}</p>
-                                            <p class="text-xs text-ink-faint">{{ $row['variant']->stock_quantity > 0 ? $row['variant']->stockLabel().' in stock' : 'Out of stock' }}</p>
+                                            <p class="text-xs text-ink-faint">{{ $row['held'] > 0 ? $row['variant']->unit->amount($row['held']).' in stock' : 'Out of stock' }}</p>
                                         </div>
                                         <span class="text-sm font-bold tabular-nums text-ink">Rs {{ number_format($row['price'], 2) }}{{ $row['variant']->unit->perSuffix() }}</span>
                                     </button>
@@ -1087,11 +1115,11 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                                                 @else
                                                     {{ $product->typeLabel() }} ·
                                                 @endif
-                                                {{ $product->stockLabel() }} in stock
+                                                {{ $product->unit->amount($held[$product->id] ?? 0) }} in stock
                                             </p>
                                         </div>
                                     </div>
-                                    <span class="text-sm font-bold tabular-nums text-ink">Rs {{ number_format($product->currentSellingPrice(), 2) }}{{ $product->unit->perSuffix() }}</span>
+                                    <span class="text-sm font-bold tabular-nums text-ink">Rs {{ number_format($prices[$product->id] ?? $product->currentSellingPrice($stockPool), 2) }}{{ $product->unit->perSuffix() }}</span>
                                 </button>
                                 @endif
                             @empty
@@ -1116,8 +1144,8 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                                     >
                                         <x-ui.thumbnail :src="$product->imageUrl()" :label="$product->name" class="!h-10 !w-10 !rounded-xl" />
                                         <span class="line-clamp-2 text-sm font-semibold leading-snug text-ink">{{ $product->name }}</span>
-                                        <span class="mt-auto text-sm font-bold tabular-nums text-ink">Rs {{ number_format($product->currentSellingPrice(), 2) }}{{ $product->unit->perSuffix() }}</span>
-                                        <span class="text-xs text-ink-faint">{{ $product->stockLabel() }} in stock</span>
+                                        <span class="mt-auto text-sm font-bold tabular-nums text-ink">Rs {{ number_format($prices[$product->id] ?? $product->currentSellingPrice($stockPool), 2) }}{{ $product->unit->perSuffix() }}</span>
+                                        <span class="text-xs text-ink-faint">{{ $product->unit->amount($held[$product->id] ?? 0) }} in stock</span>
                                     </button>
                                 @endforeach
                             </div>
@@ -1498,7 +1526,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
         </div>
     @endif
 
-    <x-sales.quantity-prompt :product="$promptProduct" :limit="$promptProduct?->stock_quantity" />
+    <x-sales.quantity-prompt :product="$promptProduct" :limit="$promptProduct ? ($held[$promptProduct->id] ?? 0) : null" :pool="$stockPool" />
 
     <livewire:customers.quick-create />
     <livewire:shop-accounts.quick-create />

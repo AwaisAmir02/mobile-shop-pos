@@ -295,7 +295,9 @@ new #[Layout('layouts.app')] #[Title('Online Store Order')] class extends Compon
                                     {{ $item->quantity }} × Rs {{ number_format((float) $item->unit_price, 2) }}
                                     @if ($item->external_sku) · {{ $item->external_sku }} @endif
                                     @if ($item->product)
-                                        · <span @class(['text-danger' => $order->isDecidable() && Quantity::compare($item->product->stock_quantity, $item->quantity) < 0])>{{ $item->product->stockLabel() }} in stock</span>
+                                        {{-- Online orders sell from Main (Round B), so this is Main's stock. --}}
+                                        @php($mainHeld = \App\Support\BranchStock::held($item->product, \App\Support\BranchStock::onlinePool((int) $item->product->shop_id)))
+                                        · <span @class(['text-danger' => $order->isDecidable() && Quantity::compare($mainHeld, $item->quantity) < 0])>{{ $item->product->unit->amount($mainHeld) }} in stock</span>
                                     @elseif ($item->menu_item_id)
                                         · menu item, for the kitchen
                                     @elseif (! $item->removed && ! $order->is_test)

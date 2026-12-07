@@ -467,7 +467,7 @@ new #[Layout('layouts.app')] #[Title('Stock In')] class extends Component
             return null;
         }
 
-        $variants = $group->variants()->whereNull('archived_at')->get();
+        $variants = $group->variants()->whereNull('archived_at')->withHeldAt(\App\Support\BranchStock::sellingPool((int) Auth::user()->shop_id))->get();
         $sizes = $variants->pluck('variant_size')->unique(fn ($value) => mb_strtolower((string) $value))->values()->all();
         $colours = $variants->pluck('variant_colour')->unique(fn ($value) => mb_strtolower((string) $value))->values()->all();
         $cells = [];
@@ -548,6 +548,8 @@ new #[Layout('layouts.app')] #[Title('Stock In')] class extends Component
                     ])
             )->all(),
             'products' => Product::query()
+                // Round B: "current stock" is the stock of the branch it comes in at.
+                ->withHeldAt(\App\Support\BranchStock::sellingPool((int) Auth::user()->shop_id))
                 ->when($this->categoryFilter, fn ($query) => $query->where('type', $this->categoryFilter))
                 ->when($this->subCategoryFilter, fn ($query) => $query->where('details->category', $this->subCategoryFilter))
                 ->orderBy('name')

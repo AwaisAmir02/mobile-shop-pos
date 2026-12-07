@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RecordStatus;
+use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToShop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,9 +19,18 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class ProductionRun extends Model
 {
-    use BelongsToShop;
+    use BelongsToShop, BelongsToBranch;
 
     protected $fillable = ['shop_id', 'product_id', 'work_order_id', 'quantity', 'rejected_quantity', 'made_on', 'expiry_date', 'total_cost', 'conversion_cost', 'outside_charge', 'shortfall_cost', 'note', 'user_id', 'status', 'cancelled_at', 'cancelled_by', 'cancel_reason'];
+    /**
+     * Round B: recorded at a branch (where its stock moves from or to), but its
+     * lists stay shop-wide until per-branch stock is switched on.
+     */
+    public static function appliesBranchScope(): bool
+    {
+        return false;
+    }
+
 
     protected $attributes = ['status' => 'active', 'total_cost' => 0, 'shortfall_cost' => 0, 'rejected_quantity' => 0, 'conversion_cost' => 0, 'outside_charge' => 0];
 

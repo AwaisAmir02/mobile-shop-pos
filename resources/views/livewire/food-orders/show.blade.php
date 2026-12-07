@@ -278,7 +278,7 @@ new #[Layout('layouts.app')] #[Title('Food Order')] class extends Component
             'open' => $order->status === FoodOrderStatus::Open,
             'categories' => $categories,
             'menu' => $menu,
-            'products' => strlen(trim($this->productSearch)) >= 2 ? Product::query()->where('name', 'like', '%'.trim($this->productSearch).'%')->where('stock_quantity', '>', 0)->orderBy('name')->limit(8)->get() : collect(),
+            'products' => strlen(trim($this->productSearch)) >= 2 ? \App\Support\BranchStock::whereHeld(Product::query(), \App\Support\BranchStock::pool((int) $order->shop_id, $order->branch_id !== null ? (int) $order->branch_id : null))->where('name', 'like', '%'.trim($this->productSearch).'%')->orderBy('name')->limit(8)->get() : collect(),
             'picking' => $this->pickingId ? MenuItem::with('modifierGroups.options')->find($this->pickingId) : null,
             'staff' => Employee::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'customers' => Customer::query()->orderBy('name')->limit(300)->get(['id', 'name', 'phone']),

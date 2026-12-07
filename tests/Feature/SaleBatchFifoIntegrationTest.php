@@ -151,7 +151,8 @@ class SaleBatchFifoIntegrationTest extends TestCase
         $items = $sale->items;
 
         $this->assertCount(1, $items);
-        $this->assertNull($items[0]->stock_in_id);
+        // Round B: from the product's opening batch, still at the product's own price.
+        $this->assertTrue(\App\Models\StockIn::find($items[0]->stock_in_id)->isOpening());
         $this->assertSame(250.0, (float) $items[0]->unit_price);
         $this->assertSame(1000.0, (float) $sale->total);
     }

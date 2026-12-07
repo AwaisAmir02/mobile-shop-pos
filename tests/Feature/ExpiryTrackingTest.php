@@ -45,7 +45,7 @@ class ExpiryTrackingTest extends TestCase
     /** @return array<int, ?int> the batch ids a preview draws, in order */
     protected function draws(Product $product, mixed $quantity): array
     {
-        return array_column(ConsumeStockFifo::preview($product, $quantity), 'stock_in_id');
+        return array_column(ConsumeStockFifo::preview($product, $quantity, null), 'stock_in_id');
     }
 
     // ── Shops with the feature off ─────────────────────────────────────
@@ -62,22 +62,23 @@ class ExpiryTrackingTest extends TestCase
             }
         });
 
-        ConsumeStockFifo::preview($product, 1);
-        ConsumeStockFifo::previewForEdit($product, 1, [$batch->id => 1]);
+        ConsumeStockFifo::preview($product, 1, null);
+        ConsumeStockFifo::previewForEdit($product, 1, [$batch->id => 1], null);
         Product::sellingPricesFor(collect([$product]));
-        DB::transaction(fn () => ConsumeStockFifo::handle($product, 1));
+        DB::transaction(fn () => ConsumeStockFifo::handle($product, 1, null));
 
         $scopes = 'and (`stock_ins`.`status` != ? or `stock_ins`.`status` is null)';
         $this->assertCount(4, $queries);
 
         foreach ($queries as $sql) {
-            $this->assertStringEndsWith('order by `stock_date` asc, `id` asc'.(str_contains($sql, 'for update') ? ' for update' : ''), $sql);
+            $this->assertStringEndsWith('ELSE 0 END, `stock_date` asc, `id` asc'.(str_contains($sql, 'for update') ? ' for update' : ''), $sql);
             $this->assertStringNotContainsString('expiry_date', $sql);
         }
 
         $this->assertSame(
-            'select * from `stock_ins` where `product_id` = ? and `quantity_remaining` > ? and `stock_ins`.`shop_id` = ? '.$this->cancelledClause().'order by `stock_date` asc, `id` asc',
-            StockIn::availableBatchesFor($product->id, false)->toSql(),
+            // Round B: a branch's opening stock sells after every received batch, expiry tracking or not.
+            'select * from `stock_ins` where `product_id` = ? and `quantity_remaining` > ? and `stock_ins`.`shop_id` = ? '.$this->cancelledClause().'order by CASE WHEN stock_ins.origin = ? THEN 1 ELSE 0 END, `stock_date` asc, `id` asc',
+            StockIn::availableBatchesFor($product->id, null, false)->toSql(),
         );
     }
 
@@ -143,8 +144,8 @@ class ExpiryTrackingTest extends TestCase
         $this->assertSame(200.0, $product->currentSellingPrice());
         $this->assertSame(150.0, $product->currentCostPrice());
         $this->assertSame([$product->id => 200.0], Product::sellingPricesFor(collect([$product])));
-        $this->assertSame($first->id, ConsumeStockFifo::previewForEdit($product, 1, [])[0]['stock_in_id']);
-        $this->assertSame($first->id, ConsumeStockFifo::handle($product, 1)[0]['stock_in_id']);
+        $this->assertSame($first->id, ConsumeStockFifo::previewForEdit($product, 1, [], null)[0]['stock_in_id']);
+        $this->assertSame($first->id, ConsumeStockFifo::handle($product, 1, null)[0]['stock_in_id']);
     }
 
     public function test_price_and_cost_come_from_the_batch_actually_sold(): void

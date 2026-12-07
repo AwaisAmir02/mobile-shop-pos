@@ -19,9 +19,11 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * product's stock right after this row was written, in entry order: with a
  * backdated document it is not the stock on moved_on.
  *
- * branch_id is the document's branch. Stock is still one pool for the shop
- * (Round B will make it per branch); it is recorded now so that history is
- * right when it does.
+ * branch_id is the branch whose stock moved: the batch's branch for a slice
+ * with a batch (Round B: every unit of stock sits in a batch at a branch), else
+ * the document's. branch_balance_after is that product's stock at that branch
+ * right after the row, counted from the branch's baseline row (kind
+ * branch_opening, written when per-branch tracking began) or from zero.
  */
 class StockMovement extends Model
 {
@@ -30,7 +32,7 @@ class StockMovement extends Model
     public const UPDATED_AT = null;
 
     protected $fillable = [
-        'shop_id', 'branch_id', 'product_id', 'stock_in_id', 'quantity', 'balance_after', 'cost_price',
+        'shop_id', 'branch_id', 'product_id', 'stock_in_id', 'quantity', 'balance_after', 'branch_balance_after', 'cost_price',
         'kind', 'source_type', 'source_id', 'source_line_id', 'note', 'user_id', 'moved_on',
     ];
 
@@ -39,6 +41,7 @@ class StockMovement extends Model
         return [
             'quantity' => QuantityCast::class,
             'balance_after' => QuantityCast::class,
+            'branch_balance_after' => QuantityCast::class,
             'cost_price' => 'decimal:2',
             'kind' => StockMovementKind::class,
             'moved_on' => 'date',

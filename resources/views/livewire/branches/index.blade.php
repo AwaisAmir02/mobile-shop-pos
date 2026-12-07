@@ -129,6 +129,13 @@ new #[Layout('layouts.app')] #[Title('Branches')] class extends Component
             return;
         }
 
+        // Round B: stock on its way, or stock the branch alone can sell, would be stranded there.
+        if ($blocker = \App\Support\BranchStock::archiveBlocker($branch)) {
+            $this->toastError($blocker);
+
+            return;
+        }
+
         $branch->update(['archived_at' => now()]);
         $this->forgetMeters();
         $this->toastSuccess($branch->name.' archived. Its history stays as it is.');

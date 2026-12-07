@@ -68,6 +68,8 @@ new #[Layout('layouts.app')] #[Title('Return to Vendor')] class extends Componen
         $batches = $vendorId === null ? collect() : StockIn::query()
             ->where('vendor_id', $vendorId)
             ->where('quantity_remaining', '>', 0)
+            // Round B: with stock kept per branch, only the batches standing where the return is recorded.
+            ->when(\App\Support\BranchStock::sellingPool((int) Auth::user()->shop_id), fn ($q, $pool) => $q->where('branch_id', $pool))
             ->when($this->search !== '', fn ($q) => $q->where('product_name', 'like', "%{$this->search}%"))
             ->orderBy('product_name')->orderBy('stock_date')
             ->limit(200)

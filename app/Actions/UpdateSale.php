@@ -13,6 +13,7 @@ use App\Enums\StockMovementKind;
 use App\Models\SaleRevision;
 use App\Models\Scopes\ExcludesCancelledSalesScope;
 use App\Support\BatchExpiry;
+use App\Support\BranchStock;
 use App\Support\Quantity;
 use App\Support\SaleCartMath;
 use Carbon\Carbon;
@@ -99,6 +100,8 @@ class UpdateSale
             $subtotal = 0.0;
             $newItemsData = [];
             $pendingStock = [];
+            // Round B: the edit sells again from the sale's own branch (its stock is back there now).
+            $pool = BranchStock::pool((int) $sale->shop_id, $sale->branch_id !== null ? (int) $sale->branch_id : null);
 
             foreach ($lines as $line) {
                 if ($line['product_id'] === null) {
@@ -140,13 +143,9 @@ class UpdateSale
                 $product->unit->assertQuantity($line['quantity'], 'lines', $product->name);
                 $quantity = Quantity::normalize($line['quantity']);
 
-                if (Quantity::compare($product->stock_quantity, $quantity) < 0) {
-                    throw ValidationException::withMessages([
-                        'lines' => 'Only '.$product->stockLabel()." left in stock for {$product->name}.",
-                    ]);
-                }
+                BranchStock::assertCovers($product, $quantity, $pool, 'lines');
 
-                $allocations = ConsumeStockFifo::handle($product, $quantity);
+                $allocations = ConsumeStockFifo::handle($product, $quantity, $pool);
                 BatchExpiry::assertNotDrawingExpired($product, $allocations, 'lines', $alreadyHeld);
                 $overridePrice = $line['custom_price'] !== null ? (float) $line['custom_price'] : null;
                 // A line sold at a trade price keeps it (PriceTiers): the price, unless one was typed, and the list price.

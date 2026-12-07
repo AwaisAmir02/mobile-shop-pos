@@ -89,8 +89,8 @@ trait SellsWholesale
     protected function piecePriceFor(Product $product): float
     {
         return $this->isWholesale()
-            ? PriceTiers::priceFor($product, $this->chosenCustomer())['price']
-            : $product->currentSellingPrice();
+            ? PriceTiers::priceFor($product, $this->chosenCustomer(), PriceTiers::PIECE, $this->stockPool())['price']
+            : $product->currentSellingPrice($this->stockPool());
     }
 
     /** A new cart line priced for the chosen customer, with any running scheme (W9). */
@@ -107,9 +107,9 @@ trait SellsWholesale
     protected function withTradePrices(array $line, Product $product): array
     {
         $customer = $this->chosenCustomer();
-        $piece = PriceTiers::priceFor($product, $customer);
+        $piece = PriceTiers::priceFor($product, $customer, PriceTiers::PIECE, $this->stockPool());
 
-        $line['normal_price'] = $product->currentSellingPrice();
+        $line['normal_price'] = $product->currentSellingPrice($this->stockPool());
         $line['price_tier'] = $piece['tier']?->value;
         $line['list_price'] = (string) $piece['price'];
 
@@ -372,6 +372,7 @@ trait SellsWholesale
         StockAvailability::assertFree(
             array_map(fn (array $line) => ['product_id' => $line['product_id'], 'quantity' => Quantity::add(Quantity::normalize($line['quantity']), (int) ($line['scheme_free'] ?? 0))], $lines),
             fn (int $productId) => "cart.{$productId}.quantity",
+            pool: $this->stockPool(),
         );
     }
 

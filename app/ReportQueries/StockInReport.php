@@ -34,6 +34,7 @@ class StockInReport implements ScreenReport
     {
         $query = StockIn::query()
             ->inCurrentBranch()
+            ->received()
             ->when($this->from, fn ($query) => $query->whereDate('stock_date', '>=', $this->from))
             ->when($this->to, fn ($query) => $query->whereDate('stock_date', '<=', $this->to))
             ->when($this->productFilter, fn ($query) => $query->where('product_id', $this->productFilter))
@@ -81,6 +82,7 @@ class StockInReport implements ScreenReport
     public function totalOwed(): float
     {
         return (float) StockIn::query()
+            ->received()
             ->where('payment_status', '!=', PaymentStatus::Paid->value)
             ->get()
             ->sum(fn (StockIn $entry) => $entry->amountOwed());

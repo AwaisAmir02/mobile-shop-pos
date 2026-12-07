@@ -115,6 +115,8 @@ class Shop extends Model
         'result_alerts_enabled',
         'payroll_notice_dismissed_at',
         'ledger_enabled',
+        // Round B: each branch sells only its own stock (App\Support\BranchStock). Off by default.
+        'branch_stock_enabled',
         'whatsapp_ordering_enabled',
         'whatsapp_messaging_enabled',
         'social_enabled',
@@ -178,6 +180,7 @@ class Shop extends Model
             'qr_orders_need_approval' => 'boolean',
             'payroll_notice_dismissed_at' => 'datetime',
             'ledger_enabled' => 'boolean',
+            'branch_stock_enabled' => 'boolean',
             'ledger_started_at' => 'datetime',
             'ledger_ready_at' => 'datetime',
             'ledger_frozen_at' => 'datetime',
@@ -503,7 +506,7 @@ class Shop extends Model
     public function keepsStock(): bool
     {
         return ($this->business_category?->keepsStock() ?? true)
-            || StockIn::withoutGlobalScopes()->where('shop_id', $this->id)->exists();
+            || StockIn::withoutGlobalScopes()->where('shop_id', $this->id)->received()->exists();
     }
 
     public function isScreenHidden(ShopScreen|string $screen): bool

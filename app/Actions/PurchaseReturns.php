@@ -7,6 +7,7 @@ use App\Enums\VendorCreditSource;
 use App\Models\Product;
 use App\Models\PurchaseReturn;
 use App\Models\StockIn;
+use App\Support\BranchStock;
 use App\Support\Quantity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -46,6 +47,8 @@ class PurchaseReturns
             $items = [];
             $pendingStock = [];
             $total = 0.0;
+            // Round B: goods go back from the branch the return is recorded at, out of its own batches.
+            $pool = null;
 
             foreach ($lines as $stockInId => $quantity) {
                 $batch = StockIn::query()->whereKey((int) $stockInId)->where('vendor_id', $vendorId)->first()
@@ -62,7 +65,8 @@ class PurchaseReturns
                 $quantity = Quantity::normalize($quantity);
 
                 try {
-                    ConsumeStockFifo::handleFromBatch($product, $batch, $quantity);
+                    $pool ??= BranchStock::sellingPool((int) $product->shop_id);
+                    ConsumeStockFifo::handleFromBatch($product, $batch, $quantity, $pool);
                 } catch (ValidationException $e) {
                     throw ValidationException::withMessages(["lines.{$stockInId}" => $e->errors()['quantity'] ?? ['Not enough left in that batch.']]);
                 }

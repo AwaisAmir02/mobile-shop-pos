@@ -277,7 +277,7 @@ class CateringEvents
                 saleDate: BatchExpiry::today(),
                 amountPaid: $paid,
                 shopId: $event->shop_id,
-                attributes: ['source' => SaleSource::FoodOrder],
+                attributes: ['source' => SaleSource::FoodOrder, 'branch_id' => $event->branch_id],
                 paymentMethod: $method,
                 shopAccountId: $shopAccountId,
                 installments: $installments,

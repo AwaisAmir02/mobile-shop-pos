@@ -157,6 +157,11 @@ class VendorInvoices
             foreach ($result['lines'] as $entry) {
                 $row = $entry['line']->stockIn;
 
+                // Round B: a batch split by a transfer keeps the cost its other half took to another branch.
+                if ($entry['changes'] && ($split = $row->splitReason())) {
+                    throw ValidationException::withMessages(['invoice' => "Some of {$row->product_name} {$split} at its received cost, so this invoice can't change that cost. Dispute it instead."]);
+                }
+
                 if ($entry['changes'] && $entry['new_total'] < 0) {
                     throw ValidationException::withMessages(['invoice' => "The discount takes {$row->product_name} below zero. Dispute this invoice instead."]);
                 }

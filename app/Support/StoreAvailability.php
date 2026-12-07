@@ -26,7 +26,8 @@ class StoreAvailability
 
         $buffer = $connection->safety_buffer * 1000;
 
-        return collect(StockAvailability::free($products))
+        // Online channels sell from Main (Round B): with stock kept per branch, Main's figure.
+        return collect(StockAvailability::free($products, pool: BranchStock::onlinePool((int) $connection->shop_id)))
             ->map(fn (int|float $free) => max(0, intdiv(Quantity::toThousandths($free) - $buffer, 1000)))
             ->all();
     }

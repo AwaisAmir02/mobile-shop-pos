@@ -30,6 +30,18 @@ class UpdateStockIn
                 throw ValidationException::withMessages(['quantity' => 'This stock was made in-house, so it can\'t be edited here. Undo it from Production and record it again.']);
             }
 
+            if ($entry->isOpening()) {
+                throw ValidationException::withMessages(['quantity' => 'This is the opening stock the product was added with, not a stock-in. Use Adjust stock on the product to change it.']);
+            }
+
+            if ($entry->isTransferred()) {
+                throw ValidationException::withMessages(['quantity' => 'This stock came from another branch on a transfer, not a stock-in, so it can be changed only by sending it back on a new transfer.']);
+            }
+
+            if ($entry->origin === \App\Enums\StockInOrigin::Returned) {
+                throw ValidationException::withMessages(['quantity' => 'This stock came back on a return at this branch, not a stock-in. Cancel the return instead.']);
+            }
+
             if (Buybacks::forStockIn($entry->id)) {
                 throw ValidationException::withMessages(['quantity' => 'This stock is a used phone bought from a customer, so it can\'t be edited here. Cancel the buyback and record it again.']);
             }
@@ -74,6 +86,17 @@ class UpdateStockIn
             // Company group P2: import charges are in this cost, or it was bought in a foreign currency.
             if (($entry->currency !== null || (float) $entry->landed_cost > 0) && ($fields['cost_price'] === null || round((float) $fields['cost_price'], 2) !== round((float) $entry->cost_price, 2))) {
                 throw ValidationException::withMessages(['editCostPrice' => 'This stock was imported, so its cost comes from its order and shipment charges. Cancel those to change it.']);
+            }
+
+            // Round B: part of it went to another branch as a split batch with this cost and these dates, so they stay as they are.
+            if ($split = $entry->splitReason()) {
+                $costChanged = ($fields['cost_price'] === null ? null : round((float) $fields['cost_price'], 2)) !== ($entry->cost_price === null ? null : round((float) $entry->cost_price, 2));
+                $dateChanged = \Carbon\Carbon::parse($fields['stock_date'])->toDateString() !== $snapshot['stock_date'];
+                $expiryChanged = array_key_exists('expiry_date', $fields) && ($fields['expiry_date'] ? \Carbon\Carbon::parse($fields['expiry_date'])->toDateString() : null) !== $snapshot['expiry_date'];
+
+                if ($costChanged || $dateChanged || $expiryChanged) {
+                    throw ValidationException::withMessages(['editCostPrice' => "Some of this stock {$split} with this cost, stock date and expiry, so those can't change now."]);
+                }
             }
 
             $newQuantityRemaining = $entry->quantity_remaining;

@@ -33,9 +33,18 @@ class SalesOrders
      * (StockAvailability), which also holds back pending WhatsApp and
      * online-store orders and expired batches.
      */
-    public static function available(Product $product, ?int $exceptOrderId = null): int|float
+    public static function available(Product $product, ?int $exceptOrderId = null, ?int $pool = null): int|float
     {
-        return StockAvailability::freeFor($product, $exceptOrderId !== null ? [StockHoldKind::SalesOrder, $exceptOrderId] : null);
+        return StockAvailability::freeFor($product, $exceptOrderId !== null ? [StockHoldKind::SalesOrder, $exceptOrderId] : null, $pool);
+    }
+
+    /**
+     * Round B: the stock an order books against and is delivered from, its
+     * branch's (where it was booked), or the shop's one pool.
+     */
+    public static function poolFor(?SalesOrder $order, int $shopId): ?int
+    {
+        return \App\Support\BranchStock::pool($shopId, $order?->branch_id !== null ? (int) $order->branch_id : \App\Support\BranchContext::current()->recordingBranchIdFor($shopId));
     }
 
     /**
@@ -65,6 +74,7 @@ class SalesOrders
             $wanted = [];
             $rows = [];
             $total = 0.0;
+            $pool = self::poolFor($order, (int) $customer->shop_id);
 
             foreach ($lines as $i => $line) {
                 $product = Product::whereKey($line['product_id'])->lockForUpdate()->firstOrFail();
@@ -72,8 +82,8 @@ class SalesOrders
                 $quantity = Quantity::normalize($line['quantity']);
                 $wanted[$product->id] = Quantity::add($wanted[$product->id] ?? 0, $quantity);
 
-                if (Quantity::compare(self::available($product, $order?->id), $wanted[$product->id]) < 0) {
-                    throw ValidationException::withMessages(["lines.{$i}.quantity" => 'Only '.$product->unit->amount(self::available($product, $order?->id))." of {$product->name} is free to book; the rest is in stock for other orders."]);
+                if (Quantity::compare(self::available($product, $order?->id, $pool), $wanted[$product->id]) < 0) {
+                    throw ValidationException::withMessages(["lines.{$i}.quantity" => 'Only '.$product->unit->amount(self::available($product, $order?->id, $pool))." of {$product->name} is free to book; the rest is in stock for other orders."]);
                 }
 
                 $price = round(max(0.0, (float) $line['unit_price']), 2);
@@ -191,7 +201,8 @@ class SalesOrders
             }
 
             $customer = $order->customer;
-            $attributes = ['booker_id' => $order->booker_id];
+            // Round B: delivered from, and recorded at, the branch that booked it.
+            $attributes = ['booker_id' => $order->booker_id, 'branch_id' => $order->branch_id];
 
             $sale = CreateSale::handle(
                 lines: $lines,

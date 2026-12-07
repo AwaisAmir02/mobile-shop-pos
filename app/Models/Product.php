@@ -263,9 +263,44 @@ class Product extends Model
     }
 
     /** "1.5 kg" of stock; a piece count is just the number. */
+    /**
+     * The stock to show where it's being looked at (Round B, B3): the branch
+     * picked in the switcher, with stock kept per branch; else the shop's whole
+     * stock as always. A list loaded withHeldAt() has it already; otherwise
+     * it's counted here. Selling and alerts never use it: they say whose stock.
+     */
+    public function stockHere(): int|float
+    {
+        if (array_key_exists('held_here', $this->attributes)) {
+            return \App\Support\Quantity::normalize($this->attributes['held_here'] ?? 0);
+        }
+
+        return \App\Support\BranchStock::held($this, \App\Support\BranchStock::viewingPool((int) $this->shop_id));
+    }
+
     public function stockLabel(): string
     {
-        return $this->unit->amount($this->stock_quantity);
+        return $this->unit->amount($this->stockHere());
+    }
+
+    /**
+     * Loads stockHere() for a list in its one query: what $pool's batches hold,
+     * or the shop's stock when $pool is null (BranchStock::viewingPool()).
+     */
+    public function scopeWithHeldAt(Builder $query, ?int $pool): void
+    {
+        if ($query->getQuery()->columns === null) {
+            $query->select($query->qualifyColumn('*'));
+        }
+
+        if ($pool === null) {
+            $query->addSelect(\Illuminate\Support\Facades\DB::raw($query->qualifyColumn('stock_quantity').' as held_here'));
+
+            return;
+        }
+
+        [$sql, $bindings] = \App\Support\BranchStock::heldSql($pool);
+        $query->selectRaw($sql.' as held_here', $bindings);
     }
 
     public function isArchived(): bool
@@ -334,16 +369,18 @@ class Product extends Model
         return (bool) Shop::whereKey($this->shop_id)->value('expiry_tracking_enabled');
     }
 
-    /** Stock that can be sold: everything except what sits in expired batches. */
-    public function sellableStock(): int|float
+    /** Stock that can be sold: everything except what sits in expired batches. $pool: a branch's stock (BranchStock::pool()), or the shop's. */
+    public function sellableStock(?int $pool = null): int|float
     {
+        $held = \App\Support\BranchStock::held($this, $pool);
+
         if (! $this->sellsByExpiry()) {
-            return $this->stock_quantity;
+            return $held;
         }
 
-        $expired = StockIn::availableBatchesFor($this->id, true)->where('expiry_date', '<', BatchExpiry::today())->get(['id', 'quantity_remaining'])->pluck('quantity_remaining');
+        $expired = StockIn::availableBatchesFor($this->id, $pool, true)->where('expiry_date', '<', BatchExpiry::today())->get(['id', 'quantity_remaining'])->pluck('quantity_remaining');
 
-        return max(0, Quantity::subtract($this->stock_quantity, Quantity::sum($expired)));
+        return max(0, Quantity::subtract($held, Quantity::sum($expired)));
     }
 
     /** Leaves out products with stock left, all of it in expired batches. Out-of-stock products stay. */
@@ -382,10 +419,11 @@ class Product extends Model
      * @param  Collection<int, Product>  $products
      * @return array<int, float> keyed by product id
      */
-    public static function sellingPricesFor(Collection $products): array
+    public static function sellingPricesFor(Collection $products, ?int $pool = null): array
     {
         $batches = StockIn::query()
             ->whereIn('product_id', $products->pluck('id'))
+            ->when($pool !== null, fn ($query) => $query->where('branch_id', $pool))
             ->where('quantity_remaining', '>', 0)
             ->inSellOrder($products->isNotEmpty() && $products->first()->sellsByExpiry())
             ->get(['id', 'product_id', 'selling_price'])
@@ -399,42 +437,51 @@ class Product extends Model
         })->all();
     }
 
-    public function nextBatchToSell(): ?StockIn
+    /** $pool: a branch's batches (BranchStock::pool()), or null for the shop's. */
+    public function nextBatchToSell(?int $pool = null): ?StockIn
     {
-        return StockIn::availableBatchesFor($this->id, $this->sellsByExpiry())->first();
+        return StockIn::availableBatchesFor($this->id, $pool, $this->sellsByExpiry())->first();
     }
 
+    /** Stock a document brought in. A branch's opening stock (Round B) is the stock typed on the product, not a batch of its own. */
     public function hasBatches(): bool
     {
-        return $this->stockIns()->exists();
+        return $this->stockIns()->received()->exists();
     }
 
-    public function currentSellingPrice(): float
+    public function currentSellingPrice(?int $pool = null): float
     {
-        $batch = $this->nextBatchToSell();
+        $batch = $this->nextBatchToSell($pool);
 
         return $batch?->selling_price !== null ? (float) $batch->selling_price : (float) $this->price;
     }
 
-    public function currentCostPrice(): ?float
+    public function currentCostPrice(?int $pool = null): ?float
     {
-        $batch = $this->nextBatchToSell();
+        $batch = $this->nextBatchToSell($pool);
 
-        if ($batch !== null) {
+        // A branch's opening stock costs what the product does (Round B).
+        if ($batch !== null && ! $batch->isOpening()) {
             return $batch->cost_price !== null ? (float) $batch->cost_price : null;
         }
 
         return $this->cost_price !== null ? (float) $this->cost_price : null;
     }
 
+    /** The badges: out of stock or low where it's being looked at (stockHere()); the owner's email stays shop-wide (LowStockAlerts). */
     public function isOutOfStock(): bool
     {
-        return $this->stock_quantity <= 0;
+        return $this->stockHere() <= 0;
     }
 
     public function isLowStock(): bool
     {
-        return $this->stock_quantity > 0 && $this->stock_quantity <= self::LOW_STOCK_THRESHOLD;
+        return self::isLowQuantity($this->stockHere());
+    }
+
+    public static function isLowQuantity(int|float $quantity): bool
+    {
+        return $quantity > 0 && $quantity <= self::LOW_STOCK_THRESHOLD;
     }
 
     /**

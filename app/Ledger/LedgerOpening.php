@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\DB;
 class LedgerOpening
 {
     /** Balances carried from documents. Income, costs and past cash movements are history, not opening balances. */
-    public const FROM_DOCUMENTS = [Chart::RECEIVABLE, Chart::PAYABLE, Chart::EMPLOYEE_ADVANCES, Chart::WITHHOLDINGS, Chart::CLEARING, Chart::CANCELLED_UNCONFIRMED, Chart::CUSTOMER_CREDIT, Chart::VENDOR_CREDITS, Chart::COURIER_CLEARING, Chart::TAX_DEDUCTED, Chart::CUSTOMER_DEPOSITS, Chart::GIFT_VOUCHERS, Chart::SALES_TAX_PAYABLE, Chart::TIPS_PAYABLE, Chart::TAX_DEDUCTED_BY_CUSTOMERS, Chart::WORK_IN_PROGRESS];
+    public const FROM_DOCUMENTS = [Chart::RECEIVABLE, Chart::PAYABLE, Chart::EMPLOYEE_ADVANCES, Chart::WITHHOLDINGS, Chart::CLEARING, Chart::CANCELLED_UNCONFIRMED, Chart::CUSTOMER_CREDIT, Chart::VENDOR_CREDITS, Chart::COURIER_CLEARING, Chart::TAX_DEDUCTED, Chart::CUSTOMER_DEPOSITS, Chart::GIFT_VOUCHERS, Chart::SALES_TAX_PAYABLE, Chart::TIPS_PAYABLE, Chart::TAX_DEDUCTED_BY_CUSTOMERS, Chart::WORK_IN_PROGRESS, Chart::STOCK_IN_TRANSIT];
 
     /** @return array<int, array{account: string, branch_id: ?int, party_type: ?string, party_id: ?int, paise: int}> */
     public static function fromBuilders(Shop $shop): array
@@ -71,10 +71,15 @@ class LedgerOpening
         $totals[$key]['paise'] += $line->paise;
     }
 
-    /** Stock at cost now: batches at their cost, the rest at the product's current cost. */
+    /**
+     * Stock at cost now: batches at their cost (a batch split off by a transfer
+     * included), the rest (a branch's opening stock included) at the product's
+     * current cost. Stock on its way between branches is in no batch: it is in
+     * Stock in transit, carried from the transfer (FROM_DOCUMENTS).
+     */
     public static function inventoryValue(int $shopId): float
     {
-        $batches = DB::table('stock_ins')->where('shop_id', $shopId)->where('status', '!=', RecordStatus::Cancelled->value)->where('quantity_remaining', '>', 0)->get(['product_id', 'quantity_remaining', 'cost_price']);
+        $batches = DB::table('stock_ins')->where('shop_id', $shopId)->where('status', '!=', RecordStatus::Cancelled->value)->where(fn ($query) => $query->whereNull('origin')->orWhereIn('origin', \App\Enums\StockInOrigin::splitValues()))->where('quantity_remaining', '>', 0)->get(['product_id', 'quantity_remaining', 'cost_price']);
         $value = $batches->sum(fn ($batch) => Quantity::money($batch->cost_price ?? 0, $batch->quantity_remaining));
         $inBatches = $batches->groupBy('product_id')->map(fn ($group) => Quantity::sum($group->pluck('quantity_remaining')));
 

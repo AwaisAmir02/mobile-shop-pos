@@ -43,7 +43,8 @@ class AcceptWhatsAppOrder
                 saleDate: now()->toDateString(),
                 amountPaid: $amountPaid,
                 shopId: $order->shop_id,
-                attributes: ['source' => SaleSource::WhatsApp->value],
+                // Online orders sell from, and are recorded at, Main: never wherever the accepting staff member works.
+                attributes: ['source' => SaleSource::WhatsApp->value, 'branch_id' => \App\Support\BranchContext::current()->mainBranchIdFor((int) $order->shop_id)],
                 paymentMethod: $paymentMethod,
                 shopAccountId: $shopAccountId,
                 deliveryCharge: $deliveryCharge,

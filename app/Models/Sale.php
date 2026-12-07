@@ -169,8 +169,30 @@ class Sale extends Model
     public function resolveRouteBinding($value, $field = null): ?self
     {
         return $this->withoutGlobalScope(ExcludesCancelledSalesScope::class)
+            // Round B: goods can come back at any branch, so the return screen finds a sale from any of them.
+            ->when(request()->routeIs('sales.return') && self::returnsFromAnyBranch(), fn ($query) => $query->withoutGlobalScope(BranchScope::class))
             ->where($field ?? $this->getRouteKeyName(), $value)
             ->first();
+    }
+
+    /**
+     * With stock kept per branch a customer can bring goods back to any branch
+     * (decision Q7): the return lands in that branch's stock (SaleReturns), so
+     * the sale it's against is looked up across every branch. Otherwise only the
+     * branch being worked in, as before. Still only the shop's own sales.
+     */
+    public static function findForReturn(int $id): ?self
+    {
+        return static::query()
+            ->when(self::returnsFromAnyBranch(), fn ($query) => $query->withoutGlobalScope(BranchScope::class))
+            ->find($id);
+    }
+
+    protected static function returnsFromAnyBranch(): bool
+    {
+        $shopId = auth()->user()?->shop_id;
+
+        return $shopId !== null && \App\Support\BranchStock::isOn((int) $shopId);
     }
 
     public function invoiceNumber(): string

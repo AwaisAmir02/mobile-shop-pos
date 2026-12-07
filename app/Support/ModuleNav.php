@@ -43,6 +43,8 @@ class ModuleNav
                 ['label' => 'Expiring & Expired', 'route' => 'stock-ins.expiry', 'show' => (bool) $shop?->expiry_tracking_enabled],
                 ['label' => 'Write-offs', 'route' => 'stock-ins.write-offs', 'show' => true],
                 ['label' => 'Purchase Returns', 'route' => 'purchase-returns.index', 'show' => (bool) $shop?->usesTool(\App\Enums\WholesaleTool::PurchaseReturns)],
+                // Round B: only a shop keeping stock per branch, with more than one, moves it between them.
+                ['label' => 'Transfers', 'route' => 'stock-transfers.index', 'show' => (bool) $shop?->branch_stock_enabled && $user->hasAccessTo('stock-transfers') && BranchContext::current()->hasMultipleBranches($user->shop_id)],
             ],
             'purchasing' => [
                 ['label' => 'Orders', 'route' => 'purchase-orders.index', 'show' => true],

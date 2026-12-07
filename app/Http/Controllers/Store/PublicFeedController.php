@@ -69,7 +69,7 @@ class PublicFeedController extends Controller
                 $products = $rows->pluck('product');
                 $available = StoreAvailability::for($connection, $products);
                 // A website with no backend has no prices of its own: it always gets the shop's.
-                $prices = Product::sellingPricesFor($products);
+                $prices = Product::sellingPricesFor($products, \App\Support\BranchStock::onlinePool((int) $connection->shop_id));
 
                 foreach ($rows as $row) {
                     $out[] = ['available' => $available[$row->product_id] ?? 0] + StoreCatalog::productData($row, $prices);

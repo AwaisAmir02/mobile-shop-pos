@@ -33,7 +33,9 @@ new #[Layout('layouts.app')] #[Title('Ledger Health')] class extends Component
             'checks' => $shop->ledger_ready_at ? $report->checks() : [],
             'counts' => $report->counts(),
             // The stock movement log proved the same way: each product's movements add up to its stock.
-            'stockMismatches' => (new \App\ReportQueries\StockMovementHealth($shop->id))->mismatches(),
+            'stockMismatches' => ($stockHealth = new \App\ReportQueries\StockMovementHealth($shop->id))->mismatches(),
+            'stockUncovered' => $stockHealth->uncovered(),
+            'branchStockMismatches' => $stockHealth->branchMismatches(),
         ];
     }
 }; ?>
@@ -83,6 +85,21 @@ new #[Layout('layouts.app')] #[Title('Ledger Health')] class extends Component
         @else
             <p class="font-semibold">Stock movements: {{ $stockMismatches->count() }} {{ str('product')->plural($stockMismatches->count()) }} out of step with the log</p>
             <p class="mt-1">{{ $stockMismatches->take(10)->map(fn ($row) => $row->name.' (stock '.\App\Support\Quantity::plain($row->stock).', log '.\App\Support\Quantity::plain($row->logged).')')->implode(', ') }}</p>
+        @endif
+    </div>
+
+    <div class="mt-3 rounded-xl border px-4 py-3 text-sm {{ $stockUncovered->isEmpty() && $branchStockMismatches->isEmpty() ? 'border-success/20 bg-success-soft text-success' : 'border-warning/20 bg-warning-soft text-warning' }}" data-stock-batch-health>
+        @if ($stockUncovered->isEmpty() && $branchStockMismatches->isEmpty())
+            Stock in batches: every product's batches hold exactly its stock, and every branch matches the log.
+        @else
+            @if ($stockUncovered->isNotEmpty())
+                <p class="font-semibold">Stock in batches: {{ $stockUncovered->count() }} {{ str('product')->plural($stockUncovered->count()) }} with stock its batches don't hold exactly</p>
+                <p class="mt-1">{{ $stockUncovered->take(10)->map(fn ($row) => $row->name.' (stock '.\App\Support\Quantity::plain($row->stock).', batches '.\App\Support\Quantity::plain($row->in_batches).')')->implode(', ') }}</p>
+            @endif
+            @if ($branchStockMismatches->isNotEmpty())
+                <p class="font-semibold">Branch stock: {{ $branchStockMismatches->count() }} out of step with the log</p>
+                <p class="mt-1">{{ $branchStockMismatches->take(10)->map(fn ($row) => $row->name.' at '.$row->branch.' (log '.\App\Support\Quantity::plain($row->logged).', batches '.\App\Support\Quantity::plain($row->in_batches).')')->implode(', ') }}</p>
+            @endif
         @endif
     </div>
 </div>

@@ -22,6 +22,7 @@ use App\Models\WhatsAppOrder;
 use App\Models\WhatsAppOrderItem;
 use App\Services\Billing\Entitlements;
 use App\Exceptions\UsageLimitReached;
+use App\Support\BranchStock;
 use App\Support\PhoneNumber;
 use App\Support\Quantity;
 use Illuminate\Support\Collection;
@@ -58,6 +59,9 @@ class WhatsAppChatbot
     protected WhatsAppClient $client;
 
     protected Shop $shop;
+
+    /** Memo for pool(): ['pool' => ?int] once worked out. */
+    private ?array $onlinePool = null;
 
     protected WhatsAppContact $contact;
 
@@ -354,7 +358,7 @@ class WhatsAppChatbot
     /** The catalogue: a variant group appears once, standing in for all its variants. */
     protected function listedProducts(): Collection
     {
-        return $this->oneEntryPerGroup($this->listedQuery()->where('stock_quantity', '>', 0)->orderBy('name')->get());
+        return $this->oneEntryPerGroup(BranchStock::whereHeld($this->listedQuery(), $this->pool())->orderBy('name')->get());
     }
 
     protected function oneEntryPerGroup(Collection $products): Collection
@@ -382,8 +386,8 @@ class WhatsAppChatbot
 
     protected function priceAndStock(Product $product): string
     {
-        return 'Rs '.CustomerNotifications::money($product->currentSellingPrice()).' · '
-            .($product->stock_quantity > 0 ? $this->t('in_stock_tag', ['stock' => $this->sellable($product)]) : $this->t('out_of_stock_tag'));
+        return 'Rs '.CustomerNotifications::money($product->currentSellingPrice($this->pool())).' · '
+            .(BranchStock::held($product, $this->pool()) > 0 ? $this->t('in_stock_tag', ['stock' => $this->sellable($product)]) : $this->t('out_of_stock_tag'));
     }
 
     /**
@@ -393,7 +397,15 @@ class WhatsAppChatbot
      */
     protected function sellable(Product $product): int|float
     {
-        return \App\Support\StockAvailability::freeFor($product);
+        return \App\Support\StockAvailability::freeFor($product, pool: $this->pool());
+    }
+
+    /** WhatsApp sells from Main (Round B): Main's batches when stock is kept per branch, else the shop's. */
+    protected function pool(): ?int
+    {
+        $this->onlinePool ??= ['pool' => BranchStock::onlinePool((int) $this->shop->id)];
+
+        return $this->onlinePool['pool'];
     }
 
     protected function findGroup(int $groupId): ?ProductGroup
@@ -413,8 +425,9 @@ class WhatsAppChatbot
     protected function groupRow(ProductGroup $group): array
     {
         $variants = $this->listedVariants($group);
-        $inStock = $variants->where('stock_quantity', '>', 0);
-        $prices = Product::sellingPricesFor($inStock->isNotEmpty() ? $inStock : $variants);
+        $held = BranchStock::heldMap($variants, $this->pool());
+        $inStock = $variants->filter(fn (Product $variant) => $held[$variant->id] > 0);
+        $prices = Product::sellingPricesFor($inStock->isNotEmpty() ? $inStock : $variants, $this->pool());
 
         return [
             'id' => 'group:'.$group->id,
@@ -776,7 +789,7 @@ class WhatsAppChatbot
             return;
         }
 
-        if ($product->stock_quantity <= 0) {
+        if (BranchStock::held($product, $this->pool()) <= 0) {
             $this->client->sendButtons(
                 $this->contact->wa_id,
                 $this->t('out_of_stock_offer', ['name' => $product->name]),
@@ -788,7 +801,7 @@ class WhatsAppChatbot
 
         $caption = $this->t('product_caption', [
             'name' => $product->name,
-            'price' => CustomerNotifications::money($product->currentSellingPrice()),
+            'price' => CustomerNotifications::money($product->currentSellingPrice($this->pool())),
             'stock' => $this->sellable($product),
         ]);
         $imageUrl = $product->imageUrl();
@@ -914,7 +927,7 @@ class WhatsAppChatbot
             'product_name' => $product->name,
             'quantity' => $newQuantity,
             'unit' => $product->unit,
-            'quoted_unit_price' => $product->currentSellingPrice(),
+            'quoted_unit_price' => $product->currentSellingPrice($this->pool()),
         ])->save();
 
         $order->recalculateQuotedTotal();

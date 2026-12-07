@@ -75,8 +75,11 @@ new #[Layout('layouts.app')] class extends Component
     {
         $user = Auth::user();
         $variants = $this->product->product_group_id !== null
-            ? Product::query()->where('product_group_id', $this->product->product_group_id)->orderBy('variant_label')->get()
+            ? Product::query()->where('product_group_id', $this->product->product_group_id)->withHeldAt(\App\Support\BranchStock::viewingPool((int) $user->shop_id))->orderBy('variant_label')->get()
             : collect();
+        // Round B: with stock kept per branch, how much is at each one and on its way between them.
+        $perBranch = \App\Support\BranchStock::isOn((int) $user->shop_id) && \App\Support\BranchContext::current()->hasMultipleBranches((int) $user->shop_id);
+        $viewing = \App\Support\BranchStock::viewingPool((int) $user->shop_id);
 
         return [
             'tabs' => $this->tabs(),
@@ -90,9 +93,13 @@ new #[Layout('layouts.app')] class extends Component
                 ? (float) $this->saleItems()->whereHas('sale', fn ($q) => $q->where('status', '!=', SaleStatus::Cancelled->value)->where('created_at', '>=', now()->subDays(30)))->sum('quantity')
                 : null,
             'variants' => $variants,
+            'branchStock' => $perBranch ? \App\Support\BranchStock::byBranch($this->product) : null,
+            'inTransit' => $perBranch ? \App\Actions\StockTransfers::inTransit($this->product) : 0,
+            'viewingBranch' => $viewing !== null ? \App\Support\BranchContext::current()->branchesFor((int) $user->shop_id)->firstWhere('id', $viewing)?->name : null,
+            'perBranch' => $perBranch,
             'variantPrices' => $variants->isNotEmpty() ? Product::sellingPricesFor($variants) : [],
             'batches' => $this->tab === 'batches' && $user->hasAccessTo('stock-ins')
-                ? StockIn::query()->where('product_id', $this->product->id)->with('vendor')->latest('stock_date')->latest('id')->limit(50)->get()
+                ? StockIn::query()->costed()->where('product_id', $this->product->id)->with(['vendor', 'branch'])->latest('stock_date')->latest('id')->limit(50)->get()
                 : collect(),
             'sales' => $this->tab === 'sales' && $user->hasAccessTo('sales')
                 ? $this->saleItems()->with('sale')->latest('id')->limit(30)->get()
@@ -147,7 +154,7 @@ new #[Layout('layouts.app')] class extends Component
             @if ($product->wholesale_price !== null && auth()->user()->shop?->isWholesale())
                 <x-ui.stat :label="\App\Support\PriceTiers::label(auth()->user()->shop)" :value="'Rs '.number_format($product->wholesale_price, 2).$product->unit->perSuffix()" sub="For business customers" />
             @endif
-            <x-ui.stat label="In stock" :value="$product->stockLabel()" :sub="$product->stock_quantity > 0 ? null : 'Out of stock'" />
+            <x-ui.stat label="In stock" :value="$product->stockLabel()" :sub="$product->isOutOfStock() ? 'Out of stock'.($viewingBranch ? ' at '.$viewingBranch : '') : ($viewingBranch ? 'At '.$viewingBranch : null)" />
             @if ($canSeeCost)
                 <x-ui.stat label="Cost price" :value="$product->currentCostPrice() !== null ? 'Rs '.number_format($product->currentCostPrice(), 2) : '—'" sub="From the next batch to sell" />
             @endif
@@ -155,6 +162,29 @@ new #[Layout('layouts.app')] class extends Component
                 <x-ui.stat label="Sold, last 30 days" :value="$product->unit->amount($soldLast30)" />
             @endif
         </x-ui.stat-row>
+
+        @if ($branchStock !== null)
+            <x-ui.card title="Stock by branch" class="mb-6" data-branch-stock>
+                <ul class="divide-y divide-line text-sm">
+                    @foreach ($branchStock as $branchName => $held)
+                        <li class="flex justify-between gap-3 py-2" data-branch-stock-row="{{ $branchName }}">
+                            <span @class(['font-semibold text-ink' => $branchName === $viewingBranch, 'text-ink' => $branchName !== $viewingBranch])>{{ $branchName }}</span>
+                            <span class="tabular-nums text-ink">{{ $product->unit->amount($held) }}</span>
+                        </li>
+                    @endforeach
+                    @if ($inTransit > 0)
+                        <li class="flex justify-between gap-3 py-2" data-branch-stock-row="in-transit">
+                            <span class="text-ink-faint">On its way between branches</span>
+                            <span class="tabular-nums text-ink-faint">{{ $product->unit->amount($inTransit) }}</span>
+                        </li>
+                    @endif
+                    <li class="flex justify-between gap-3 py-2 font-semibold text-ink">
+                        <span>Whole shop</span>
+                        <span class="tabular-nums">{{ $product->unit->amount(\App\Support\Quantity::add($product->stock_quantity, $inTransit)) }}</span>
+                    </li>
+                </ul>
+            </x-ui.card>
+        @endif
 
         <x-ui.card title="Details">
             <dl class="grid grid-cols-1 gap-x-8 gap-y-4 text-sm sm:grid-cols-2">
@@ -231,7 +261,7 @@ new #[Layout('layouts.app')] class extends Component
                     <x-ui.table-row wire:key="batch-{{ $batch->id }}" @class(['opacity-50' => $batch->isCancelled()])>
                         <x-ui.table-cell primary class="font-semibold text-ink">
                             {{ $batch->stock_date->format('d M Y') }}
-                            <span class="ui-sub">{{ $batch->vendor?->name ?? 'No vendor' }}</span>
+                            <span class="ui-sub">{{ $batch->vendor?->name ?? ($batch->origin?->label() ?? 'No vendor') }}{{ $perBranch ? ' · '.$batch->branch?->name : '' }}</span>
                         </x-ui.table-cell>
                         <x-ui.table-cell label="Quantity">
                             +{{ $batch->unit->groupedAmount($batch->quantity) }}

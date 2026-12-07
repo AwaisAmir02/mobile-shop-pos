@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SalesOrderStatus;
+use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToShop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,9 +15,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class SalesOrder extends Model
 {
-    use BelongsToShop;
+    use BelongsToShop, BelongsToBranch;
 
     protected $fillable = ['shop_id', 'customer_id', 'booker_id', 'route_id', 'load_sheet_id', 'sale_id', 'order_date', 'delivery_date', 'status', 'estimated_total', 'note', 'delivered_at', 'cancelled_at', 'cancel_reason', 'user_id'];
+    /**
+     * Round B: recorded at a branch (where its stock moves from or to), but its
+     * lists stay shop-wide until per-branch stock is switched on.
+     */
+    public static function appliesBranchScope(): bool
+    {
+        return false;
+    }
+
 
     protected function casts(): array
     {

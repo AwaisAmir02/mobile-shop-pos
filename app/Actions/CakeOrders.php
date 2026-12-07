@@ -122,7 +122,7 @@ class CakeOrders
                 saleDate: BatchExpiry::today(),
                 amountPaid: $paid,
                 shopId: $order->shop_id,
-                attributes: ['source' => SaleSource::FoodOrder],
+                attributes: ['source' => SaleSource::FoodOrder, 'branch_id' => $order->branch_id],
                 paymentMethod: $method,
                 shopAccountId: $shopAccountId,
                 services: [[

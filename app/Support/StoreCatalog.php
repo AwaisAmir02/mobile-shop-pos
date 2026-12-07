@@ -40,7 +40,7 @@ class StoreCatalog
      */
     public static function prices(StoreConnection $connection, Collection $rows): array
     {
-        return $connection->price_sync && $rows->isNotEmpty() ? Product::sellingPricesFor($rows->pluck('product')) : [];
+        return $connection->price_sync && $rows->isNotEmpty() ? Product::sellingPricesFor($rows->pluck('product'), BranchStock::onlinePool((int) $connection->shop_id)) : [];
     }
 
     public static function time(?CarbonInterface $time): ?string

@@ -118,7 +118,8 @@ class StockMovementReportTest extends TestCase
 
         $sugar = StockMovement::where('product_id', $legacy->id)->sole();
         $this->assertSame([7, '140.00', 'App\Models\Product'], [$sugar->quantity, $sugar->cost_price, $sugar->source_type]);
-        $this->assertTrue((new StockMovementHealth($this->shop->id))->isHealthy());
+        // The log adds up; the stock no batch covers is Round B's conversion to make (BranchStockFoundationTest).
+        $this->assertTrue((new StockMovementHealth($this->shop->id))->mismatches()->isEmpty());
     }
 
     public function test_the_screen_filters_exports_and_is_on_the_hub_for_shops_that_keep_stock(): void

@@ -141,8 +141,8 @@ class MeasuredQuantitiesTest extends TestCase
             $this->batch($product, $second);
             $total = Quantity::add($first, $second);
 
-            $this->assertCount(0, collect(ConsumeStockFifo::preview($product, $total))->whereNull('stock_in_id'), "preview {$first}+{$second}");
-            $this->assertCount(0, collect(ConsumeStockFifo::handle($product, $total))->whereNull('stock_in_id'), "handle {$first}+{$second}");
+            $this->assertCount(0, collect(ConsumeStockFifo::preview($product, $total, null))->whereNull('stock_in_id'), "preview {$first}+{$second}");
+            $this->assertCount(0, collect(ConsumeStockFifo::handle($product, $total, null))->whereNull('stock_in_id'), "handle {$first}+{$second}");
             $this->assertSame(0, StockIn::where('product_id', $product->id)->where('quantity_remaining', '>', 0)->count());
         }
     }
@@ -176,7 +176,7 @@ class MeasuredQuantitiesTest extends TestCase
         $this->batch($product, 0.333, ['selling_price' => 33.33]);
         $this->batch($product, 0.667, ['selling_price' => 66.67]);
 
-        $preview = array_sum(array_column(SaleCartMath::allocateLines(null, 3.33, ConsumeStockFifo::preview($product, 0.9)), 'line_total'));
+        $preview = array_sum(array_column(SaleCartMath::allocateLines(null, 3.33, ConsumeStockFifo::preview($product, 0.9, null)), 'line_total'));
         $sale = $this->sell($product, 0.9, ['discount' => 3.33]);
 
         $this->assertSame((float) $sale->total, round($preview, 2));
@@ -241,7 +241,7 @@ class MeasuredQuantitiesTest extends TestCase
         $batch = $this->batch($product, 5);
         $sale = $this->sell($product, 1.5, paid: 675);
 
-        $this->assertSame(2.25, ConsumeStockFifo::previewForEdit($product->fresh(), 2.25, [$batch->id => 1.5])[0]['quantity']);
+        $this->assertSame(2.25, ConsumeStockFifo::previewForEdit($product->fresh(), 2.25, [$batch->id => 1.5], null)[0]['quantity']);
 
         UpdateSale::handle($sale, [[
             'product_id' => $product->id, 'product_name' => $product->name, 'product_type' => $product->type,

@@ -60,6 +60,13 @@ class LandedCosts
                 throw ValidationException::withMessages(['chargeAmount' => 'Receive the goods on this shipment first: a charge is spread over what arrived.']);
             }
 
+            // Round B: a batch split by a transfer keeps the cost its other half took to another branch.
+            foreach ($batches as $batch) {
+                if ($split = $batch->splitReason()) {
+                    throw ValidationException::withMessages(['chargeAmount' => "Some of {$batch->product_name} {$split} at its cost before this charge, so the charge can't be spread into it now."]);
+                }
+            }
+
             $weights = $batches->map(fn (StockIn $batch) => $shipment->allocation_basis === 'quantity'
                 ? (float) $batch->quantity
                 : Quantity::money($batch->cost_price ?? 0, $batch->quantity))->all();

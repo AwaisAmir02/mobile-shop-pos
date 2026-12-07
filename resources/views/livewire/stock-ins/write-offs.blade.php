@@ -92,15 +92,17 @@ new #[Layout('layouts.app')] #[Title('Stock Write-offs')] class extends Componen
     {
         $report = $this->report();
         $selected = $this->selectedProduct();
+        // Round B: write-offs come out of the batches standing where they are recorded.
+        $pool = \App\Support\BranchStock::sellingPool((int) Auth::user()->shop_id);
 
         return [
             'writeOffs' => $report->query()->latest('written_off_on')->latest('id')->paginate(15),
             'cards' => $report->summaryCards(),
             'canManage' => Auth::user()->hasAccessTo('stock-ins-edit-cancel'),
-            'products' => Product::query()->where('stock_quantity', '>', 0)->orderBy('name')->get(),
+            'products' => \App\Support\BranchStock::whereHeld(Product::query()->withHeldAt($pool), $pool)->orderBy('name')->get(),
             'selected' => $selected,
             'formUnit' => $selected?->unit ?? QuantityUnit::Piece,
-            'batches' => $selected ? StockIn::availableBatchesFor($selected->id, $selected->sellsByExpiry())->get() : collect(),
+            'batches' => $selected ? StockIn::availableBatchesFor($selected->id, $pool, $selected->sellsByExpiry())->get() : collect(),
         ];
     }
 
@@ -290,7 +292,7 @@ new #[Layout('layouts.app')] #[Title('Stock Write-offs')] class extends Componen
                                 <x-ui.select wire:model.live="stockInId" id="writeOffBatch">
                                     <option value="">Next batch to sell</option>
                                     @foreach ($batches as $option)
-                                        <option value="{{ $option->id }}">Received {{ $option->stock_date->format('d M Y') }} · {{ $option->unit->amount($option->quantity_remaining) }}{{ $option->expiry_date ? ' · expires '.$option->expiry_date->format('d M Y') : '' }}</option>
+                                        <option value="{{ $option->id }}">{{ $option->isOpening() ? 'Opening stock' : 'Received '.$option->stock_date->format('d M Y') }} · {{ $option->unit->amount($option->quantity_remaining) }}{{ $option->expiry_date ? ' · expires '.$option->expiry_date->format('d M Y') : '' }}</option>
                                     @endforeach
                                 </x-ui.select>
                             </div>

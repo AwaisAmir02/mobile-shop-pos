@@ -400,6 +400,11 @@ Route::middleware(['auth'])->group(function () {
 
         Volt::route('users', 'users.index')->name('users.index')->middleware('shop.access:users');
         Volt::route('branches', 'branches.index')->name('branches.index')->middleware('shop.access:branches');
+        // Round B, B2: stock moved between branches.
+        Volt::route('stock-transfers', 'stock-transfers.index')->name('stock-transfers.index')->middleware('shop.access:stock-transfers');
+        Volt::route('stock-transfers/create', 'stock-transfers.form')->name('stock-transfers.create')->middleware('shop.access:stock-transfers');
+        Volt::route('stock-transfers/{transfer}/edit', 'stock-transfers.form')->name('stock-transfers.edit')->whereNumber('transfer')->middleware('shop.access:stock-transfers');
+        Volt::route('stock-transfers/{transfer}', 'stock-transfers.show')->name('stock-transfers.show')->whereNumber('transfer')->middleware('shop.access:stock-transfers');
         });
     });
 

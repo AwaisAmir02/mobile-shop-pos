@@ -53,11 +53,28 @@ new class extends Component
         return Product::findOrFail($this->productId);
     }
 
+    /**
+     * Round B: with stock kept per branch a count is one branch's (the branch
+     * being worked in, Main on "All branches"): less is written off there and
+     * more comes in there. Otherwise the shop's whole stock, as before.
+     */
+    protected function stockHere(Product $product): int|float
+    {
+        return \App\Support\BranchStock::held($product, \App\Support\BranchStock::sellingPool((int) $product->shop_id));
+    }
+
+    protected function branchName(Product $product): ?string
+    {
+        $pool = \App\Support\BranchStock::sellingPool((int) $product->shop_id);
+
+        return $pool !== null ? \App\Models\Branch::withoutGlobalScopes()->whereKey($pool)->value('name') : null;
+    }
+
     protected function resetForm(): void
     {
         $product = $this->product();
         $this->mode = 'count';
-        $this->count = Quantity::plain($product->stock_quantity);
+        $this->count = Quantity::plain($this->stockHere($product));
         $this->change = '';
         $this->reason = WriteOffReason::CountCorrection->value;
         $this->note = '';
@@ -77,7 +94,7 @@ new class extends Component
         }
 
         return $this->mode === 'count'
-            ? Quantity::subtract(Quantity::normalize($value), $this->product()->stock_quantity)
+            ? Quantity::subtract(Quantity::normalize($value), $this->stockHere($this->product()))
             : Quantity::normalize($value);
     }
 
@@ -129,7 +146,8 @@ new class extends Component
 
         $this->dispatch('close-modal', name: 'adjust-stock-'.$this->productId);
         $this->dispatch('stock-adjusted');
-        $this->toastSuccess($product->name.' now has '.$product->fresh()->stockLabel().' in stock.');
+        $branch = $this->branchName($product);
+        $this->toastSuccess($product->name.' now has '.$product->unit->amount($this->stockHere($product->fresh())).' in stock'.($branch ? ' at '.$branch : '').'.');
     }
 
     public function with(): array
@@ -140,6 +158,8 @@ new class extends Component
 
         return [
             'product' => $product,
+            'here' => $product->unit->amount($this->stockHere($product)),
+            'branchName' => $this->branchName($product),
             'allowed' => $this->allowed(),
             'delta' => $delta,
             'up' => $up,
@@ -155,7 +175,7 @@ new class extends Component
         <x-ui.modal name="adjust-stock-{{ $productId }}" max-width="lg" :show="$openOnLoad">
             <form wire:submit="save" class="p-6">
                 <h2 class="text-lg font-semibold text-ink">Adjust stock: {{ $product->name }}</h2>
-                <p class="mt-1 text-sm text-ink-faint">In stock now: {{ $product->stockLabel() }}. Less is written off from the batches that would sell next; more comes in as a batch at the cost below. Both are logged with your reason.</p>
+                <p class="mt-1 text-sm text-ink-faint">In stock now{{ $branchName ? ' at '.$branchName : '' }}: {{ $here }}. Less is written off from the batches that would sell next; more comes in as a batch at the cost below. Both are logged with your reason.</p>
 
                 <div class="mt-5 space-y-5">
                     <x-ui.segmented name="mode" label="How" wire:model.live="mode" :options="['count' => 'Set the count', 'change' => 'Add or take away']" />

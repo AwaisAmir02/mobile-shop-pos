@@ -7,6 +7,7 @@ use App\Enums\WriteOffReason;
 use App\Models\Product;
 use App\Models\StockIn;
 use App\Models\StockWriteOff;
+use App\Support\BranchStock;
 use App\Support\Quantity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -31,13 +32,20 @@ class CreateStockWriteOff
             $product->unit->assertQuantity($quantity, 'quantity', $product->name);
             $quantity = Quantity::normalize($quantity);
 
-            if (Quantity::compare($product->stock_quantity, $quantity) < 0) {
+            // Round B: stock is written off at the branch it is recorded at, out of that branch's batches.
+            $pool = BranchStock::sellingPool((int) $product->shop_id);
+
+            if ($pool === null && Quantity::compare($product->stock_quantity, $quantity) < 0) {
                 throw ValidationException::withMessages(['quantity' => 'Only '.$product->stockLabel()." of {$product->name} in stock."]);
             }
 
+            if ($pool !== null && $stockInId === null) {
+                BranchStock::assertCovers($product, $quantity, $pool, 'quantity');
+            }
+
             $allocations = $stockInId !== null
-                ? ConsumeStockFifo::handleFromBatch($product, self::batchOf($product, $stockInId), $quantity)
-                : ConsumeStockFifo::handle($product, $quantity);
+                ? ConsumeStockFifo::handleFromBatch($product, self::batchOf($product, $stockInId), $quantity, $pool)
+                : ConsumeStockFifo::handle($product, $quantity, $pool);
 
             $pending = StockMovements::change($product, Quantity::subtract(0, $quantity));
 

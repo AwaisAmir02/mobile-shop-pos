@@ -55,7 +55,7 @@ class FifoBatchAllocationTest extends TestCase
         $old = $this->makeBatch($ctx, 5, 300, 500, '2026-01-01');
         $new = $this->makeBatch($ctx, 5, 400, 700, '2026-01-10');
 
-        $allocations = ConsumeStockFifo::handle($product, 3);
+        $allocations = ConsumeStockFifo::handle($product, 3, null);
 
         $this->assertCount(1, $allocations);
         $this->assertSame($old->id, $allocations[0]['stock_in_id']);
@@ -72,7 +72,7 @@ class FifoBatchAllocationTest extends TestCase
         $old = $this->makeBatch($ctx, 5, 300, 500, '2026-01-01');
         $new = $this->makeBatch($ctx, 5, 400, 700, '2026-01-10');
 
-        $allocations = ConsumeStockFifo::handle($product, 7);
+        $allocations = ConsumeStockFifo::handle($product, 7, null);
 
         $this->assertCount(2, $allocations);
         $this->assertSame(5, $allocations[0]['quantity']);
@@ -87,10 +87,11 @@ class FifoBatchAllocationTest extends TestCase
     {
         [$shop, $owner, $product] = $this->shopWithProduct(stock: 10);
 
-        $allocations = ConsumeStockFifo::handle($product, 4);
+        $allocations = ConsumeStockFifo::handle($product, 4, null);
 
+        // Round B: the stock it was added with is its opening batch, which still sells at the product's own price and cost.
         $this->assertCount(1, $allocations);
-        $this->assertNull($allocations[0]['stock_in_id']);
+        $this->assertTrue(StockIn::find($allocations[0]['stock_in_id'])->isOpening());
         $this->assertSame(4, $allocations[0]['quantity']);
         $this->assertSame(999.0, $allocations[0]['selling_price']);
         $this->assertSame(10.0, $allocations[0]['cost_price']);
@@ -102,12 +103,12 @@ class FifoBatchAllocationTest extends TestCase
         [$shop, $owner, $product] = $ctx;
         $batch = $this->makeBatch($ctx, 5, 300, 500, '2026-01-01');
 
-        $allocations = ConsumeStockFifo::handle($product, 8);
+        $allocations = ConsumeStockFifo::handle($product, 8, null);
 
         $this->assertCount(2, $allocations);
         $this->assertSame($batch->id, $allocations[0]['stock_in_id']);
         $this->assertSame(5, $allocations[0]['quantity']);
-        $this->assertNull($allocations[1]['stock_in_id']);
+        $this->assertTrue(StockIn::find($allocations[1]['stock_in_id'])->isOpening());
         $this->assertSame(3, $allocations[1]['quantity']);
         $this->assertSame(999.0, $allocations[1]['selling_price']);
     }
@@ -159,7 +160,7 @@ class FifoBatchAllocationTest extends TestCase
         $old = $this->makeBatch($ctx, 5, 300, 500, '2026-01-01');
         $new = $this->makeBatch($ctx, 5, 400, 700, '2026-01-10');
 
-        ConsumeStockFifo::handle($product, 7);
+        ConsumeStockFifo::handle($product, 7, null);
         $product->decrement('stock_quantity', 7);
 
         $sale = Sale::create(['shop_id' => $shop->id, 'user_id' => $owner->id, 'subtotal' => 3900, 'discount_amount' => 0, 'total' => 3900]);

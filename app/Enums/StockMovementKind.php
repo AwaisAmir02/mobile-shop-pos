@@ -31,6 +31,17 @@ enum StockMovementKind: string
     case MaterialIssued = 'material_issued';
     /** Unused materials back from a work order, or the whole issue undone when it is cancelled. */
     case MaterialReturned = 'material_returned';
+    /**
+     * Round B: a branch's batch stock of the product when per-branch tracking began.
+     * Moves nothing (quantity 0); it is where branch_balance_after counts from.
+     */
+    case BranchOpening = 'branch_opening';
+    /** Round B, B2: sent to another branch; on its way it sits in no branch's stock. */
+    case TransferOut = 'transfer_out';
+    /** Received from another branch. */
+    case TransferIn = 'transfer_in';
+    /** A sent transfer cancelled: the stock back in the sender's own batches. */
+    case TransferCancelled = 'transfer_cancelled';
 
     public function label(): string
     {
@@ -55,6 +66,10 @@ enum StockMovementKind: string
             self::Adjustment => 'Stock adjustment',
             self::MaterialIssued => 'Issued to a work order',
             self::MaterialReturned => 'Back from a work order',
+            self::BranchOpening => 'Branch stock carried in',
+            self::TransferOut => 'Sent to another branch',
+            self::TransferIn => 'Received from another branch',
+            self::TransferCancelled => 'Transfer cancelled',
         };
     }
 }

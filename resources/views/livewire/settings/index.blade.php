@@ -47,7 +47,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
      * Settings opens on: the shop's own sections first, the user's Profile last.
      */
     protected const TAB_GROUPS = [
-        'Your shop' => ['branding', 'shop-accounts', 'returns', 'sales-tax'],
+        'Your shop' => ['branding', 'shop-accounts', 'returns', 'sales-tax', 'branch-stock'],
         'Catalogue' => ['accessory-categories', 'brands', 'networks'],
         'Pricing & services' => ['percentage', 'bills', 'services', 'deduction-types'],
         'Team & access' => ['roles', 'modules'],
@@ -222,6 +222,11 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
         if (Auth::user()->is_owner) {
             $tabs[] = 'modules';
             $tabs[] = 'returns';
+
+            // Round B: only a shop with branches has anything to switch (or one already switched on, to switch off).
+            if (Auth::user()->shop !== null && (BranchContext::current()->hasMultipleBranches(Auth::user()->shop_id) || Auth::user()->shop->branch_stock_enabled)) {
+                $tabs[] = 'branch-stock';
+            }
 
             // A food or school shop sets its tax with its food bills and fee vouchers instead.
             $shop = Auth::user()->shop;
@@ -1146,6 +1151,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             'roles' => 'Roles',
             'modules' => 'Modules',
             'returns' => 'Returns',
+            'branch-stock' => 'Stock per Branch',
             'sales-tax' => 'Sales tax',
         ];
     @endphp
@@ -1738,6 +1744,10 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                     <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="saveReturnPolicy">Save</x-ui.button>
                 </form>
             </x-ui.card>
+        </div>
+    @elseif ($tab === 'branch-stock')
+        <div class="max-w-2xl">
+            <livewire:settings.branch-stock />
         </div>
     @elseif ($tab === 'modules')
         <div class="max-w-2xl">

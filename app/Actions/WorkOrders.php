@@ -99,7 +99,7 @@ class WorkOrders
 
             self::assertDate($issuedOn, 'issuedOn');
             $needs = Recipes::needsForProduct($product, $units);
-            ProductionRuns::assertMaterialsInStock($order->shop_id, $needs, 'issueUnits');
+            ProductionRuns::assertMaterialsInStock($order->shop_id, $needs, 'issueUnits', self::pool($order));
 
             foreach ($needs as $materialId => $needed) {
                 Recipes::take((int) $materialId, $needed, $order->shop_id, $issuedOn, ['work_order_id' => $order->id], StockMovementKind::MaterialIssued);
@@ -134,7 +134,7 @@ class WorkOrders
             }
 
             self::assertDate($issuedOn, 'issuedOn');
-            ProductionRuns::assertMaterialsInStock($order->shop_id, [$material->id => Quantity::normalize($quantity)], 'extraQuantity');
+            ProductionRuns::assertMaterialsInStock($order->shop_id, [$material->id => Quantity::normalize($quantity)], 'extraQuantity', self::pool($order));
             Recipes::take($material->id, Quantity::normalize($quantity), $order->shop_id, $issuedOn, ['work_order_id' => $order->id], StockMovementKind::MaterialIssued);
 
             $order->update(['status' => WorkOrderStatus::Issued, 'issued_at' => $order->issued_at ?? now()]);
@@ -351,5 +351,11 @@ class WorkOrders
         if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date > BatchExpiry::today()) {
             throw ValidationException::withMessages([$key => 'Enter a date, today or earlier.']);
         }
+    }
+
+    /** Round B: an order draws its materials from its own branch's stock, when stock is kept per branch. */
+    protected static function pool(WorkOrder $order): ?int
+    {
+        return \App\Support\BranchStock::pool((int) $order->shop_id, (int) ($order->branch_id ?? \App\Support\BranchContext::current()->mainBranchIdFor((int) $order->shop_id)));
     }
 }

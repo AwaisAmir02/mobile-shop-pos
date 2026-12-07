@@ -359,6 +359,8 @@ trait SellsServices
         }
 
         $this->jobCardId = $job->id;
+        // Round B: the bill is the job card's branch's, and its parts come off that branch's shelves.
+        $this->branchMemo = [];
         $this->customerId = (string) $job->customer_id;
         $lines = JobCards::billLines($job);
 

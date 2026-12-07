@@ -54,6 +54,7 @@ final class Guide
         'nadra-verifications.history' => ['nadra-verifications.index', 'history'],
         'services.history' => ['services.index', 'history'],
         'sales-orders.edit' => ['sales-orders.create', 'items'],
+        'stock-transfers.edit' => ['stock-transfers.create', 'items'],
         // The reports the hub opens share its guide, each at its own section.
         'reports.sales' => ['reports.index', 'sales'],
         'reports.purchases' => ['reports.index', 'purchases'],

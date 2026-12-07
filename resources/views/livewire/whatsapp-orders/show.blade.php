@@ -47,6 +47,9 @@ new #[Layout('layouts.app')] #[Title('WhatsApp Order')] class extends Component
         $this->customerId = (string) ($order->customer_id ?? $order->contact?->customer_id ?? '');
         $this->paymentMethod = $this->suggestedPaymentMethod();
 
+        // WhatsApp orders sell from Main (Round B): its price and stock when stock is kept per branch.
+        $pool = \App\Support\BranchStock::onlinePool((int) $order->shop_id);
+
         foreach ($order->items as $item) {
             $this->lines[$item->id] = [
                 'product_id' => $item->product_id,
@@ -55,8 +58,8 @@ new #[Layout('layouts.app')] #[Title('WhatsApp Order')] class extends Component
                 'unit' => ($item->product?->unit ?? $item->unit)->value,
                 'unit_price' => (string) $item->quoted_unit_price,
                 'quoted_price' => (float) $item->quoted_unit_price,
-                'current_price' => $item->product?->currentSellingPrice(),
-                'stock' => $item->product?->stock_quantity ?? 0,
+                'current_price' => $item->product?->currentSellingPrice($pool),
+                'stock' => $item->product ? \App\Support\BranchStock::held($item->product, $pool) : 0,
                 'removed' => false,
             ];
         }

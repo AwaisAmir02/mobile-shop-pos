@@ -70,7 +70,8 @@ class ProductionRuns
 
         return DB::transaction(function () use ($shopId, $product, $quantity, $rejected, $rejectRows, $madeOn, $expiryDate, $note, $userId, $needs, $refuse) {
             if ($refuse) {
-                self::assertMaterialsInStock($shopId, $needs);
+                // The run is recorded at the branch whoever records it works in, and draws on its stock.
+                self::assertMaterialsInStock($shopId, $needs, pool: \App\Support\BranchStock::pool($shopId, \App\Support\BranchContext::current()->recordingBranchIdFor($shopId)));
             }
 
             $run = ProductionRun::create([
@@ -227,17 +228,19 @@ class ProductionRuns
     /**
      * A factory's run must find every material in stock: each one is locked
      * and checked before anything is taken, and all that are short are named
-     * at once.
+     * at once. With stock kept per branch ($pool, Round B) only what that
+     * branch holds counts: the run or work order draws on its own branch.
      *
      * @param  array<int, int|float>  $needs  product id => quantity
      */
-    public static function assertMaterialsInStock(int $shopId, array $needs, string $errorKey = 'quantity'): void
+    public static function assertMaterialsInStock(int $shopId, array $needs, string $errorKey = 'quantity', ?int $pool = null): void
     {
         $short = [];
 
         foreach (Product::withoutGlobalScopes()->where('shop_id', $shopId)->whereIn('id', array_keys($needs))->orderBy('name')->lockForUpdate()->get() as $material) {
             $needed = $needs[$material->id];
-            $held = Quantity::compare($material->stock_quantity, 0) > 0 ? Quantity::normalize($material->stock_quantity) : 0;
+            $here = \App\Support\BranchStock::held($material, $pool);
+            $held = Quantity::compare($here, 0) > 0 ? $here : 0;
 
             if (Quantity::compare($needed, $held) > 0) {
                 $unit = $material->unit->symbol() ?: 'pcs';

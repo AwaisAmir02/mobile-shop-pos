@@ -56,6 +56,8 @@ enum ShopScreen: string
     case MarketingAnalytics = 'marketing-analytics';
     case MarketingAds = 'marketing-ads';
     case Branches = 'branches';
+    // Round B, B2: moving stock between branches, only with stock per branch.
+    case StockTransfers = 'stock-transfers';
     case PurchaseOrders = 'purchase-orders';
     case ReceiveGoods = 'receive-goods';
     case VendorInvoices = 'vendor-invoices';
@@ -136,6 +138,7 @@ enum ShopScreen: string
             self::MarketingAnalytics => 'Marketing: Overview & analytics',
             self::MarketingAds => 'Marketing: Meta ads (spends money)',
             self::Branches => 'Branches',
+            self::StockTransfers => 'Branches: Stock Transfers',
             self::PurchaseOrders => 'Purchase Orders',
             self::ReceiveGoods => 'Receive Goods',
             self::VendorInvoices => 'Vendor Invoices: Record',
@@ -217,6 +220,7 @@ enum ShopScreen: string
             self::MarketingAnalytics => 'marketing.index',
             self::MarketingAds => 'marketing.ads',
             self::Branches => 'branches.index',
+            self::StockTransfers => 'stock-transfers.index',
             self::PurchaseOrders => 'purchase-orders.index',
             self::ReceiveGoods => 'purchase-orders.index',
             self::VendorInvoices => 'purchase-orders.invoices',
@@ -263,7 +267,7 @@ enum ShopScreen: string
             'Inventory & Sales' => [self::StockIns, self::StockInsEditCancel, self::Buybacks, self::BuybacksCancel, self::PurchaseOrders, self::ReceiveGoods, self::VendorInvoices, self::VendorInvoicesApprove, self::Vendors, self::Sales, self::SalesEditCancel, self::SalesReturns, self::SalesViewCostPrice, self::Promotions, self::SimSales, self::SimSalesEditCancel],
             'Financial Services' => [self::BalanceLoads, self::BalanceLoadsEditCancel, self::WalletLoads, self::WalletLoadsEditCancel, self::Bills, self::BillsEditCancel, self::Repairs, self::RepairsEditCancel, self::NadraVerifications, self::NadraVerificationsEditCancel, self::Udhaar, self::Expenses, self::ExpensesEditCancel, self::Services, self::ServicesEditCancel],
             'Online Selling' => [self::WhatsAppOrders, self::WhatsAppOrdersDecide, self::OnlineOrders, self::OnlineOrdersDecide, self::WhatsAppMessages, self::Marketing, self::MarketingAnalytics, self::MarketingAds],
-            'Administration' => [self::Users, self::ShopAccounts, self::CashBalances, self::Branches, self::Payroll, self::PayrollRun, self::LedgerReports],
+            'Administration' => [self::Users, self::ShopAccounts, self::CashBalances, self::Branches, self::StockTransfers, self::Payroll, self::PayrollRun, self::LedgerReports],
             'Settings' => [self::Settings, self::SettingsCategories, self::SettingsNetworks, self::SettingsBillConfig, self::SettingsPercentage, self::SettingsBrands, self::SettingsBranding, self::SettingsServices, self::SettingsIntegrations],
             'School' => [self::Students, self::StudentAttendance, self::FeeVouchers, self::FeeSetup, self::Exams, self::Timetable, self::Transport, self::Batches],
             'Food' => [self::FoodOrders, self::Kitchen, self::Menu, self::Production, self::Catering],

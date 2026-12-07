@@ -222,6 +222,8 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
         $currentMainCategory = $mainCategories->firstWhere('slug', $this->type);
 
         $products = $this->report()->query()
+            // Round B: stock where it's being looked at (the switcher's branch), in the same query.
+            ->withHeldAt($this->report()->pool())
             ->oneRowPerGroup($this->report()->query())
             ->latest()
             ->paginate(10);
@@ -323,7 +325,9 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
             return [];
         }
 
-        return ProductGroup::whereIn('id', $ids)->with('variants')->get()->mapWithKeys(function (ProductGroup $group) {
+        $pool = $this->report()->pool();
+
+        return ProductGroup::whereIn('id', $ids)->with(['variants' => fn ($query) => $query->withHeldAt($pool)])->get()->mapWithKeys(function (ProductGroup $group) {
             $prices = Product::sellingPricesFor($group->variants);
 
             return [$group->id => [
@@ -332,7 +336,7 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
                 'prices' => $prices,
                 'minPrice' => min($prices),
                 'maxPrice' => max($prices),
-                'stock' => Quantity::sum($group->variants->pluck('stock_quantity')),
+                'stock' => Quantity::sum($group->variants->map(fn (Product $variant) => $variant->stockHere())),
                 'listed' => $group->variants->contains('whatsapp_listed', true),
                 'expanded' => $this->search !== '' || in_array($group->id, $this->expandedGroups, true),
             ]];

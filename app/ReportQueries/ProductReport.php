@@ -38,6 +38,14 @@ class ProductReport implements ScreenReport
             ->when($this->typeFilter, fn ($query) => $query->where('type', $this->typeFilter));
     }
 
+    /** Round B: the branch whose stock the figures are, or null for the shop's (BranchStock::viewingPool()). */
+    public function pool(): ?int
+    {
+        $shopId = Auth::user()?->shop_id;
+
+        return $shopId ? \App\Support\BranchStock::viewingPool((int) $shopId) : null;
+    }
+
     public function totalProducts(): int
     {
         return $this->query()->count();
@@ -59,7 +67,7 @@ class ProductReport implements ScreenReport
         $sellingTotal = 0.0;
         $costTotal = 0.0;
 
-        foreach (StockValuation::parts($this->query()->get()) as $parts) {
+        foreach (StockValuation::parts($this->query()->get(), $this->pool()) as $parts) {
             $sellingTotal += $parts['batchSelling'];
             $costTotal += $parts['batchCost'];
             $sellingTotal += $parts['uncoveredSelling'];
@@ -120,7 +128,7 @@ class ProductReport implements ScreenReport
 
     public function tableRows(bool $forExcel): array
     {
-        return $this->query()->latest()->get()->map(function (Product $product) use ($forExcel) {
+        return $this->query()->withHeldAt($this->pool())->latest()->get()->map(function (Product $product) use ($forExcel) {
             $name = TableExportService::sanitizeCell($product->name);
             $category = TableExportService::sanitizeCell($product->typeLabel());
             $details = TableExportService::sanitizeCell($product->summaryLine());
@@ -130,8 +138,8 @@ class ProductReport implements ScreenReport
             $unitCell = $this->showsUnits() ? [$product->unit->symbol()] : [];
 
             return $forExcel
-                ? [$name, $category, $details, ...$barcodeCell, (float) $product->price, $product->cost_price !== null ? (float) $product->cost_price : null, $product->stock_quantity, ...$unitCell]
-                : [$name, $category, $details ?: '—', ...$barcodeCell, 'Rs '.number_format($product->price, 2), $product->cost_price !== null ? 'Rs '.number_format($product->cost_price, 2) : '—', Quantity::plain($product->stock_quantity), ...$unitCell];
+                ? [$name, $category, $details, ...$barcodeCell, (float) $product->price, $product->cost_price !== null ? (float) $product->cost_price : null, $product->stockHere(), ...$unitCell]
+                : [$name, $category, $details ?: '—', ...$barcodeCell, 'Rs '.number_format($product->price, 2), $product->cost_price !== null ? 'Rs '.number_format($product->cost_price, 2) : '—', Quantity::plain($product->stockHere()), ...$unitCell];
         })->all();
     }
 
