@@ -269,6 +269,55 @@ enum BusinessCategory: string
     }
 
     /**
+     * The cross-group tools (SharedTool) each sub-type always has, in one
+     * place. Enquiries are for businesses with a real "before they buy"
+     * cycle (CRM investigation, 2026-12-07): a company quoting other
+     * businesses, a school's admission season, a distributor winning new
+     * shops on its beats. Not a wholesaler or trader: their dealers come to
+     * them.
+     *
+     * Purchase suggestions are for trades that buy stock again and again from
+     * regular suppliers: every wholesale trade (a wholesaler or trader
+     * reorders its lines weekly just like a distributor, even without booked
+     * orders), a bakery and a caterer (ingredients for production and
+     * events) and a manufacturer (materials for work orders). Not an
+     * importer, an agency, a restaurant or a retail shop, by the owner's
+     * scope (2026-12-07).
+     *
+     * A shop that also runs a related trade (business_addons) gets both
+     * lists. Every other trade gets none.
+     *
+     * @return list<SharedTool>
+     */
+    public function sharedTools(): array
+    {
+        return match ($this) {
+            self::Manufacturer => [SharedTool::Enquiries, SharedTool::PurchaseSuggestions],
+            self::TradingCompany, self::Agency => [SharedTool::Enquiries],
+            self::School, self::College, self::Academy => [SharedTool::Enquiries],
+            self::Distributor => [SharedTool::Enquiries, SharedTool::PurchaseSuggestions],
+            self::Wholesaler, self::Trader => [SharedTool::PurchaseSuggestions],
+            self::Bakery, self::Catering => [SharedTool::PurchaseSuggestions],
+            default => [],
+        };
+    }
+
+    /**
+     * Cross-group tools a sub-type may switch on for itself (Settings ›
+     * Modules, owner only), off until it does: a gym or trainer that follows
+     * up membership enquiries. Never one already in sharedTools().
+     *
+     * @return list<SharedTool>
+     */
+    public function optionalSharedTools(): array
+    {
+        return match ($this) {
+            self::Gym, self::PersonalTraining => [SharedTool::Enquiries],
+            default => [],
+        };
+    }
+
+    /**
      * Related trades one shop may also run (a salon that is also a spa, a gym
      * with personal training, a school with an evening academy, a restaurant
      * with a bakery counter). Only these pairs combine; nothing else does.

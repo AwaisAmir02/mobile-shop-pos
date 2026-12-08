@@ -74,10 +74,22 @@ new #[Layout('layouts.app')] #[Title('Students')] class extends Component
         \App\Support\BranchContext::current()->shopWideForRequest();
     }
 
+    /** The enquiry this admission is made from ("Admit student" on Enquiries); admitting wins it. */
+    public ?int $enquiryId = null;
+
     public function mount(): void
     {
         if ($family = request()->integer('family')) {
             $this->openCreate($family);
+        } elseif ($enquiry = \App\Actions\Enquiries::openFor(Auth::user()->shop, request()->query('enquiry'))) {
+            // The parent who asked: their family if they're already one (a brother or sister here), else a new one from their name and phone.
+            $this->openCreate($enquiry->customer_id);
+            $this->enquiryId = $enquiry->id;
+
+            if (! $enquiry->customer_id) {
+                $this->familyName = $enquiry->name;
+                $this->familyPhone = (string) $enquiry->phone;
+            }
         }
     }
 
@@ -89,6 +101,7 @@ new #[Layout('layouts.app')] #[Title('Students')] class extends Component
         $this->admittedOn = now('Asia/Karachi')->toDateString();
         $this->familyMode = $familyId ? 'existing' : 'new';
         $this->familyId = $familyId ? Customer::findOrFail($familyId)->id : null;
+        $this->enquiryId = null;
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'student-form');
     }
@@ -139,8 +152,11 @@ new #[Layout('layouts.app')] #[Title('Students')] class extends Component
                     throw ValidationException::withMessages(['familySearch' => 'Choose the family.']);
                 }
 
-                $student = Students::admit(Auth::user()->shop_id, $fields, $family, $this->feeOverrides, $this->oneOffs, Auth::id());
-                $message = $student->name.' admitted, no. '.$student->admission_no.'.';
+                $admit = fn () => Students::admit(Auth::user()->shop_id, $fields, $family, $this->feeOverrides, $this->oneOffs, Auth::id());
+                $enquiry = $this->enquiryId ? \App\Actions\Enquiries::openFor(Auth::user()->shop, $this->enquiryId) : null;
+                $student = $enquiry ? \App\Actions\Enquiries::convert($enquiry, \App\Enums\EnquiryOutcome::Student, $admit) : $admit();
+                $message = $student->name.' admitted, no. '.$student->admission_no.'.'.($enquiry ? ' '.$enquiry->reference().' is won.' : '');
+                $this->enquiryId = null;
             }
         } catch (ValidationException $e) {
             $this->setErrorBag($this->fieldErrors($e->errors()));
@@ -368,6 +384,9 @@ new #[Layout('layouts.app')] #[Title('Students')] class extends Component
     <x-ui.modal name="student-form" max-width="2xl">
         <form wire:submit="save" class="space-y-5 p-6">
             <h2 class="text-lg font-bold text-ink">{{ $editingId ? 'Edit student' : 'Admit a student' }}</h2>
+            @if ($enquiryId && ! $editingId)
+                <p class="text-sm text-ink-muted" data-from-enquiry="{{ $enquiryId }}">From an admission enquiry: admitting the child marks the enquiry as won.</p>
+            @endif
 
             @unless ($editingId)
                 <fieldset class="space-y-3 rounded-xl border border-line p-4">

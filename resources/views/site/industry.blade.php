@@ -21,7 +21,7 @@
     <section>
         <div class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
             <h2 class="sr-only">{{ $page['name'] }}</h2>
-            <x-site.item-grid :items="$page['items']" />
+            <x-site.item-grid :items="$page['items']" :new="$page['new'] ?? []" />
         </div>
     </section>
 
@@ -50,7 +50,7 @@
     @endif
 
     @if (! empty($page['spotlights']))
-        <x-site.spotlights :spotlights="$page['spotlights']" />
+        <x-site.spotlights :spotlights="$page['spotlights']" :new="$page['new'] ?? []" />
     @endif
 
     @if ($siblings !== [])

@@ -88,6 +88,9 @@ trait SellsServices
             $this->billAppointment((int) $id);
         } elseif (($id = request()->query('job_card')) && ctype_digit((string) $id)) {
             $this->billJobCard((int) $id);
+        } elseif (($enquiry = \App\Actions\Enquiries::openFor(auth()->user()->shop, request()->query('enquiry'))) && $enquiry->customer_id) {
+            // "Sell membership" on an enquiry: its customer is chosen; the membership sold on this bill wins it.
+            $this->customerId = (string) $enquiry->customer_id;
         } elseif (($id = request()->query('renew')) && ctype_digit((string) $id)) {
             $membership = Membership::find((int) $id);
 

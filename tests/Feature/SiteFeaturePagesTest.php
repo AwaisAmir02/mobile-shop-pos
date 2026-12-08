@@ -338,6 +338,39 @@ class SiteFeaturePagesTest extends TestCase
         $this->get('/features/online-store')->assertSee('An order page we host')->assertSee('Menus for restaurants');
     }
 
+    /**
+     * Enquiries and purchase suggestions (2026-12-08) appear only where those sub-types have them,
+     * each marked New, purchase orders' plan gate said, and the catering page's own enquiry copy untouched.
+     */
+    public function test_enquiries_and_purchase_suggestions_are_new_only_where_they_are_built(): void
+    {
+        $expected = [
+            'companies-agencies' => ['Enquiries'],
+            'manufacturers' => ['Enquiries', 'Purchase suggestions'],
+            'agencies' => ['Enquiries'],
+            'distributor' => ['Enquiries from new shops', 'Purchase suggestions'],
+            'schools-academies' => ['Admission enquiries'],
+            'food-restaurants' => ['Purchase suggestions for bakeries and caterers'],
+        ];
+
+        foreach (SiteIndustries::slugs() as $slug) {
+            $html = $this->get('/industries/'.$slug)->assertOk()->getContent();
+            $titles = $expected[$slug] ?? [];
+            $this->assertSame(count($titles), substr_count($html, 'data-new-item'), $slug);
+            foreach ($titles as $title) {
+                $this->assertMatchesRegularExpression('#>'.preg_quote(e($title), '#').'<span [^>]*data-new-item>New</span>#', $html, "$slug: $title");
+            }
+        }
+
+        // Where ordering is mentioned, so is the plan that has purchase orders.
+        $this->get('/industries/manufacturers')->assertSee('On plans that include purchase orders');
+        $this->get('/industries/food-restaurants')->assertSee('On plans that include purchase orders')->assertDontSee('Admission enquiries');
+        $this->get('/industries/schools-academies')->assertSee('admission enquiries, bulk fee vouchers', false);
+
+        // A caterer's enquiry stage is its own, described as before.
+        $this->get('/industries/catering-events')->assertSee('event enquiries, quotes with menu options per head', false)->assertDontSee('data-new-item', false);
+    }
+
     public function test_every_industry_icon_is_drawn_and_education_and_food_have_their_own(): void
     {
         $source = file_get_contents(resource_path('views/components/site/icon.blade.php'));
@@ -530,7 +563,8 @@ class SiteFeaturePagesTest extends TestCase
 
     public function test_stale_copy_is_gone_and_new_capabilities_are_described(): void
     {
-        $this->assertSame(['CRM', 'ERP'], array_column(SiteFeatures::ROADMAP, 0));
+        // CRM left the roadmap on 2026-12-08: Enquiries is built (industry and pricing pages).
+        $this->assertSame(['ERP'], array_column(SiteFeatures::ROADMAP, 0));
         foreach (['/', '/pricing', '/features'] as $path) {
             $this->get($path)->assertDontSee('HR management');
         }
@@ -552,6 +586,48 @@ class SiteFeaturePagesTest extends TestCase
         }
 
         $this->get('/features/udhaar')->assertDontSee('no payment links')->assertSee('links to the customer’s own account page');
+    }
+
+    public function test_pricing_lists_enquiries_and_purchase_suggestions_only_for_the_types_that_have_them(): void
+    {
+        // Both come with the business type (BusinessCategory::sharedTools()), not the plan:
+        // listed with the group's tools, never as an add-on or a plan feature.
+        $lines = [
+            'wholesale' => ['Purchase suggestions from low stock and booked orders for wholesalers, traders &amp; distributors', 'Enquiries from new shops, added to a route when they say yes, for distributors'],
+            'education' => ['Admission enquiries with follow-ups for schools, colleges &amp; academies'],
+            'food' => ['Purchase suggestions from low stock and confirmed catering events for bakeries &amp; caterers'],
+            'company' => ['Enquiries with follow-ups that become quotations, for every company', 'Purchase suggestions from low stock and open work orders for manufacturers'],
+        ];
+
+        foreach ($lines as $group => $expected) {
+            $html = $this->get('/pricing/'.$group)->assertOk()->getContent();
+            foreach ($expected as $line) {
+                // Once in "Included in every plan", and in the FAQ's list of this type's tools (never first, so after "; ").
+                $this->assertSame(1, substr_count($html, '<span>'.$line.'</span>'), $group.': '.$line);
+                $this->assertStringContainsString('; '.$line, $html, $group.' FAQ: '.$line);
+            }
+            $this->assertDoesNotMatchRegularExpression('/(enquir|purchase suggestion)[^<]{0,80}add-on/i', $html, $group);
+        }
+
+        foreach (['retail', 'online', 'services'] as $group) {
+            $this->get('/pricing/'.$group)->assertOk()->assertDontSee('Purchase suggestions')->assertDontSee('purchase suggestions')->assertDontSee('nquiries with follow-ups');
+        }
+
+        $this->get('/pricing')->assertOk()
+            ->assertSee('That includes enquiries with follow-ups for companies, distributors, schools, colleges and academies, and purchase suggestions for wholesalers, traders, distributors, manufacturers, bakeries and caterers', false)
+            ->assertSee('turning a suggestion into a purchase order needs a plan with purchase orders', false);
+    }
+
+    public function test_crm_is_no_longer_on_the_roadmap_and_one_planned_module_takes_the_full_width(): void
+    {
+        foreach (['/', '/features', '/pricing'] as $path) {
+            $html = $this->get($path)->assertOk()->getContent();
+            $this->assertDoesNotMatchRegularExpression('/CRM\s*<span[^>]*>Coming soon/', $html, $path);
+            $this->assertStringNotContainsString('Customer relationship management', $html, $path);
+            $this->assertMatchesRegularExpression('/ERP\s*<span[^>]*>Coming soon/', $html, $path);
+            // One planned module: a single column, not one card in a three-column grid.
+            $this->assertMatchesRegularExpression('/<ul class="mt-5 grid grid-cols-1 gap-4">\s*<li[^>]*>\s*<p[^>]*>ERP/', $html, $path);
+        }
     }
 
     public function test_the_pricing_faq_says_which_plans_include_purchase_orders_and_payroll_from_plan_data(): void

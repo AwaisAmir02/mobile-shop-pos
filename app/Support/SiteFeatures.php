@@ -8,8 +8,10 @@ namespace App\Support;
  * /features/{slug} routes.
  *
  * Copy here must only describe what shops can use today. Not built, so never
- * listed as a feature: CRM or ERP modules (those appear only in ROADMAP,
- * marked coming soon). Stock per branch and transfers (Round B) are built but
+ * listed as a feature: an ERP module (it appears only in ROADMAP, marked
+ * coming soon). CRM left the roadmap on 2026-12-08: Enquiries is built for the
+ * sub-types that have it and is described on their industry and pricing pages,
+ * not as a feature page of its own. Stock per branch and transfers (Round B) are built but
  * off until an owner switches them on, so multi-branch carries a notice. Staff attendance exists
  * for service businesses (SiteIndustries), so it left the roadmap. A page with a 'notice'
  * is built but not on for everyone: the ledger is off until switched on per
@@ -30,7 +32,6 @@ class SiteFeatures
 
     /** Planned modules. Not built: shown only with a Coming soon label, never as a feature. */
     public const ROADMAP = [
-        ['CRM', 'Customer relationship management: follow-ups, leads and customer notes in one place.'],
         ['ERP', 'Wider business planning across purchasing, stock, production and finance.'],
     ];
 

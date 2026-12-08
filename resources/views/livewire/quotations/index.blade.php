@@ -48,10 +48,26 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
     public string $paidInto = 'cash';
     public string $projectName = '';
 
+    /** The enquiry this new quotation is made from ("Make quotation" on Enquiries); saving it wins the enquiry. */
+    public ?int $enquiryId = null;
+
+    public function mount(): void
+    {
+        $enquiry = \App\Actions\Enquiries::openFor(Auth::user()->shop, request()->query('enquiry'));
+
+        if ($enquiry?->customer_id) {
+            $this->openForm();
+            $this->enquiryId = $enquiry->id;
+            $this->customerId = (string) $enquiry->customer_id;
+            $this->note = mb_substr(trim($enquiry->reference().($enquiry->interest ? ': '.$enquiry->interest : '')), 0, 1000);
+        }
+    }
+
     public function openForm(?int $id = null): void
     {
         $this->resetErrorBag();
         $this->editingId = $id;
+        $this->enquiryId = null;
 
         if ($id === null) {
             $this->reset('customerId', 'validUntil', 'discount', 'note', 'terms');
@@ -101,7 +117,7 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
     public function save(): void
     {
         try {
-            $quotation = Quotations::save(
+            $make = fn () => Quotations::save(
                 $this->editingId ? Quotation::findOrFail($this->editingId) : null,
                 Auth::user()->shop_id,
                 (int) $this->customerId,
@@ -114,6 +130,8 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
                 $this->terms,
                 Auth::id(),
             );
+            $enquiry = $this->editingId === null && $this->enquiryId ? \App\Actions\Enquiries::openFor(Auth::user()->shop, $this->enquiryId) : null;
+            $quotation = $enquiry ? \App\Actions\Enquiries::convert($enquiry, \App\Enums\EnquiryOutcome::Quotation, $make) : $make();
         } catch (ValidationException $e) {
             $this->setErrorBag($e->errors());
 
@@ -121,7 +139,8 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
         }
 
         $this->dispatch('close-modal', name: 'quotation-form');
-        $this->toastSuccess($quotation->reference().' saved.');
+        $this->toastSuccess($quotation->reference().' saved.'.($enquiry ? ' '.$enquiry->reference().' is won.' : ''));
+        $this->enquiryId = null;
     }
 
     public function startConvert(int $id): void
@@ -247,6 +266,9 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
     <x-ui.modal name="quotation-form" max-width="2xl">
         <form wire:submit="save" class="space-y-4 p-6" data-quotation-form>
             <h2 class="text-lg font-bold text-ink">{{ $editingId ? 'Edit quotation' : 'New quotation' }}</h2>
+            @if ($enquiryId)
+                <p class="text-sm text-ink-muted" data-from-enquiry="{{ $enquiryId }}">From an enquiry: saving this quotation marks the enquiry as won.</p>
+            @endif
             <div class="grid gap-3 sm:grid-cols-2">
                 <x-ui.field label="Customer" name="customerId" for="quoteCustomer">
                     <select wire:model="customerId" id="quoteCustomer" class="block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link">

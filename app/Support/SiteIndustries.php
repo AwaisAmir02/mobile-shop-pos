@@ -157,7 +157,7 @@ class SiteIndustries
                 'eyebrow' => 'Schools, colleges & academies',
                 'title' => 'Fees in, defaulters followed up, parents informed',
                 'lead' => 'Issue a month’s fee vouchers for a class or the whole school in one action, collect from each family at the counter or online, and see who is behind — with brothers and sisters on one voucher.',
-                'description' => 'Education management software for Pakistan: bulk fee vouchers per family, defaulters, attendance with WhatsApp absence alerts, exams and report cards, and a private parent link.',
+                'description' => 'Education management software for Pakistan: admission enquiries, bulk fee vouchers per family, defaulters, attendance with WhatsApp absence alerts, exams and report cards, and a private parent link.',
                 'shared_title' => 'What every school, college and academy gets',
                 'items' => [
                     ['receipt', 'Fee vouchers in bulk', 'A month’s vouchers for a class or the whole school in one action, printed with a parent copy and a school copy.'],
@@ -170,7 +170,9 @@ class SiteIndustries
                     ['lock', 'Private parent link', 'Parents see fees and pay online; attendance and results open only with a code sent to their mobile.'],
                     ['id', 'ID cards & certificates', 'Student cards with a QR code, and numbered leaving and character certificates.'],
                     ['banknotes', 'Teachers on payroll', 'Teachers clock in with a PIN, QR badge or fingerprint device, and are paid through payroll on plans that include it.'],
+                    ['bell', 'Admission enquiries', 'Parents who ask about admission, with who calls them back and when; when they decide, the admission form opens with the parent already filled in.'],
                 ],
+                'new' => ['Admission enquiries'],
                 'spotlights' => [
                     ['A child’s data, kept to the minimum', 'No B-Form or CNIC numbers and no medical notes. Photos are private to your staff, teachers see only their own classes, and a student who leaves can have their details erased while the fee record stays.'],
                     ['Results that reach the family', 'Publish an exam and each family can open the result and the report card on their private link. On plans that include result alerts, the result goes to the parent on WhatsApp too.'],
@@ -203,7 +205,9 @@ class SiteIndustries
                 'spotlights' => [
                     ['The kitchen is never stopped', 'If your stock records run short of an ingredient, the bill still goes through. What was missing shows on the food-cost report, so you can fix the record or the recipe.'],
                     ['Your rates, your returns', 'Service charge and tax use the rates you set. HisabOKitab doesn’t connect to or file anything with a tax department, so keep filing your returns the way you do now.'],
+                    ['Purchase suggestions for bakeries and caterers', 'Ingredients down to their reorder level, and what confirmed catering events need for their guest count, less what’s already on order, grouped by supplier. On plans that include purchase orders, one click turns a supplier’s list into an order.'],
                 ],
+                'new' => ['Purchase suggestions for bakeries and caterers'],
                 'related' => ['pos', 'online-store', 'payroll'],
             ],
             'companies-agencies' => [
@@ -226,7 +230,9 @@ class SiteIndustries
                     ['calculator', 'Tax withheld by clients', 'A client pays less and sends a certificate for the rest; record it against the invoice and the bill is settled.'],
                     ['chart', 'Dues & statements', 'Who owes what on which invoice, and a running statement for every customer for any dates.'],
                     ['finger', 'Staff attendance', 'Staff clock in with a PIN, a QR badge or, for a factory or warehouse, a fingerprint device.'],
+                    ['bell', 'Enquiries', 'Everyone who asks for prices, with who follows them up and when; the one who says yes becomes a customer and a quotation.'],
                 ],
+                'new' => ['Enquiries'],
                 'spotlights' => [
                     ['Your rates, your returns', 'Sales tax uses the rates you set, and every invoice shows it. HisabOKitab doesn’t connect to or file anything with a tax department.'],
                     ['What your plan needs', 'Import shipments and landed cost sit with purchase orders, so they come with plans that include purchase orders. Timesheets are logged against your staff records, which live in Payroll, so they come with plans that include payroll.'],
@@ -437,7 +443,10 @@ class SiteIndustries
                     ['banknotes', 'Cheques & PDC', 'Post-dated cheques tracked until they clear; a bounce puts the balance back.'],
                     ['return', 'Purchase returns', 'Expired or damaged goods back to the company with a debit note.'],
                     ['box', 'Bonus quantity', 'Free goods on a company delivery recorded with the Stock In, spreading the cost.'],
+                    ['bell', 'Enquiries from new shops', 'A shop on your beat that isn’t buying yet: note who follows it up and when, and when it says yes, add it to a route as a customer.'],
+                    ['cart', 'Purchase suggestions', 'What booked orders still need and what’s down to its reorder level, less what’s already on order, grouped by the company you buy it from.'],
                 ],
+                'new' => ['Enquiries from new shops', 'Purchase suggestions'],
                 'spotlights' => [
                     ['How a day runs', 'Orders are booked for each shop on a route, their stock is held, the van leaves with a load sheet, deliveries become bills with a challan, and the load sheet is settled with what came back.'],
                     ['What it doesn’t do yet', 'There’s no order-booker mobile app or van stock count yet: booked orders are entered in HisabOKitab, and each van run is a load sheet.'],
@@ -878,7 +887,10 @@ class SiteIndustries
                     ['trash', 'Rejects with reasons', 'Made 200, 6 rejected? Note why each one failed; the good 194 go into stock carrying the cost of all 200.'],
                     ['chart', 'Cost sheet & materials used', 'Each run’s materials, labour and overhead and cost per good unit, and every material used over a period.'],
                     ['truck', 'Dealer orders', 'Book a dealer’s order, deliver it from stock and bill it, with cheques tracked until they clear.'],
+                    ['bell', 'Enquiries', 'A dealer or buyer asks for prices: note who follows up and when, and turn their yes into a quotation in one step.'],
+                    ['cart', 'Purchase suggestions', 'Materials your open work orders still need, and anything down to its reorder level, less what’s on order, grouped by supplier. On plans that include purchase orders, a supplier’s list becomes an order in one click.'],
                 ],
+                'new' => ['Enquiries', 'Purchase suggestions'],
                 'spotlights' => [
                     ['One rate for labour and overhead', 'The labour and overhead rate is a fixed figure per unit that you set and change. It isn’t worked out from actual wages and bills each month.'],
                     ['Work in progress you can see', 'Every open work order shows the materials it holds and what they cost, whether they’re on your own floor or with a job worker, until the last batch is finished.'],
@@ -937,7 +949,9 @@ class SiteIndustries
                     ['clock', 'Timesheets', 'Your team logs hours against a project or one of its milestones, each hour costed at that person’s rate.'],
                     ['chart', 'Project profit', 'What a project billed, less the hours that went into it and the expenses you put against it.'],
                     ['globe', 'Bills in foreign currency', 'Projects and retainers for clients abroad billed in USD, EUR, GBP, AED, CNY or SAR; payments at the day’s rate book the exchange gain or loss.'],
+                    ['bell', 'Enquiries', 'Every lead with who follows it up and when, the ones due today counted on your menu; when they say yes, the quotation is made from it.'],
                 ],
+                'new' => ['Enquiries'],
                 'spotlights' => [
                     ['Hours for cost, not for billing', 'Timesheets show what each project cost you in time. Invoices still go by milestone or retainer; billing by the hour isn’t built. Timesheets use your staff records from Payroll, so they come with plans that include payroll.'],
                 ],

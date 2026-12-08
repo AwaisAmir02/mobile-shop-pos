@@ -50,6 +50,8 @@ class SitePricing
                 'Trade prices, credit limits & dues aging for wholesalers',
                 'Cheques & PDC, purchase returns & bonus stock for wholesalers',
                 'Sales orders, load sheets, routes & trade schemes for distributors',
+                'Purchase suggestions from low stock and booked orders for wholesalers, traders & distributors',
+                'Enquiries from new shops, added to a route when they say yes, for distributors',
             ],
             BusinessGroup::Online => [
                 'Delivery charges, courier payouts & RTO returns for online sellers',
@@ -64,17 +66,21 @@ class SitePricing
                 'Fee vouchers, defaulters & attendance for schools & academies',
                 'Exams, report cards, timetables & transport for schools',
                 'Batches & teacher fee share for academies',
+                'Admission enquiries with follow-ups for schools, colleges & academies',
             ],
             BusinessGroup::Food => [
                 'Tables, kitchen tickets, recipes & your own tax rates for restaurants',
                 'Table QR ordering & bookings for restaurants',
                 'Production & cake orders for bakeries, per-head quotes for caterers',
+                'Purchase suggestions from low stock and confirmed catering events for bakeries & caterers',
             ],
             BusinessGroup::Company => [
                 'Quotations, proforma invoices & sales tax invoices for companies',
                 'Production, work orders & job work, with a cost sheet, for manufacturers',
                 'Import shipments, landed cost & foreign-currency purchases for importers (with purchase orders)',
                 'Projects billed by milestone, self-billing retainers & project profit for agencies, with timesheets on plans with payroll',
+                'Enquiries with follow-ups that become quotations, for every company',
+                'Purchase suggestions from low stock and open work orders for manufacturers',
             ],
         };
     }
@@ -100,7 +106,7 @@ class SitePricing
     /** The /pricing page's own question about plans per kind of business. */
     public static function perTypeFaq(): array
     {
-        return ['Do prices depend on my kind of business?', 'Choose your kind of business to see its plans. Each plan lists the features that kind of business uses, and the tools for your business come with every plan: no separate charge for them.'];
+        return ['Do prices depend on my kind of business?', 'Choose your kind of business to see its plans. Each plan lists the features that kind of business uses, and the tools for your business come with every plan: no separate charge for them. That includes enquiries with follow-ups for companies, distributors, schools, colleges and academies, and purchase suggestions for wholesalers, traders, distributors, manufacturers, bakeries and caterers; turning a suggestion into a purchase order needs a plan with purchase orders.'];
     }
 
     /**

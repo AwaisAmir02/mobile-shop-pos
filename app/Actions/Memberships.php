@@ -53,6 +53,9 @@ class Memberships
         $membership->branch_id = $sale->branch_id;
         $membership->save();
 
+        // A gym that follows up enquiries: the one linked to this customer is won by it.
+        Enquiries::wonByMembership($membership);
+
         return $membership;
     }
 

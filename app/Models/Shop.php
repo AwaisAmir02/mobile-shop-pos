@@ -117,6 +117,8 @@ class Shop extends Model
         'ledger_enabled',
         // Round B: each branch sells only its own stock (App\Support\BranchStock). Off by default.
         'branch_stock_enabled',
+        // A gym or trainer's own switch for enquiries (BusinessCategory::optionalSharedTools). Off by default.
+        'enquiries_enabled',
         'whatsapp_ordering_enabled',
         'whatsapp_messaging_enabled',
         'social_enabled',
@@ -181,6 +183,7 @@ class Shop extends Model
             'payroll_notice_dismissed_at' => 'datetime',
             'ledger_enabled' => 'boolean',
             'branch_stock_enabled' => 'boolean',
+            'enquiries_enabled' => 'boolean',
             'ledger_started_at' => 'datetime',
             'ledger_ready_at' => 'datetime',
             'ledger_frozen_at' => 'datetime',
@@ -433,9 +436,15 @@ class Shop extends Model
      * trade it also runs (a factory that also imports trades like a trader).
      * Only those trades have any.
      */
-    public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool $tool): bool
+    public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\SharedTool $tool): bool
     {
         $tools = match (true) {
+            // Cross-group tools: always on for some sub-types, or switched on by the shop where its sub-type allows it.
+            $tool instanceof \App\Enums\SharedTool => array_merge(
+                $this->business_category?->sharedTools() ?? [],
+                $this->optedInSharedTools(),
+                ...array_map(fn (BusinessCategory $c) => $c->sharedTools(), $this->businessAddons()),
+            ),
             // A shop from before business categories was a mobile shop (sellsDevices), so it has a retail shop's purchase returns.
             $tool instanceof WholesaleTool => array_merge(($this->business_category ?? BusinessCategory::MobileElectronics)->wholesaleTools(), ...array_map(fn (BusinessCategory $c) => $c->wholesaleTools(), $this->businessAddons())),
             $tool instanceof \App\Enums\CompanyTool => array_merge($this->business_category?->companyTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->companyTools(), $this->businessAddons())),
@@ -446,6 +455,35 @@ class Shop extends Model
         };
 
         return in_array($tool, $tools, true);
+    }
+
+    /**
+     * The cross-group tools this shop may switch on for itself (its sub-type's
+     * or a related trade's optionalSharedTools()), whether or not it has.
+     *
+     * @return list<\App\Enums\SharedTool>
+     */
+    public function optionalSharedTools(): array
+    {
+        $tools = array_merge(
+            $this->business_category?->optionalSharedTools() ?? [],
+            ...array_map(fn (BusinessCategory $c) => $c->optionalSharedTools(), $this->businessAddons()),
+        );
+
+        return array_values(array_column(array_map(fn (\App\Enums\SharedTool $t) => ['k' => $t->value, 't' => $t], $tools), 't', 'k'));
+    }
+
+    /** @return list<\App\Enums\SharedTool> the optional tools the shop has switched on */
+    protected function optedInSharedTools(): array
+    {
+        return array_values(array_filter(
+            $this->optionalSharedTools(),
+            fn (\App\Enums\SharedTool $tool) => match ($tool) {
+                \App\Enums\SharedTool::Enquiries => (bool) $this->enquiries_enabled,
+                // Never optional: on for its sub-types only (BusinessCategory::sharedTools).
+                \App\Enums\SharedTool::PurchaseSuggestions => false,
+            },
+        ));
     }
 
     /**

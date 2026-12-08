@@ -59,6 +59,9 @@ class Product extends Model
         'whatsapp_listed',
         'archived_at',
         'details',
+        // Purchase suggestions (SharedTool::PurchaseSuggestions): reorder at or below this; who it's bought from.
+        'reorder_level',
+        'usual_vendor_id',
     ];
 
     protected $attributes = ['unit' => 'piece', 'conversion_cost' => 0];
@@ -71,6 +74,7 @@ class Product extends Model
             'conversion_cost' => 'decimal:2',
             'wholesale_price' => 'decimal:2',
             'stock_quantity' => QuantityCast::class,
+            'reorder_level' => QuantityCast::class,
             'unit' => QuantityUnit::class,
             'shelf_life_days' => 'integer',
             'warranty_months' => 'integer',
@@ -321,6 +325,12 @@ class Product extends Model
     public function stockIns(): HasMany
     {
         return $this->hasMany(StockIn::class);
+    }
+
+    /** Who it is usually bought from (purchase suggestions); null falls back to the last Stock In's vendor. */
+    public function usualVendor(): BelongsTo
+    {
+        return $this->belongsTo(Vendor::class, 'usual_vendor_id');
     }
 
     public function group(): BelongsTo

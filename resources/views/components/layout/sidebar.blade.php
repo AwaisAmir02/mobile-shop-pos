@@ -1,6 +1,10 @@
 @php
     $user = auth()->user();
     $isSuperAdmin = $user?->is_super_admin;
+    // Enquiries' follow-ups due today or earlier: counted once, only for a shop that uses them.
+    $enquiriesDue = ! $isSuperAdmin && $user?->shop?->usesTool(\App\Enums\SharedTool::Enquiries) ? \App\Models\Enquiry::query()->dueFor($user)->count() : 0;
+    // One Enquiries link, under the section each kind of business already works in.
+    $enquiryLink = fn (string $group, \App\Enums\BusinessGroup $businessGroup) => ['label' => 'Enquiries', 'route' => 'enquiries.index', 'icon' => 'chat', 'group' => $group, 'permission' => 'customers', 'tool' => \App\Enums\SharedTool::Enquiries, 'businessGroup' => $businessGroup, 'hint' => 'Asked, not bought yet', 'badge' => $enquiriesDue, 'badgeKey' => 'data-enquiries-due'];
 
     $navItems = $isSuperAdmin
         ? [
@@ -24,6 +28,8 @@
             ['label' => 'Customers', 'route' => 'customers.index', 'icon' => 'customers', 'group' => 'sell', 'permission' => 'customers'],
             ['label' => 'Udhaar', 'route' => 'udhaar.index', 'icon' => 'udhaar', 'group' => 'sell', 'permission' => 'udhaar'],
             ['label' => 'Orders', 'route' => 'sales-orders.index', 'icon' => 'truck', 'group' => 'sell', 'permission' => 'sales', 'tool' => \App\Enums\WholesaleTool::SalesOrders, 'hint' => 'Booked, loaded, delivered', 'active' => ['sales-orders.*', 'load-sheets.*']],
+            $enquiryLink('sell', \App\Enums\BusinessGroup::Wholesale),
+            $enquiryLink('sell', \App\Enums\BusinessGroup::ServiceTrades),
             ['label' => 'Routes', 'route' => 'delivery-routes.index', 'icon' => 'customers', 'group' => 'sell', 'permission' => 'customers', 'tool' => \App\Enums\WholesaleTool::Routes],
             ['label' => 'Schemes', 'route' => 'schemes.index', 'icon' => 'sparkles', 'group' => 'sell', 'permission' => 'sales', 'tool' => \App\Enums\WholesaleTool::Schemes],
             ['label' => 'Job Cards', 'route' => 'job-cards.index', 'icon' => 'wrench', 'group' => 'sell', 'permission' => 'sales', 'tool' => \App\Enums\ServiceTradeTool::JobCards, 'hint' => 'Units in for repair', 'active' => ['job-cards.*']],
@@ -32,6 +38,7 @@
             ['label' => 'Check-ins', 'route' => 'check-ins.index', 'icon' => 'identification', 'group' => 'sell', 'permission' => 'customers', 'tool' => \App\Enums\ServiceTradeTool::CheckIns, 'active' => ['check-ins.*', 'biometric-devices.*']],
             ['label' => 'Gift Vouchers', 'route' => 'gift-vouchers.index', 'icon' => 'receipt', 'group' => 'sell', 'permission' => 'sales', 'tool' => \App\Enums\ServiceTradeTool::GiftVouchers],
             ['label' => 'Broadcasts', 'route' => 'broadcasts.index', 'icon' => 'megaphone', 'group' => 'sell', 'permission' => 'customers', 'tool' => \App\Enums\ServiceTradeTool::Broadcasts, 'hint' => 'One message to many'],
+            $enquiryLink('school', \App\Enums\BusinessGroup::Education),
             ['label' => 'Students', 'route' => 'students.index', 'icon' => 'customers', 'group' => 'school', 'permission' => 'students', 'tool' => \App\Enums\EducationTool::Students, 'hint' => 'Families, classes, admissions', 'active' => ['students.*', 'classes.*', 'families.*']],
             ['label' => 'Attendance', 'route' => 'student-attendance.index', 'icon' => 'clipboard', 'group' => 'school', 'permission' => 'student-attendance', 'tool' => \App\Enums\EducationTool::StudentAttendance, 'hint' => 'Mark a class for the day'],
             ['label' => 'Fee Vouchers', 'route' => 'fee-vouchers.index', 'icon' => 'receipt', 'group' => 'school', 'permission' => ['fee-vouchers', 'fee-setup'], 'tool' => \App\Enums\EducationTool::Fees, 'hint' => 'Issue, collect, defaulters', 'active' => ['fee-vouchers.*', 'fee-setup.*']],
@@ -55,6 +62,7 @@
             ['label' => 'Food Setup', 'route' => 'food-setup.index', 'icon' => 'cog', 'group' => 'food', 'permission' => 'settings', 'tool' => \App\Enums\FoodTool::Orders, 'hint' => 'Tax, service charge, tables'],
             ['label' => 'Staff Attendance', 'route' => 'staff-attendance.index', 'icon' => 'briefcase', 'group' => 'food', 'permission' => 'users', 'tool' => \App\Enums\ServiceTradeTool::StaffAttendance, 'businessGroup' => \App\Enums\BusinessGroup::Food],
             // Company group P1: a factory, importer or agency; production is the bakery's screen, staff attendance the Services group's.
+            $enquiryLink('company', \App\Enums\BusinessGroup::Company),
             ['label' => 'Quotations', 'route' => 'quotations.index', 'icon' => 'clipboard', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Quotations, 'hint' => 'Quotes and proforma invoices'],
             ['label' => 'Projects', 'route' => 'projects.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Projects, 'hint' => 'Billed by milestone', 'active' => ['projects.*']],
             ['label' => 'Timesheets', 'route' => 'timesheets.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Projects, 'hint' => 'Hours on projects'],
@@ -71,6 +79,8 @@
             // writes the Stock In entries itself). 'hint' is a caption shown under the label.
             ['label' => 'Stock In', 'route' => 'stock-ins.history', 'icon' => 'stock-in', 'group' => 'stock', 'permission' => 'stock-ins', 'hint' => 'Goods that have arrived'],
             ['label' => 'Used Phone Buyback', 'route' => 'buybacks.index', 'icon' => 'phone', 'group' => 'stock', 'permission' => 'buybacks', 'hint' => 'Phones bought from customers'],
+            // What to buy next (SharedTool::PurchaseSuggestions): wholesale, bakery, caterer, manufacturer.
+            ['label' => 'Purchase Suggestions', 'route' => 'purchase-suggestions.index', 'icon' => 'cart', 'group' => 'stock', 'permission' => ['stock-ins', 'purchase-orders'], 'tool' => \App\Enums\SharedTool::PurchaseSuggestions, 'hint' => 'What to buy next, and from whom'],
             ['label' => 'Purchase Orders', 'route' => 'purchase-orders.index', 'icon' => 'clipboard', 'group' => 'stock', 'permission' => ['purchase-orders', 'receive-goods', 'vendor-invoices', 'vendor-invoices-approve'], 'hint' => 'Order first, receive later'],
             // An importer's shipments (Company group P2): only with purchase orders, which they're made from.
             ['label' => 'Shipments', 'route' => 'import-shipments.index', 'icon' => 'truck', 'group' => 'stock', 'permission' => ['purchase-orders', 'receive-goods'], 'tool' => \App\Enums\CompanyTool::Imports, 'hint' => 'LC, B/L, duty and clearing', 'active' => ['import-shipments.*']],

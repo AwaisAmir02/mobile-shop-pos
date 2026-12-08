@@ -55,6 +55,10 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     public string $unit = 'piece';
     public bool $unitLocked = false;
     public string $shelf_life_days = '';
+
+    // Purchase suggestions (SharedTool::PurchaseSuggestions): blank level = the low-stock threshold, blank vendor = the last Stock In's.
+    public string $reorder_level = '';
+    public string $usual_vendor_id = '';
     public string $warranty_months = '';
     public string $warranty_type = 'brand';
 
@@ -240,6 +244,7 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
             'wholesalePriceLabel' => $this->wholesalePriceShown() ? \App\Support\PriceTiers::label(Auth::user()->shop) : null,
             'genericNames' => $medicineFields ? Product::query()->whereNotNull('generic_name')->distinct()->orderBy('generic_name')->limit(500)->pluck('generic_name') : collect(),
             'warrantyEnabled' => (bool) Auth::user()->shop?->sellsDevices(),
+            'reorderVendors' => \App\Actions\PurchaseSuggestions::enabled(Auth::user()->shop) ? \App\Models\Vendor::query()->orderBy('name')->get(['id', 'name']) : null,
             'groupTypeOptions' => $mainCategories->reject(fn (MainCategory $category) => in_array($category->slug, ProductGroup::EXCLUDED_TYPES, true))->values(),
             'groupCategoryOptions' => $this->groupCategoryOptions($mainCategories),
             'generatedLabels' => $this->generatedLabels(),
@@ -750,6 +755,8 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
         $this->unit = $product->unit->value;
         $this->unitLocked = $product->unitIsLocked();
         $this->shelf_life_days = (string) ($product->shelf_life_days ?? '');
+        $this->reorder_level = $product->reorder_level !== null ? (string) $product->reorder_level : '';
+        $this->usual_vendor_id = (string) ($product->usual_vendor_id ?? '');
         $this->warranty_months = (string) ($product->warranty_months ?? '');
         $this->warranty_type = $product->warranty_type?->value ?? 'brand';
         $this->pack_name = (string) ($product->pack_name ?? '');
@@ -826,6 +833,11 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
 
         if (Auth::user()->shop?->expiry_tracking_enabled) {
             $product->shelf_life_days = $this->shelf_life_days !== '' ? (int) $this->shelf_life_days : null;
+        }
+
+        if (\App\Actions\PurchaseSuggestions::enabled(Auth::user()->shop)) {
+            $product->reorder_level = $this->reorder_level !== '' ? $this->reorder_level : null;
+            $product->usual_vendor_id = $this->usual_vendor_id !== '' ? (int) $this->usual_vendor_id : null;
         }
 
         if ($this->medicineFieldsShown()) {
@@ -1174,6 +1186,10 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     {
         $rules = CreateProduct::rules(auth()->user()->shop_id, $this->type, $this->editingId, $this->formUnit());
         $rules['shelf_life_days'] = ['nullable', 'integer', 'min:1', 'max:3650'];
+        $rules['reorder_level'] = $this->formUnit()->allowsDecimals()
+            ? ['nullable', 'numeric', 'decimal:0,'.\App\Support\Quantity::DECIMALS, 'min:0', 'max:'.\App\Support\Quantity::MAX]
+            : ['nullable', 'integer', 'min:0', 'max:999999999'];
+        $rules['usual_vendor_id'] = ['nullable', 'integer', Rule::exists('vendors', 'id')->where('shop_id', auth()->user()->shop_id)];
         $rules['warranty_months'] = ['nullable', 'integer', 'min:0', 'max:120'];
         $rules['pack_name'] = ['nullable', 'string', 'max:20'];
         $rules['pack_size'] = ['nullable', 'required_with:pack_name', 'integer', 'min:2', 'max:10000'];
@@ -1208,7 +1224,7 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     protected function resetForm(): void
     {
         $this->reset([
-            'editingId', 'editingHasBatches', 'unit', 'unitLocked', 'shelf_life_days', 'warranty_months', 'warranty_type', 'pack_name', 'pack_size', 'pack_price', 'outer_pack_name', 'outer_pack_size', 'outer_pack_price', 'wholesale_price', 'name', 'image', 'existingImageUrl', 'price', 'cost_price',
+            'editingId', 'editingHasBatches', 'unit', 'unitLocked', 'shelf_life_days', 'reorder_level', 'usual_vendor_id', 'warranty_months', 'warranty_type', 'pack_name', 'pack_size', 'pack_price', 'outer_pack_name', 'outer_pack_size', 'outer_pack_price', 'wholesale_price', 'name', 'image', 'existingImageUrl', 'price', 'cost_price',
             'brand', 'model', 'imei', 'category', 'barcode', 'generic_name', 'drap_reg_no', 'rx_control', 'variantLabel', 'editingVariantGroupName',
         ]);
 
@@ -1629,6 +1645,22 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
                 </div>
 
                 <div @class(['space-y-5', 'hidden' => ! $showSelling]) data-wizard-section="selling">
+                    @if ($reorderVendors !== null)
+                        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2" data-reorder-fields>
+                            <x-ui.field :label="$formUnit->allowsDecimals() ? 'Reorder Level ('.$formUnit->symbol().')' : 'Reorder Level'" name="reorder_level" for="reorder_level" help="Optional. Suggested for buying at or below this; blank uses {{ \App\Models\Product::LOW_STOCK_THRESHOLD }}, 0 only when orders need it">
+                                <x-ui.input wire:model="reorder_level" id="reorder_level" type="number" min="0" :step="$formUnit->inputStep()" />
+                            </x-ui.field>
+                            <x-ui.field label="Usual Vendor" name="usual_vendor_id" for="usual_vendor_id" help="Optional. Blank uses whoever it was last bought from">
+                                <x-ui.select wire:model="usual_vendor_id" id="usual_vendor_id">
+                                    <option value="">Last bought from</option>
+                                    @foreach ($reorderVendors as $reorderVendor)
+                                        <option value="{{ $reorderVendor->id }}">{{ $reorderVendor->name }}</option>
+                                    @endforeach
+                                </x-ui.select>
+                            </x-ui.field>
+                        </div>
+                    @endif
+
                     @if ($expiryEnabled)
                         <x-ui.field label="Shelf Life (days)" name="shelf_life_days" for="shelf_life_days" help="Optional. Pre-fills the expiry date on Stock In">
                             <x-ui.input wire:model="shelf_life_days" id="shelf_life_days" type="number" min="1" max="3650" step="1" />

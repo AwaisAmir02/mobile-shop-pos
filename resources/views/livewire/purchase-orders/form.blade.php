@@ -29,6 +29,9 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
     public array $lines = [];
     public int $nextRow = 1;
 
+    /** Opened from the purchase suggestions list (?suggested=1,2&vendor=3): filled in, not saved. */
+    public bool $fromSuggestions = false;
+
     public function mount(?int $order = null): void
     {
         abort_unless(Auth::user()->shop?->purchase_orders_enabled, 403);
@@ -37,7 +40,9 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
         $this->branchId = (string) BranchContext::current()->recordingBranchIdFor(Auth::user()->shop_id);
 
         if ($order === null) {
-            $this->addRow();
+            if (! $this->fillFromSuggestions()) {
+                $this->addRow();
+            }
 
             return;
         }
@@ -57,6 +62,43 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
         foreach ($po->lines as $line) {
             $this->lines[$this->nextRow++] = ['product_id' => (string) $line->product_id, 'quantity' => (string) $line->quantity, 'expected_cost' => (string) ($line->expected_cost ?? '')];
         }
+    }
+
+    /**
+     * A new order from the purchase suggestions list: the products asked for that are
+     * still suggested, at today's suggested quantities and last cost, for the vendor
+     * asked for (else theirs). Nothing is taken from the link but which products and
+     * vendor; the shop checks and saves it here like any order.
+     */
+    protected function fillFromSuggestions(): bool
+    {
+        $shop = Auth::user()->shop;
+        $asked = array_values(array_unique(array_filter(explode(',', (string) request()->query('suggested', '')), 'ctype_digit')));
+
+        if ($asked === [] || ! \App\Actions\PurchaseSuggestions::enabled($shop)) {
+            return false;
+        }
+
+        $suggestions = \App\Actions\PurchaseSuggestions::for($shop, array_map('intval', array_slice($asked, 0, 200)));
+
+        if ($suggestions->isEmpty()) {
+            return false;
+        }
+
+        $vendorId = (string) request()->query('vendor', '');
+        $this->vendorId = ctype_digit($vendorId) && Vendor::query()->whereKey((int) $vendorId)->exists()
+            ? $vendorId
+            : (string) ($suggestions->first()->vendor?->id ?? '');
+
+        foreach ($suggestions as $suggestion) {
+            $this->lines[$this->nextRow++] = [
+                'product_id' => (string) $suggestion->product->id,
+                'quantity' => (string) $suggestion->suggested,
+                'expected_cost' => $suggestion->cost !== null ? (string) $suggestion->cost : '',
+            ];
+        }
+
+        return $this->fromSuggestions = true;
     }
 
     public function addRow(): void
@@ -203,6 +245,9 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
         </x-ui.card>
 
         <x-ui.card title="Products" description="Each size or colour of a variant group is its own line.">
+            @if ($fromSuggestions)
+                <p class="mb-3 rounded-lg bg-surface-sunken px-3 py-2 text-sm text-ink-muted" data-from-suggestions>Filled in from Purchase Suggestions. Check the vendor, quantities and costs, then save. Once saved, these count as on order.</p>
+            @endif
             <x-ui.error :messages="$errors->get('lines')" class="mb-3" />
 
             <div class="space-y-4">

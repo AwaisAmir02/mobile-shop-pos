@@ -140,6 +140,8 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('payroll/history', 'payroll.history')->name('payroll.history')->middleware('shop.access:payroll');
         Volt::route('payroll/deduction-types', 'payroll.deduction-types')->name('payroll.deduction-types')->middleware('shop.access:payroll');
         Volt::route('payroll/run', 'payroll.run')->name('payroll.run')->middleware('shop.access:payroll-run');
+        // What to buy next (SharedTool::PurchaseSuggestions): for whoever buys stock, with or without purchase orders.
+        Volt::route('purchase-suggestions', 'purchase-suggestions.index')->name('purchase-suggestions.index')->middleware(['shop.access:stock-ins,purchase-orders', 'shop.tool:purchase_suggestions']);
         Volt::route('purchase-orders', 'purchase-orders.index')->name('purchase-orders.index')->middleware('shop.access:purchase-orders,receive-goods,vendor-invoices,vendor-invoices-approve');
         Volt::route('purchase-orders/create', 'purchase-orders.form')->name('purchase-orders.create')->middleware('shop.access:purchase-orders');
         Volt::route('purchase-orders/invoices', 'purchase-orders.invoices')->name('purchase-orders.invoices')->middleware('shop.access:vendor-invoices,vendor-invoices-approve');
@@ -290,6 +292,9 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('platform-orders', 'platform-orders.index')->name('platform-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:platforms']);
         Route::get('food-setup/tables/{table}/qr', fn (\App\Models\DiningTable $table, \App\Services\TableQrPdfService $posters) => $posters->download($table))
             ->name('food-setup.table-qr')->whereNumber('table')->middleware(['shop.access:settings', 'shop.tool:qr_ordering']);
+
+        // Enquiries (shared tool): companies, schools, distributors, and gyms or trainers that switch it on.
+        Volt::route('enquiries', 'enquiries.index')->name('enquiries.index')->middleware(['shop.access:customers', 'shop.tool:enquiries']);
 
         // Company group P1: quotations and proforma invoices (another shop's are out of scope, so 404).
         Volt::route('quotations', 'quotations.index')->name('quotations.index')->middleware(['shop.access:sales', 'shop.tool:quotations']);

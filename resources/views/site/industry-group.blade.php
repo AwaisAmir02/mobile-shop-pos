@@ -42,12 +42,12 @@
     <section class="bg-slate-50">
         <div class="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
             <x-site.section-heading eyebrow="Built in" :title="$group['shared_title']" />
-            <x-site.item-grid class="mt-14" :items="$group['items']" />
+            <x-site.item-grid class="mt-14" :items="$group['items']" :new="$group['new'] ?? []" />
         </div>
     </section>
 
     @if (! empty($group['spotlights']))
-        <x-site.spotlights :spotlights="$group['spotlights']" />
+        <x-site.spotlights :spotlights="$group['spotlights']" :new="$group['new'] ?? []" />
     @endif
 
     <x-site.related-features :slugs="$group['related']" />
