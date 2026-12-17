@@ -9,6 +9,7 @@ use App\Models\Plan;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -108,6 +109,118 @@ class PlanBusinessGroupEditorTest extends TestCase
             ->assertViewHas('formCoreLimits', fn (array $limits) => ! in_array(LimitKey::SalesPerMonth, $limits, true) && in_array(LimitKey::Products, $limits, true))
             ->assertDontSee('id="limit-sales_per_month"', false)
             ->assertSee('id="limit-products"', false);
+    }
+
+    public function test_a_food_plans_online_store_row_offers_no_usage_limit_because_none_would_be_saved(): void
+    {
+        $toggle = 'wire:model.live="limited.online_orders_per_month"';
+
+        $component = Livewire::test('admin.plans')
+            ->call('openCreate')
+            ->assertSee($toggle, false)
+            ->set('businessGroup', 'food')
+            ->assertSee(FeatureKey::OnlineStore->label())
+            ->assertDontSee($toggle, false)
+            // Food does count WhatsApp orders, so that row keeps its limit.
+            ->assertSee('wire:model.live="limited.whatsapp_orders_per_month"', false);
+
+        $component->set('businessGroup', 'online')->assertSee($toggle, false);
+    }
+
+    public function test_a_limit_switched_on_for_another_group_does_not_stop_a_plan_that_never_shows_it(): void
+    {
+        Livewire::test('admin.plans')
+            ->call('openCreate')
+            ->set('limited.online_orders_per_month', true)
+            ->set('businessGroup', 'food')
+            ->set('name', 'Kitchen')
+            ->set('price', '3000')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertArrayNotHasKey('online_orders_per_month', Plan::sole()->limits);
+
+        // Where it is on the form, it still needs its number.
+        Livewire::test('admin.plans')
+            ->call('openCreate')
+            ->set('limited.online_orders_per_month', true)
+            ->set('businessGroup', 'online')
+            ->set('name', 'Seller')
+            ->set('price', '3000')
+            ->call('save')
+            ->assertHasErrors(['limits.online_orders_per_month' => 'required']);
+    }
+
+    /**
+     * x-ui.select updates its label only when the user picks, so a dropdown we
+     * set ourselves must be a new element (a new wire:key) or it keeps the old
+     * label while the form holds another value. PHP can't see the label; this
+     * pins what makes it right.
+     */
+    protected function assertDropdowns(Testable $form, string $group, string $interval, array &$seen): void
+    {
+        $form->assertSet('businessGroup', $group)->assertSet('billingInterval', $interval);
+
+        foreach (['plan-group' => 'wire:model.live="businessGroup"', 'plan-interval' => 'wire:model="billingInterval"'] as $key => $model) {
+            $this->assertSame(1, preg_match('/<div wire:key="('.$key.'-\d+)">\s*<div\s+x-data=(?:(?!wire:key=).)*?<select x-ref="native" '.preg_quote($model, '/').'/s', $form->html(), $match), $key.' wraps its dropdown.');
+            $this->assertNotContains($match[1], $seen, 'The dropdown is rebuilt each time the form is filled.');
+            $seen[] = $match[1];
+        }
+    }
+
+    public function test_the_dropdowns_are_rebuilt_when_new_plan_is_opened_after_a_cancel_or_a_save(): void
+    {
+        $seen = [];
+        $form = Livewire::test('admin.plans')->call('openCreate');
+        $this->assertDropdowns($form, '', 'monthly', $seen);
+
+        // Cancel only closes the dialog in the browser; the next New Plan resets the form.
+        $form->set('businessGroup', 'education')->set('billingInterval', 'yearly')->call('openCreate');
+        $this->assertDropdowns($form, '', 'monthly', $seen);
+        $form->assertSet('isActive', true)->assertViewHas('formFeatures', FeatureKey::planCases());
+
+        $form->set('businessGroup', 'education')->set('billingInterval', 'yearly')->set('name', 'School')->set('price', '3500')->call('save')->assertHasNoErrors()->call('openCreate');
+        $this->assertDropdowns($form, '', 'monthly', $seen);
+        $this->assertSame(BusinessGroup::Education, Plan::sole()->business_group);
+    }
+
+    public function test_the_dropdowns_are_rebuilt_when_editing_after_a_fresh_load_and_when_new_plan_follows_an_edit(): void
+    {
+        $school = $this->plan('School', BusinessGroup::Education, ['billing_interval' => 'yearly']);
+        $seen = [];
+
+        // The first thing done on a fresh page is an Edit: the page itself drew the dropdowns on Universal and Monthly.
+        $form = Livewire::test('admin.plans');
+        $this->assertDropdowns($form, '', 'monthly', $seen);
+        $form->call('openEdit', $school->id);
+        $this->assertDropdowns($form, 'education', 'yearly', $seen);
+        $form->assertViewHas('formFeatures', BusinessGroup::Education->planFeatures());
+
+        $form->call('openCreate');
+        $this->assertDropdowns($form, '', 'monthly', $seen);
+    }
+
+    public function test_picking_a_group_does_not_rebuild_the_dropdown_under_the_user(): void
+    {
+        $form = Livewire::test('admin.plans')->call('openCreate');
+        $version = $form->get('formVersion');
+
+        $form->set('businessGroup', 'education')->assertSet('formVersion', $version);
+    }
+
+    public function test_after_editing_a_plan_with_a_fixed_group_new_plan_starts_on_universal(): void
+    {
+        $kitchen = $this->plan('Kitchen', BusinessGroup::Food, ['billing_interval' => 'yearly']);
+        $this->shopOn($kitchen);
+        $seen = [];
+
+        $form = Livewire::test('admin.plans')
+            ->call('openEdit', $kitchen->id)
+            ->assertSeeInOrder(['data-group-locked', BusinessGroup::Food->label()], false)
+            ->assertSet('billingInterval', 'yearly')
+            ->call('openCreate');
+
+        $this->assertDropdowns($form, '', 'monthly', $seen);
     }
 
     public function test_the_preview_compares_a_group_plan_only_with_its_own_groups_plans(): void

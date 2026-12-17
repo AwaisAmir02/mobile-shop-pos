@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 
@@ -19,6 +20,14 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
     use Toasts;
 
     public ?int $editingId = null;
+
+    /**
+     * Goes up each time the form is reset or filled. x-ui.select only updates
+     * its label when the user picks, so the form's dropdowns are keyed on this:
+     * they are rebuilt, with the right label, whenever we set their values.
+     */
+    #[Locked]
+    public int $formVersion = 0;
 
     /** The business group the plan is sold to; '' is a universal plan. Picked first. */
     public string $businessGroup = '';
@@ -51,6 +60,7 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
     protected function resetForm(): void
     {
         $this->resetValidation();
+        $this->formVersion++;
         $this->reset(['editingId', 'businessGroup', 'groupLocked', 'name', 'tagline', 'price', 'isFeatured', 'trialDays']);
         $this->billingInterval = PlanType::Monthly->value;
         $this->isActive = true;
@@ -75,10 +85,16 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         return $this->chosenGroup()?->planFeatures() ?? FeatureKey::planCases();
     }
 
+    /** @return array<int, LimitKey> every limit the chosen group's plans set (every limit for a universal plan) */
+    protected function formLimits(): array
+    {
+        return $this->chosenGroup()?->planLimits() ?? LimitKey::cases();
+    }
+
     /** @return array<int, LimitKey> the core-limit fields for the chosen group */
     protected function formCoreLimits(): array
     {
-        $limits = $this->chosenGroup()?->planLimits() ?? LimitKey::cases();
+        $limits = $this->formLimits();
 
         return array_values(array_filter(LimitKey::core(), fn (LimitKey $key) => in_array($key, $limits, true)));
     }
@@ -192,7 +208,8 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
             'price' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'billingInterval' => ['required', Rule::enum(PlanType::class)],
             'trialDays' => ['required', 'integer', 'min:0', 'max:365'],
-            ...collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => ['limits.'.$key->value => [
+            // Only the limits on the form: one left over from another group isn't shown or saved, so it can't stop the save.
+            ...collect($this->formLimits())->mapWithKeys(fn (LimitKey $key) => ['limits.'.$key->value => [
                 ($this->limited[$key->value] ?? false) ? 'required' : 'nullable', 'integer', 'min:'.$key->minimum(), 'max:100000000',
             ]])->all(),
             'featureFlags.*' => ['boolean'],
@@ -303,6 +320,7 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
             'sections' => $sections,
             'formFeatures' => $this->formFeatures(),
             'formCoreLimits' => $this->formCoreLimits(),
+            'formLimits' => $this->formLimits(),
             'preview' => $this->previewLines(),
         ];
     }
@@ -398,12 +416,14 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                     @if ($groupLocked)
                         <p id="planBusinessGroup" class="py-2.5 text-sm font-medium text-ink" data-group-locked>{{ BusinessGroup::tryFrom($businessGroup)?->label() ?? 'Universal (every business type)' }}</p>
                     @else
-                        <x-ui.select wire:model.live="businessGroup" id="planBusinessGroup">
-                            <option value="">Universal (every business type)</option>
-                            @foreach (BusinessGroup::cases() as $group)
-                                <option value="{{ $group->value }}">{{ $group->label() }}</option>
-                            @endforeach
-                        </x-ui.select>
+                        <div wire:key="plan-group-{{ $formVersion }}">
+                            <x-ui.select wire:model.live="businessGroup" id="planBusinessGroup">
+                                <option value="">Universal (every business type)</option>
+                                @foreach (BusinessGroup::cases() as $group)
+                                    <option value="{{ $group->value }}">{{ $group->label() }}</option>
+                                @endforeach
+                            </x-ui.select>
+                        </div>
                     @endif
                 </x-ui.field>
 
@@ -418,11 +438,13 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                         <x-ui.input wire:model="price" id="planPrice" type="number" min="0" step="0.01" />
                     </x-ui.field>
                     <x-ui.field label="Billed" name="billingInterval" for="planInterval">
-                        <x-ui.select wire:model="billingInterval" id="planInterval">
-                            @foreach (PlanType::cases() as $interval)
-                                <option value="{{ $interval->value }}">{{ $interval->label() }}</option>
-                            @endforeach
-                        </x-ui.select>
+                        <div wire:key="plan-interval-{{ $formVersion }}">
+                            <x-ui.select wire:model="billingInterval" id="planInterval">
+                                @foreach (PlanType::cases() as $interval)
+                                    <option value="{{ $interval->value }}">{{ $interval->label() }}</option>
+                                @endforeach
+                            </x-ui.select>
+                        </div>
                     </x-ui.field>
                     <x-ui.field label="Free trial (days)" name="trialDays" for="planTrialDays" help="Full use of the plan from signup, before the first payment. 0 asks for payment straight away. Changing it affects new signups only.">
                         <x-ui.input wire:model="trialDays" id="planTrialDays" type="number" min="0" max="365" />
@@ -451,7 +473,8 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                     <p class="text-xs text-ink-faint">Ticked features are switched on for every shop on the plan; you can still override a single shop from its page. A usage limit counts whether or not its feature is ticked.</p>
                     <div class="mt-3 divide-y divide-line">
                         @foreach ($formFeatures as $featureKey)
-                            @php $pairedLimit = $featureKey->limit(); @endphp
+                            {{-- A limit this group never counts (a food business's online orders) isn't offered: it wouldn't be saved. --}}
+                            @php $pairedLimit = in_array($featureKey->limit(), $formLimits, true) ? $featureKey->limit() : null; @endphp
                             <div class="py-2.5" wire:key="plan-feature-{{ $featureKey->value }}">
                                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                                     <x-ui.checkbox wire:model.live="featureFlags.{{ $featureKey->value }}" :label="$featureKey->label()" />
