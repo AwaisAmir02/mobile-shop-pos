@@ -98,9 +98,9 @@ class SiteFeaturePagesTest extends TestCase
 
     public function test_every_business_group_and_business_type_has_its_page(): void
     {
-        $this->assertSame(['retail-shops', 'wholesale-distribution', 'online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants', 'companies-agencies'], SiteIndustries::groupSlugs());
+        $this->assertSame(['retail-shops', 'wholesale-distribution', 'online-sellers', 'salon-gym-fitness', 'repair-service-centres', 'schools-academies', 'food-restaurants', 'companies-agencies'], SiteIndustries::groupSlugs());
         $this->assertSame(
-            ['mobile-shop', 'pharmacy', 'kiryana-store', 'clothing-shoes', 'wholesaler', 'trader', 'distributor', 'social-seller', 'daraz-seller', 'online-brand', 'repair-workshop', 'salon', 'spa', 'gym', 'personal-training', 'school', 'college', 'academy', 'restaurants', 'home-kitchens', 'bakeries-sweets', 'catering-events', 'manufacturers', 'importers-trading', 'agencies'],
+            ['mobile-shop', 'pharmacy', 'kiryana-store', 'clothing-shoes', 'wholesaler', 'trader', 'distributor', 'social-seller', 'daraz-seller', 'online-brand', 'salon', 'spa', 'gym', 'personal-training', 'repair-workshop', 'school', 'college', 'academy', 'restaurants', 'home-kitchens', 'bakeries-sweets', 'catering-events', 'manufacturers', 'importers-trading', 'agencies'],
             SiteIndustries::pageSlugs(),
         );
         $this->assertSame([...SiteIndustries::groupSlugs(), ...SiteIndustries::pageSlugs()], SiteIndustries::slugs());
@@ -135,7 +135,7 @@ class SiteFeaturePagesTest extends TestCase
 
         $this->assertSame('spa', SiteIndustries::partnerOf('salon'));
         $this->assertSame('personal-training', SiteIndustries::partnerOf('gym'));
-        $this->get('/industries/service-businesses')->assertSee('Runs together with Spas')->assertSee('Runs together with Gyms');
+        $this->get('/industries/salon-gym-fitness')->assertSee('Runs together with Spas')->assertSee('Runs together with Gyms');
 
         // School ↔ Academy, and a restaurant with both of its partners on its own page and its group card.
         $this->assertSame(['academy'], SiteIndustries::partnersOf('school'));
@@ -222,7 +222,7 @@ class SiteFeaturePagesTest extends TestCase
 
         // Online, Services, Schools and Food are live (owner, 2026-12-07): no New badge and no
         // "rolling out" wording, but each keeps a plain note for the parts still untried on real accounts or hardware.
-        foreach (['online-sellers', 'service-businesses', 'schools-academies', 'food-restaurants'] as $groupSlug) {
+        foreach (['online-sellers', 'salon-gym-fitness', 'repair-service-centres', 'schools-academies', 'food-restaurants'] as $groupSlug) {
             $group = SiteIndustries::findGroup($groupSlug);
             $this->assertArrayNotHasKey('badge', $group, $groupSlug);
             $this->get('/industries/'.$groupSlug)->assertSee('role="note"', false)->assertSee($group['notice'])->assertDontSee('rolling out');
@@ -434,7 +434,7 @@ class SiteFeaturePagesTest extends TestCase
                 $urls[] = $item['url'];
             }
         }
-        $this->assertCount(32, $urls);
+        $this->assertCount(33, $urls, 'Eight groups and 25 business types.');
 
         foreach (['/', '/pricing', '/industries', '/industries/pharmacy', '/industries/online-sellers', '/features/udhaar'] as $path) {
             $html = $this->get($path)->assertOk()->getContent();
@@ -455,7 +455,7 @@ class SiteFeaturePagesTest extends TestCase
         }
 
         $activePill = '#<div class="flex items-center rounded-full transition-colors bg-brand-50 text-brand-700">\s*<a href="'.preg_quote(route('site.industries'), '#').'"#';
-        foreach (['/industries/kiryana-store', '/industries/service-businesses'] as $path) {
+        foreach (['/industries/kiryana-store', '/industries/salon-gym-fitness'] as $path) {
             $this->assertMatchesRegularExpression($activePill, $this->get($path)->getContent(), $path);
         }
         $this->assertDoesNotMatchRegularExpression($activePill, $this->get('/features/pos')->getContent());
@@ -508,54 +508,53 @@ class SiteFeaturePagesTest extends TestCase
         $this->get('/')->assertSee('Does it work for salons, gyms and workshops?')->assertSee('Can a wholesaler or distributor use it?')
             ->assertSee('Can a school or academy use it?')->assertSee('Does it work for restaurants and bakeries?')
             ->assertSee('Can a factory, importer or agency use it?')
-            ->assertSee('Seven kinds of business.')->assertDontSee('Six kinds of business.');
+            ->assertSee('Eight kinds of business.')->assertDontSee('Seven kinds of business.');
         $this->get('/about')->assertSee('workshops, salons, spas, gyms and trainers')->assertSee('restaurants, home kitchens, bakeries and caterers')->assertSee('milestone and retainer billing for agencies');
 
-        // Seven groups sit four across, then three: the mega-menu, the home cards, the features trade cards and pricing.
+        // Eight groups (2026-12-18) sit four across in two rows: the mega-menu, the home cards and the features
+        // trade cards. Pricing has no group cards any more: one page with a picker.
         $this->assertStringContainsString('grid min-h-0 grid-cols-4 gap-2', $html);
         $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-12', $whoItsFor);
-        $this->assertSame(4, substr_count($whoItsFor, 'lg:col-span-3'));
-        $this->assertSame(3, substr_count($whoItsFor, 'lg:col-span-4'));
+        $this->assertSame([8, 0], [substr_count($whoItsFor, 'lg:col-span-3'), substr_count($whoItsFor, 'lg:col-span-4')]);
         $features = str($this->get('/features')->getContent())->after('id="services"')->before('id="control"')->toString();
         $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-12', $features);
-        $this->assertSame([4, 3], [substr_count($features, 'lg:col-span-3'), substr_count($features, 'lg:col-span-4')]);
-        $pricing = $this->get('/pricing')->getContent();
-        $this->assertSame([4, 3], [substr_count($pricing, 'data-pricing-card="') > 0 ? substr_count($pricing, 'lg:col-span-3') : 0, substr_count($pricing, 'lg:col-span-4')]);
+        $this->assertSame([8, 0], [substr_count($features, 'lg:col-span-3'), substr_count($features, 'lg:col-span-4')]);
+        $this->assertStringContainsString('data-pricing-picker', $this->get('/pricing')->getContent());
     }
 
-    public function test_pricing_names_counter_services_plainly_and_lists_every_groups_tools(): void
+    public function test_pricing_names_counter_services_plainly_and_each_group_lists_only_its_own_rows(): void
     {
-        foreach (\App\Models\Plan::active()->get() as $plan) {
-            $plan->update(['feature_flags' => ['services' => true] + ($plan->feature_flags ?? [])]);
+        // Every plan belongs to one group and lists every row of that group (owner, 2026-12-18): ticked when
+        // included, crossed out when not. Another group's tools never appear in its panel.
+        $plans = [];
+        foreach (BusinessGroup::cases() as $group) {
+            $plans[$group->value] = \App\Models\Plan::create([
+                'business_group' => $group, 'name' => 'Plan '.$group->value, 'price' => 3000, 'billing_interval' => 'monthly',
+                'features' => [], 'limits' => [], 'feature_flags' => ['services' => true], 'trial_days' => 0, 'is_active' => true,
+            ]);
         }
 
-        // Pricing is per kind of business since the pricing redesign (S3, 2026-12-02): each
-        // group's page lists its own tools, and the counter services line only where it applies.
-        $this->get('/pricing/retail')->assertOk()
-            ->assertSee('Counter services (mobile shops)')
-            ->assertDontSee('Services module');
-        $this->get('/pricing/food')->assertOk()->assertDontSee('Counter services (mobile shops)')->assertDontSee('Services module');
+        $html = $this->get('/pricing')->assertOk()->getContent();
+        $panel = fn (BusinessGroup $group) => str($html)->after('data-pricing-panel="'.$group->slug().'"')->before('</section>')->toString();
 
-        $lines = [
-            'wholesale' => ['Trade prices, credit limits &amp; dues aging for wholesalers', 'Sales orders, load sheets, routes &amp; trade schemes for distributors'],
-            'online' => ['Delivery charges, courier payouts &amp; RTO returns for online sellers'],
-            'services' => ['Appointments, staff commission &amp; memberships for salons, spas &amp; gyms', 'Job cards with estimates for repair workshops'],
-            'education' => ['Fee vouchers, defaulters &amp; attendance for schools &amp; academies', 'Batches &amp; teacher fee share for academies'],
-            'food' => ['Tables, kitchen tickets, recipes &amp; your own tax rates for restaurants', 'Production &amp; cake orders for bakeries, per-head quotes for caterers'],
-        ];
+        $this->assertStringContainsString('Counter services (mobile shops)', $panel(BusinessGroup::Retail));
+        $this->assertStringNotContainsString('Services module', $html);
+        $this->assertStringNotContainsString('Counter services (mobile shops)', $panel(BusinessGroup::Food));
 
-        foreach ($lines as $group => $expected) {
-            $page = $this->get('/pricing/'.$group)->assertOk();
-            foreach ($expected as $line) {
-                $page->assertSee($line, false);
-            }
-            foreach (array_diff_key($lines, [$group => true]) as $others) {
-                $page->assertDontSee($others[0], false);
+        foreach (BusinessGroup::cases() as $group) {
+            $own = $panel($group);
+            foreach (\App\Support\PlanCatalogue::rowsFor($group) as $row) {
+                if ($row->feature() === null) {
+                    $this->assertStringContainsString(e($row->displayLabel()), $own, $group->value.': '.$row->key);
+                }
             }
         }
 
-        $this->get('/pricing/services')->assertSee('the tools for your kind of business: appointments, staff commission &amp; memberships for salons', false);
-        $this->get('/pricing')->assertDontSee('Is there a separate plan for wholesalers, online sellers, salons, schools or restaurants?');
+        // Rows only some sub-types use say who they are for.
+        $this->assertStringContainsString('Purchase suggestions (for bakeries and caterers)', $panel(BusinessGroup::Food));
+        $this->assertStringContainsString('Job cards', $panel(BusinessGroup::RepairCentres));
+        $this->assertStringNotContainsString('Job cards', $panel(BusinessGroup::SalonFitness));
+        $this->assertStringNotContainsString('Appointments', $panel(BusinessGroup::RepairCentres));
 
         // The rename is site copy only: the plan data keeps its own label.
         $this->assertSame('Services module', \App\Enums\FeatureKey::Services->label());
@@ -588,34 +587,29 @@ class SiteFeaturePagesTest extends TestCase
         $this->get('/features/udhaar')->assertDontSee('no payment links')->assertSee('links to the customer’s own account page');
     }
 
-    public function test_pricing_lists_enquiries_and_purchase_suggestions_only_for_the_types_that_have_them(): void
+    public function test_pricing_lists_enquiries_and_purchase_suggestions_only_for_the_groups_that_sell_them(): void
     {
-        // Both come with the business type (BusinessCategory::sharedTools()), not the plan:
-        // listed with the group's tools, never as an add-on or a plan feature.
-        $lines = [
-            'wholesale' => ['Purchase suggestions from low stock and booked orders for wholesalers, traders &amp; distributors', 'Enquiries from new shops, added to a route when they say yes, for distributors'],
-            'education' => ['Admission enquiries with follow-ups for schools, colleges &amp; academies'],
-            'food' => ['Purchase suggestions from low stock and confirmed catering events for bakeries &amp; caterers'],
-            'company' => ['Enquiries with follow-ups that become quotations, for every company', 'Purchase suggestions from low stock and open work orders for manufacturers'],
-        ];
-
-        foreach ($lines as $group => $expected) {
-            $html = $this->get('/pricing/'.$group)->assertOk()->getContent();
-            foreach ($expected as $line) {
-                // Once in "Included in every plan", and in the FAQ's list of this type's tools (never first, so after "; ").
-                $this->assertSame(1, substr_count($html, '<span>'.$line.'</span>'), $group.': '.$line);
-                $this->assertStringContainsString('; '.$line, $html, $group.' FAQ: '.$line);
-            }
-            $this->assertDoesNotMatchRegularExpression('/(enquir|purchase suggestion)[^<]{0,80}add-on/i', $html, $group);
+        // Plan rows since 2026-12-18 (owner): ticked or crossed out per plan, never an add-on.
+        foreach (BusinessGroup::cases() as $group) {
+            \App\Models\Plan::create([
+                'business_group' => $group, 'name' => 'Plan '.$group->value, 'price' => 3000, 'billing_interval' => 'monthly',
+                'features' => [], 'limits' => [], 'feature_flags' => ['tool:enquiries' => false], 'trial_days' => 0, 'is_active' => true,
+            ]);
         }
 
-        foreach (['retail', 'online', 'services'] as $group) {
-            $this->get('/pricing/'.$group)->assertOk()->assertDontSee('Purchase suggestions')->assertDontSee('purchase suggestions')->assertDontSee('nquiries with follow-ups');
-        }
+        $html = $this->get('/pricing')->assertOk()->getContent();
+        $panel = fn (string $slug) => str($html)->after('data-pricing-panel="'.$slug.'"')->before('</section>')->toString();
 
-        $this->get('/pricing')->assertOk()
-            ->assertSee('That includes enquiries with follow-ups for companies, distributors, schools, colleges and academies, and purchase suggestions for wholesalers, traders, distributors, manufacturers, bakeries and caterers', false)
-            ->assertSee('turning a suggestion into a purchase order needs a plan with purchase orders', false);
+        $this->assertStringContainsString('Purchase suggestions', $panel('wholesale'));
+        $this->assertStringContainsString('Not included: </span>Enquiries &amp; follow-ups (for distributors)', $panel('wholesale'));
+        $this->assertStringContainsString('Not included: </span>Enquiries &amp; follow-ups', $panel('education'));
+        $this->assertStringContainsString('Purchase suggestions (for manufacturers)', $panel('company'));
+
+        foreach (['retail', 'online', 'repair'] as $slug) {
+            $this->assertStringNotContainsString('Purchase suggestions', $panel($slug), $slug);
+            $this->assertStringNotContainsString('Enquiries', $panel($slug), $slug);
+        }
+        $this->assertDoesNotMatchRegularExpression('/(enquir|purchase suggestion)[^<]{0,80}add-on/i', $html);
     }
 
     public function test_crm_is_no_longer_on_the_roadmap_and_one_planned_module_takes_the_full_width(): void
@@ -632,7 +626,8 @@ class SiteFeaturePagesTest extends TestCase
 
     public function test_the_pricing_faq_says_which_plans_include_purchase_orders_and_payroll_from_plan_data(): void
     {
-        $plans = \App\Models\Plan::active()->ordered()->get();
+        // Retail's own plans: a plan with no group is shown nowhere (2026-12-18).
+        $plans = collect(['Starter', 'Growth', 'Commerce'])->map(fn (string $name) => $this->groupPlan($name))->sortBy('sort_order')->values();
         $this->assertGreaterThanOrEqual(2, $plans->count());
 
         foreach ($plans as $i => $plan) {

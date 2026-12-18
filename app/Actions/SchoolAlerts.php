@@ -134,7 +134,7 @@ class SchoolAlerts
             ->where('school_alerts_enabled', true)
             ->when($feature !== null, fn ($q) => $q->where($feature->column(), true))
             ->whereNotNull('business_category')
-            ->get(['id', 'business_category', 'business_addons'])
+            ->get(Shop::TOOL_COLUMNS)
             ->filter(fn (Shop $shop) => $shop->usesTool($tool))
             ->pluck('id')
             ->all();

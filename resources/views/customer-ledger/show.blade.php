@@ -82,9 +82,11 @@
                     @foreach ($school['children'] as $row)
                         <li class="px-5 py-3">
                             <span class="font-semibold text-ink">{{ $row['student']->name }}</span> <span class="text-ink-faint">· {{ $row['student']->classLabel() }}</span>
-                            <span class="mt-0.5 block text-ink-muted">This month: {{ $row['month']['present'] + $row['month']['late'] }} present, {{ $row['month']['absent'] }} absent{{ $row['month']['leave'] ? ', '.$row['month']['leave'].' on leave' : '' }}{{ $row['month']['late'] ? ' ('.$row['month']['late'].' late)' : '' }}</span>
-                            @if ($row['month']['absences'] !== [])
-                                <span class="block text-xs text-ink-faint">Absent: {{ implode(', ', $row['month']['absences']) }}</span>
+                            @if ($row['month'] !== null)
+                                <span class="mt-0.5 block text-ink-muted">This month: {{ $row['month']['present'] + $row['month']['late'] }} present, {{ $row['month']['absent'] }} absent{{ $row['month']['leave'] ? ', '.$row['month']['leave'].' on leave' : '' }}{{ $row['month']['late'] ? ' ('.$row['month']['late'].' late)' : '' }}</span>
+                                @if ($row['month']['absences'] !== [])
+                                    <span class="block text-xs text-ink-faint">Absent: {{ implode(', ', $row['month']['absences']) }}</span>
+                                @endif
                             @endif
                             @foreach ($row['results'] as $r)
                                 <span class="mt-1 flex flex-wrap items-center justify-between gap-2 text-ink-muted" data-parent-result>

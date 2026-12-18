@@ -45,6 +45,12 @@ class BusinessCategories
 
     public function applyDefaults(Shop $shop): void
     {
+        // Starter records come with the shop, whatever its plan's limits (PlanLimitGuard).
+        \App\Support\PlanLimitGuard::withoutChecks(fn () => $this->applyStarterDefaults($shop));
+    }
+
+    protected function applyStarterDefaults(Shop $shop): void
+    {
         $category = $shop->business_category;
 
         if ($category === null) {

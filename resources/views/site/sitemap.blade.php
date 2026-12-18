@@ -39,7 +39,7 @@
 @foreach (\App\Enums\BusinessGroup::cases() as $group)
     <url>
         <loc>{{ route('site.pricing.group', $group->slug()) }}</loc>
-        <lastmod>{{ $modified('site/pricing-group.blade.php', $layout) }}</lastmod>
+        <lastmod>{{ $modified('site/pricing.blade.php', $layout) }}</lastmod>
         <priority>0.8</priority>
     </url>
 @endforeach

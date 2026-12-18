@@ -162,12 +162,17 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
     {
         $this->validate([
             'planId' => ['nullable', Rule::exists('plans', 'id'), function ($attribute, $value, $fail) {
-                // Pricing redesign: universal plans only, or the current plan kept. A business-type plan is
-                // given with the move tool (moveShop), which keeps the price and checks open invoices.
+                // A shop with no plan gets one of its own kind of business's plans here; a shop already on a
+                // plan changes with the move tool (moveShop), which keeps the price and checks open invoices.
+                // (A plan with no group exists only in tests' billing fixtures.)
                 $plan = Plan::find($value);
 
-                if ($plan && $plan->id !== $this->shop->plan_id && ! $plan->isUniversal()) {
-                    $fail('Business-type plans are given with “Move to another plan” below, which keeps the shop’s price and checks open invoices first.');
+                if ($plan && $plan->id !== $this->shop->plan_id && $plan->business_group !== null) {
+                    if ($this->shop->plan_id !== null) {
+                        $fail('A shop already on a plan changes plan with “Move to another plan” below, which keeps the shop’s price and checks open invoices first.');
+                    } elseif ($plan->business_group !== $this->shop->businessGroup()) {
+                        $fail($plan->adminName().' is sold to another kind of business.');
+                    }
                 }
             }],
             'planType' => ['required', Rule::enum(PlanType::class)],
@@ -178,7 +183,9 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
         ], [], ['customPlanPrice' => 'custom price', ...collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => ['limitOverrides.'.$key->value => $key->label()])->all()]);
 
         $values = collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => [$key->value => (string) ($this->limitOverrides[$key->value] ?? '')]);
-        $limitOverrides = $values->reject(fn (string $value) => $value === '')->map(fn (string $value) => (int) $value)->all();
+        // Plan rows' own numbers (PlanCounters) are kept, as set on the Plan rows card.
+        $rowOverrides = array_diff_key($this->shop->limit_overrides ?? [], array_flip(array_column(LimitKey::cases(), 'value')));
+        $limitOverrides = [...$rowOverrides, ...$values->reject(fn (string $value) => $value === '')->map(fn (string $value) => (int) $value)->all()];
 
         $customPrice = $this->customPlanPrice !== '' ? round((float) $this->customPlanPrice, 2) : null;
         $priceChanged = $customPrice !== ($this->shop->custom_plan_price !== null ? round((float) $this->shop->custom_plan_price, 2) : null);
@@ -323,6 +330,10 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             return false;
         }
 
+        if ($this->planBlocks($module)) {
+            return false;
+        }
+
         $needs = $module->needsAnyOf();
 
         return $needs === [] || collect($needs)->contains(fn (FeatureKey $feature) => (bool) $this->shop->{$feature->column()});
@@ -340,7 +351,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
         $module = ShopModule::from($module);
 
         if (! $this->moduleAvailable($module)) {
-            $this->toastError($module->label().': '.lcfirst($module->needsLabel()).' first.');
+            $this->toastError($module->label().': '.lcfirst((string) $this->moduleNeeds($module)).($this->planBlocks($module) ? '.' : ' first.'));
 
             return;
         }
@@ -403,6 +414,57 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
         }
     }
 
+    /** A Retail counter module the shop's plan leaves out: it's switched on the Plan rows card instead. */
+    public function planBlocks(ShopModule $module): bool
+    {
+        return in_array($module, \App\Support\PlanCatalogue::RETAIL_MODULES, true)
+            && ! $this->shop->planAllowsRow(\App\Support\PlanCatalogue::moduleKey($module));
+    }
+
+    public function moduleNeeds(ShopModule $module): ?string
+    {
+        return $this->planBlocks($module) ? 'Not in its plan: turn it on for this shop under Plan rows' : $module->needsLabel();
+    }
+
+    /** HisabOKitab's switch for one tool or module row of the shop's plan: 'plan', 'on' or 'off'. */
+    public function setRowOverride(string $key, string $value): void
+    {
+        $row = $this->shop->plan?->business_group ? \App\Support\PlanCatalogue::row($this->shop->plan->business_group, $key) : null;
+        abort_if($row === null || $row->feature() !== null || ! in_array($value, ['plan', 'on', 'off'], true), 404);
+
+        app(Entitlements::class)->setRowOverride($this->shop, $key, $value === 'plan' ? null : $value === 'on');
+        $this->shop->refresh();
+
+        $this->toastSuccess($row->label.($value === 'plan' ? ' now follows the plan.' : ' is now '.$value.' for this shop.'));
+    }
+
+    /** HisabOKitab's own number for one countable row of the shop's plan; blank follows the plan. */
+    public function setRowLimit(string $key, string $value): void
+    {
+        $row = $this->shop->plan?->business_group ? \App\Support\PlanCatalogue::row($this->shop->plan->business_group, $key) : null;
+        abort_if($row === null || $row->limitKey !== null || ! $row->countable(), 404);
+
+        $value = trim($value);
+
+        if ($value !== '' && (! ctype_digit($value) || (int) $value > 100000000)) {
+            $this->toastError('Enter a whole number, or leave it blank to follow the plan.');
+
+            return;
+        }
+
+        $overrides = $this->shop->limit_overrides ?? [];
+
+        if ($value === '') {
+            unset($overrides[$key]);
+        } else {
+            $overrides[$key] = (int) $value;
+        }
+
+        $this->shop->update(['limit_overrides' => $overrides === [] ? null : $overrides]);
+        app(Entitlements::class)->forgetMeters($this->shop);
+        $this->toastSuccess($value === '' ? $row->label.' now follows the plan’s limit.' : $row->label.' is limited to '.$row->amountLabel((int) $value).' for this shop.');
+    }
+
     public function usePlanDefault(string $feature): void
     {
         app(Entitlements::class)->setFeatureOverride($this->shop, FeatureKey::from($feature), null);
@@ -462,11 +524,12 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             'cycleEndsAt' => app(BillingCycle::class)->endsAt($this->shop),
             'cycleDaysLeft' => app(BillingCycle::class)->daysLeft($this->shop),
             'locked' => app(BillingCycle::class)->locked($this->shop),
-            // Universal plans, plus the current plan whatever it is (a business-type one, even another group's: D7).
-            // Moving onto a business-type plan is the move tool's job.
+            // The current plan whatever it is (even another group's: D7); with no plan yet, its own kind of
+            // business's plans. Moving a shop already on a plan is the move tool's job.
             'plans' => Plan::ordered()->get()
-                ->filter(fn (Plan $plan) => $plan->isUniversal() || $plan->id === $this->shop->plan_id)
-                ->sortBy(fn (Plan $plan) => $plan->isUniversal() ? 0 : 1)->values(),
+                ->filter(fn (Plan $plan) => $plan->id === $this->shop->plan_id
+                    || ($this->shop->plan_id === null && $plan->business_group !== null && $plan->business_group === $this->shop->businessGroup()))
+                ->values(),
             'governed' => app(Entitlements::class)->governed($this->shop),
             'moveCandidates' => $moveCandidates,
             'moveSuggestion' => $moves->suggest($this->shop),
@@ -480,6 +543,8 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             'limitsInUse' => collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => [$key->value => app(Entitlements::class)->limitInUse($this->shop, $key)])->all(),
             'meters' => app(Entitlements::class)->meters($this->shop, fresh: true),
             'shopAddons' => $this->shop->addons()->latest('id')->limit(10)->get(),
+            // The plan's tool and module rows (features have their own switches above), as this shop has them.
+            'planRows' => array_values(array_filter(app(Entitlements::class)->rows($this->shop), fn (array $state) => $state['row']->feature() === null)),
             'featureOverrides' => collect(FeatureKey::cases())
                 ->filter(fn (FeatureKey $feature) => app(Entitlements::class)->featureOverride($this->shop, $feature) !== null)
                 ->map(fn (FeatureKey $feature) => [
@@ -675,7 +740,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
 
                     <form wire:submit="saveSubscription" class="space-y-4">
                         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <x-ui.field label="Plan" name="planId" for="planId" class="sm:col-span-2" help="Universal plans. To put this shop on a business-type plan, use “Move to another plan” below.">
+                            <x-ui.field label="Plan" name="planId" for="planId" class="sm:col-span-2" help="With no plan yet, choose one of its kind of business’s plans. To change the plan of a shop already on one, use “Move to another plan” below.">
                                 {{-- Keyed so the label follows a server-side change (a move below). --}}
                                 <div wire:key="plan-select-{{ $planId }}">
                                 <x-ui.select wire:model.live="planId" id="planId">
@@ -1042,6 +1107,37 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                     </div>
                 </x-ui.card>
 
+                @if ($planRows !== [])
+                    <x-ui.card title="Plan rows" description="The tools this shop’s plan sells, as this shop has them. “Plan” follows {{ $shop->plan?->name }}; On or Off is for this shop only. A tool its trade doesn’t use stays hidden whatever this says. A number here replaces the plan’s limit; blank follows it." data-plan-rows-card>
+                        <div class="divide-y divide-line rounded-lg border border-line">
+                            @foreach ($planRows as $state)
+                                @php
+                                    // A block on purpose: the inline form would pair with a later block close in this file.
+                                    $row = $state['row'];
+                                @endphp
+                                <div class="flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between" wire:key="plan-row-{{ $row->key }}" data-shop-plan-row="{{ $row->key }}">
+                                    <div class="min-w-0">
+                                        <span @class(['text-sm font-medium', 'text-ink' => $state['on'], 'text-ink-faint line-through' => ! $state['on']])>{{ $row->displayLabel() }}</span>
+                                        @if ($state['used'] !== null)
+                                            <p class="text-xs text-ink-faint">{{ number_format($state['used']) }} used · {{ $row->amountLabel($state['limit']) }}</p>
+                                        @endif
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        @if ($row->countable() && $row->limitKey === null)
+                                            <input type="number" min="0" placeholder="Plan" value="{{ ($shop->limit_overrides ?? [])[$row->key] ?? '' }}" wire:change="setRowLimit('{{ $row->key }}', $event.target.value)" class="w-24 rounded-md border border-line bg-surface px-2 py-1 text-sm" aria-label="{{ $row->label }} limit for this shop" />
+                                        @endif
+                                        <select wire:change="setRowOverride('{{ $row->key }}', $event.target.value)" class="rounded-md border border-line bg-surface px-2 py-1 text-sm" aria-label="{{ $row->label }} for this shop">
+                                            <option value="plan" @selected($state['override'] === null)>Plan</option>
+                                            <option value="on" @selected($state['override'] === true)>On</option>
+                                            <option value="off" @selected($state['override'] === false)>Off</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </x-ui.card>
+                @endif
+
                 <x-ui.card title="Module Access" description="One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows.">
                     @if ($governed && $featureOverrides->isNotEmpty())
                         <div class="mb-6 rounded-lg bg-primary-soft/60 px-4 py-2.5 text-xs text-ink-muted">
@@ -1071,7 +1167,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                                             <div class="min-w-0">
                                                 <span class="text-sm font-medium text-ink">{{ $module->label() }}</span>
                                                 @if (! $available)
-                                                    <p class="text-xs text-ink-faint">{{ $module->needsLabel() }}</p>
+                                                    <p class="text-xs text-ink-faint">{{ $this->moduleNeeds($module) }}</p>
                                                 @endif
                                                 @if ($feature && $governed && $feature->planControlled())
                                                     <x-ui.badge class="ml-1">Plan</x-ui.badge>
@@ -1093,7 +1189,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                                                     wire:confirm="{{ $confirm }}"
                                                 @else
                                                     disabled
-                                                    title="{{ $module->needsLabel() }}"
+                                                    title="{{ $this->moduleNeeds($module) }}"
                                                 @endif
                                                 @class([
                                                     'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',

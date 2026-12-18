@@ -25,7 +25,7 @@ class BusinessCategoryTest extends TestCase
     protected function signUp(string $category): User
     {
         Mail::fake();
-        $component = Livewire::test('signup.form', ['plan' => (string) Plan::where('name', 'Growth')->value('id')]);
+        $component = Livewire::test('signup.form', ['plan' => (string) $this->groupPlan()->id]);
         $this->travel(5)->seconds();
 
         $component->set('shopName', 'Madina Store')->set('businessCategory', $category)->set('ownerName', 'Usman')
@@ -176,6 +176,7 @@ class BusinessCategoryTest extends TestCase
 
     public function test_the_google_completion_page_asks_for_the_category(): void
     {
+        $this->groupPlan();
         session([\App\Http\Controllers\Auth\SocialLoginController::PENDING_KEY => ['provider' => 'google', 'provider_user_id' => 'g-1', 'email' => 'sana@example.pk', 'name' => 'Sana']]);
 
         Livewire::test('signup.complete')->set('shopName', 'Sweet Bites')->set('phone', '0321 5556667')->call('submit')->assertHasErrors(['businessCategory']);

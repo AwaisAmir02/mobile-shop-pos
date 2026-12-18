@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Billing\Entitlements;
 use App\Services\Billing\PlanChangeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -18,9 +19,11 @@ use Tests\TestCase;
 
 /**
  * Plans sold to one business group (plans.business_group, pricing redesign
- * S1, 2026-12-02). Null is a universal plan, which every plan was before;
- * existing shops on those, and shops with no plan, must come out exactly as
- * they were however many group plans are added or edited.
+ * S1, 2026-12-02). Since 2026-12-18 every plan belongs to one group: the
+ * universal plans (null) were deleted, and null is left only on the fixture
+ * plans tests restore (TestCase::restoreLegacyPlans), which get everything.
+ * Shops on those, and shops with no plan, must come out exactly as they were
+ * however many group plans are added or edited.
  */
 class PlanBusinessGroupTest extends TestCase
 {
@@ -80,11 +83,21 @@ class PlanBusinessGroupTest extends TestCase
         ];
     }
 
-    public function test_every_plan_from_before_the_column_is_universal(): void
+    public function test_the_migration_deletes_universal_and_old_services_plans_and_leaves_their_shops_without_one(): void
     {
-        $this->assertGreaterThan(0, Plan::count());
-        $this->assertSame(0, Plan::whereNotNull('business_group')->count());
-        $this->assertTrue(Plan::all()->every->isUniversal());
+        $universal = $this->plan('Business');
+        $kitchen = $this->plan('Kitchen', BusinessGroup::Food);
+        $onUniversal = $this->shopOn($universal, 'restaurant', ['custom_plan_price' => 3100]);
+        $onKitchen = $this->shopOn($kitchen, 'restaurant', ['custom_plan_price' => 2900]);
+        $services = DB::table('plans')->insertGetId(['business_group' => 'service_trades', 'name' => 'Old services', 'price' => 1000, 'billing_interval' => 'monthly', 'features' => '[]', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+
+        (require database_path('migrations/2027_01_01_090000_remove_universal_plans.php'))->up();
+
+        $this->assertSame(0, Plan::whereNull('business_group')->count());
+        $this->assertNull(Plan::find($services));
+        $this->assertSame([$kitchen->id], Plan::pluck('id')->all());
+        $this->assertSame([null, null], [$onUniversal->fresh()->plan_id, $onUniversal->fresh()->custom_plan_price]);
+        $this->assertSame([$kitchen->id, '2900.00'], [$onKitchen->fresh()->plan_id, $onKitchen->fresh()->custom_plan_price]);
     }
 
     public function test_existing_shops_on_universal_plans_or_no_plan_are_untouched_by_group_plans_being_added_and_edited(): void
@@ -112,15 +125,17 @@ class PlanBusinessGroupTest extends TestCase
     /** @return array<string, array{BusinessGroup, list<string>}> owner's map, 2026-12-02 */
     public static function featureMap(): array
     {
-        $universal = ['whatsapp_messaging', 'social', 'ads', 'import', 'branding', 'payroll'];
+        $everyGroup = ['whatsapp_messaging', 'social', 'ads', 'import', 'branding', 'payroll'];
 
         return [
-            'retail' => [BusinessGroup::Retail, [...$universal, 'barcode', 'purchase_orders', 'whatsapp_ordering', 'online_store', 'couriers', 'services']],
-            'wholesale' => [BusinessGroup::Wholesale, [...$universal, 'barcode', 'purchase_orders', 'whatsapp_ordering']],
-            'online' => [BusinessGroup::Online, [...$universal, 'barcode', 'purchase_orders', 'whatsapp_ordering', 'online_store', 'couriers']],
-            'services' => [BusinessGroup::ServiceTrades, [...$universal, 'barcode', 'purchase_orders']],
-            'education' => [BusinessGroup::Education, [...$universal, 'result_alerts']],
-            'food' => [BusinessGroup::Food, [...$universal, 'barcode', 'purchase_orders', 'whatsapp_ordering', 'online_store', 'couriers']],
+            'retail' => [BusinessGroup::Retail, [...$everyGroup, 'barcode', 'purchase_orders', 'whatsapp_ordering', 'online_store', 'couriers', 'services']],
+            'wholesale' => [BusinessGroup::Wholesale, [...$everyGroup, 'barcode', 'purchase_orders', 'whatsapp_ordering']],
+            'online' => [BusinessGroup::Online, [...$everyGroup, 'barcode', 'purchase_orders', 'whatsapp_ordering', 'online_store', 'couriers']],
+            // Services split in two on 2026-12-18, each with the old group's features.
+            'salon-gym' => [BusinessGroup::SalonFitness, [...$everyGroup, 'barcode', 'purchase_orders']],
+            'repair' => [BusinessGroup::RepairCentres, [...$everyGroup, 'barcode', 'purchase_orders']],
+            'education' => [BusinessGroup::Education, [...$everyGroup, 'result_alerts']],
+            'food' => [BusinessGroup::Food, [...$everyGroup, 'barcode', 'purchase_orders', 'whatsapp_ordering', 'online_store', 'couriers']],
         ];
     }
 
@@ -190,19 +205,18 @@ class PlanBusinessGroupTest extends TestCase
         $this->assertTrue((bool) $school->payroll_enabled);
     }
 
-    public function test_available_plans_are_the_groups_own_active_ones_else_the_universal_ones(): void
+    public function test_available_plans_are_only_the_groups_own_active_ones(): void
     {
         Plan::query()->delete();
-        $starter = $this->plan('Starter');
-        $this->plan('Hidden universal', null, active: false);
+        $this->plan('Starter');
         $kitchen = $this->plan('Kitchen', BusinessGroup::Food);
         $this->plan('Old kitchen', BusinessGroup::Food, active: false);
         $this->plan('Draft school', BusinessGroup::Education, active: false);
 
         $this->assertSame([$kitchen->id], Plan::availableTo(BusinessGroup::Food)->modelKeys());
-        $this->assertSame([$starter->id], Plan::availableTo(BusinessGroup::Education)->modelKeys(), 'Only inactive school plans: fall back to universal.');
-        $this->assertSame([$starter->id], Plan::availableTo(BusinessGroup::Retail)->modelKeys());
-        $this->assertSame([$starter->id], Plan::availableTo(null)->modelKeys());
+        $this->assertSame([], Plan::availableTo(BusinessGroup::Education)->modelKeys(), 'Only inactive school plans: nothing on offer.');
+        $this->assertSame([], Plan::availableTo(BusinessGroup::Retail)->modelKeys(), 'A plan with no group is never offered.');
+        $this->assertSame([], Plan::availableTo(null)->modelKeys());
     }
 
     public function test_a_group_plans_pricing_lines_list_only_its_own_limits_and_features(): void
@@ -234,7 +248,7 @@ class PlanBusinessGroupTest extends TestCase
     public function test_admin_names_say_the_group_because_plan_names_repeat_across_groups(): void
     {
         $this->assertSame('Business · Schools & academies', $this->plan('Business', BusinessGroup::Education)->adminName());
-        $this->assertSame('Business · Universal', $this->plan('Business')->adminName());
+        $this->assertSame('Business · No business type', $this->plan('Business')->adminName());
     }
 
     public function test_an_owner_on_a_universal_plan_can_switch_only_to_another_universal_plan(): void

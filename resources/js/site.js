@@ -154,6 +154,22 @@ const countUp = () => {
     counters.forEach((counter) => observer.observe(counter));
 };
 
+// Pricing: one page, a panel per kind of business; the picker swaps panels and keeps the address shareable.
+const pricingPicker = () => {
+    const picker = document.querySelector('[data-pricing-picker]');
+    if (!picker) return;
+
+    picker.addEventListener('change', () => {
+        document.querySelectorAll('[data-pricing-panel]').forEach((panel) => {
+            panel.hidden = panel.dataset.pricingPanel !== picker.value;
+        });
+
+        const option = picker.selectedOptions[0];
+        if (option?.dataset.url) history.replaceState(null, '', option.dataset.url);
+        if (option?.dataset.title) document.title = option.dataset.title;
+    });
+};
+
 document.addEventListener('DOMContentLoaded', () => {
     revealOnScroll();
     mobileMenu();
@@ -161,4 +177,5 @@ document.addEventListener('DOMContentLoaded', () => {
     mobileSubmenus();
     headerShadow();
     countUp();
+    pricingPicker();
 });

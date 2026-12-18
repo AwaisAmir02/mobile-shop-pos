@@ -8,10 +8,12 @@ use App\Models\Plan;
 use Illuminate\Support\Collection;
 
 /**
- * The pricing pages' copy (pricing redesign S3, 2026-12-02): /pricing picks a
- * business type, /pricing/{group} shows that type's plans. Plans come from
- * Plan::availableTo(), so a type with no active plans of its own shows the
- * universal plans. Copy here says only what is built.
+ * The pricing page's copy (one page with a business-type dropdown, 2026-12-18;
+ * /pricing/{group} opens it on that type). Plans come from Plan::availableTo():
+ * every group sells only its own plans, so a group with no active plans shows
+ * none. What a plan includes is its own lines (Plan::pricingLines): every
+ * feature and tool of its group, the ones it leaves out struck through. Copy
+ * here says only what is built.
  */
 class SitePricing
 {
@@ -37,54 +39,6 @@ class SitePricing
         ];
     }
 
-    /** @return list<string> the tools that come with every plan for this kind of business */
-    public static function groupTools(BusinessGroup $group): array
-    {
-        return match ($group) {
-            BusinessGroup::Retail => [
-                'Repairs, SIM, loads, bills & NADRA for mobile shops',
-                'Warranty, instalments, buybacks & trade-in for mobile shops',
-                'Prescription & controlled-drug register for pharmacies',
-            ],
-            BusinessGroup::Wholesale => [
-                'Trade prices, credit limits & dues aging for wholesalers',
-                'Cheques & PDC, purchase returns & bonus stock for wholesalers',
-                'Sales orders, load sheets, routes & trade schemes for distributors',
-                'Purchase suggestions from low stock and booked orders for wholesalers, traders & distributors',
-                'Enquiries from new shops, added to a route when they say yes, for distributors',
-            ],
-            BusinessGroup::Online => [
-                'Delivery charges, courier payouts & RTO returns for online sellers',
-                'Daraz order & payout imports for online sellers',
-            ],
-            BusinessGroup::ServiceTrades => [
-                'Appointments, staff commission & memberships for salons, spas & gyms',
-                'Job cards with estimates for repair workshops',
-                'Staff attendance by PIN or QR badge for service businesses',
-            ],
-            BusinessGroup::Education => [
-                'Fee vouchers, defaulters & attendance for schools & academies',
-                'Exams, report cards, timetables & transport for schools',
-                'Batches & teacher fee share for academies',
-                'Admission enquiries with follow-ups for schools, colleges & academies',
-            ],
-            BusinessGroup::Food => [
-                'Tables, kitchen tickets, recipes & your own tax rates for restaurants',
-                'Table QR ordering & bookings for restaurants',
-                'Production & cake orders for bakeries, per-head quotes for caterers',
-                'Purchase suggestions from low stock and confirmed catering events for bakeries & caterers',
-            ],
-            BusinessGroup::Company => [
-                'Quotations, proforma invoices & sales tax invoices for companies',
-                'Production, work orders & job work, with a cost sheet, for manufacturers',
-                'Import shipments, landed cost & foreign-currency purchases for importers (with purchase orders)',
-                'Projects billed by milestone, self-billing retainers & project profit for agencies, with timesheets on plans with payroll',
-                'Enquiries with follow-ups that become quotations, for every company',
-                'Purchase suggestions from low stock and open work orders for manufacturers',
-            ],
-        };
-    }
-
     /** The cheapest plan this group can sign up to (its "From Rs …" on /pricing), or null with no plans. */
     public static function cheapestPlan(BusinessGroup $group): ?Plan
     {
@@ -106,7 +60,7 @@ class SitePricing
     /** The /pricing page's own question about plans per kind of business. */
     public static function perTypeFaq(): array
     {
-        return ['Do prices depend on my kind of business?', 'Choose your kind of business to see its plans. Each plan lists the features that kind of business uses, and the tools for your business come with every plan: no separate charge for them. That includes enquiries with follow-ups for companies, distributors, schools, colleges and academies, and purchase suggestions for wholesalers, traders, distributors, manufacturers, bakeries and caterers; turning a suggestion into a purchase order needs a plan with purchase orders.'];
+        return ['Do prices depend on my kind of business?', 'Yes. Choose your kind of business to see its own plans. Each plan lists every feature and tool that kind of business uses: the ones it includes are ticked, with any limit beside them, and the ones it doesn’t are crossed out, so you can see exactly what moving up a plan adds.'];
     }
 
     /**
@@ -119,14 +73,10 @@ class SitePricing
      */
     public static function groupFaqs(BusinessGroup $group, Collection $plans): array
     {
-        $own = $plans->isNotEmpty() && $plans->every(fn (Plan $plan) => $plan->business_group === $group);
-        $tools = lcfirst(implode('; ', array_map(fn (string $line) => rtrim($line, '.'), self::groupTools($group))));
-
         $faqs = [
-            ['Do returns, store credit and promotions cost extra?', 'No. Returns with credit notes, store credit, exchanges, promotions and pack selling are part of every plan, along with the tools for your kind of business: '.$tools.'.'],
-            ['Are these plans made for '.lcfirst($group->label()).'?', $own
-                ? 'Yes. These plans are made for '.lcfirst($group->label()).': each one lists only the features your kind of business uses, priced for it.'
-                : 'These are our standard plans, the same for every kind of business. Choose the one that fits your size; the tools for your kind of business come with it.'],
+            ['Do returns, store credit and promotions cost extra?', 'No. Returns with credit notes, store credit, exchanges, promotions and pack selling are part of every plan, whichever kind of business you run.'],
+            ['What do the crossed-out lines mean?', 'A crossed-out line is a feature or tool that plan doesn’t include. A line with “for restaurants” or “for gyms” after it is only for that kind of business; every other line is for all of them.'],
+            ['Are these plans made for '.$group->inSentence().'?', 'Yes. These plans are made for '.$group->inSentence().': each one lists only the features your kind of business uses, priced for it.'],
         ];
 
         if ($plans->isNotEmpty() && ($answer = self::addonsAnswer($group, $plans)) !== '') {

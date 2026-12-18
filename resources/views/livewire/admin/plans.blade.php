@@ -1,12 +1,13 @@
 <?php
 
 use App\Enums\BusinessGroup;
-use App\Enums\FeatureKey;
 use App\Enums\LimitKey;
 use App\Enums\PlanType;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Plan;
 use App\Services\Billing\Entitlements;
+use App\Support\PlanCatalogue;
+use App\Support\PlanRow;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -29,7 +30,7 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
     #[Locked]
     public int $formVersion = 0;
 
-    /** The business group the plan is sold to; '' is a universal plan. Picked first. */
+    /** The business group the plan is sold to (required: every plan belongs to one). Picked first. */
     public string $businessGroup = '';
 
     /** True while editing a plan that shops are on: its group can't change under them. */
@@ -42,13 +43,17 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
     public string $trialDays = '15';
     public bool $isActive = true;
     public bool $isFeatured = false;
+
+    /** Numbers by where they're kept (PlanRow::limitStorageKey, or a core LimitKey); '' is unlimited. */
     public array $limits = [];
+
+    /** Ticks by row key (PlanCatalogue): features, "tool:…" and "module:…". */
     public array $featureFlags = [];
 
     /**
-     * "Has a usage limit?" for each limit paired with a feature. Only a view
-     * of $limits: it starts on when the limit has a number, and turning it
-     * off clears the number, which saves as unlimited (null).
+     * "Has a usage limit?" for each countable row, by where its number is
+     * kept. Only a view of $limits: it starts on when the row has a number,
+     * and turning it off clears the number, which saves as unlimited (null).
      */
     public array $limited = [];
 
@@ -61,17 +66,9 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
     {
         $this->resetValidation();
         $this->formVersion++;
-        $this->reset(['editingId', 'businessGroup', 'groupLocked', 'name', 'tagline', 'price', 'isFeatured', 'trialDays']);
+        $this->reset(['editingId', 'businessGroup', 'groupLocked', 'name', 'tagline', 'price', 'isFeatured', 'trialDays', 'limits', 'featureFlags', 'limited']);
         $this->billingInterval = PlanType::Monthly->value;
         $this->isActive = true;
-        $this->limits = array_fill_keys(array_column(LimitKey::cases(), 'value'), '');
-        $this->featureFlags = array_fill_keys(array_column(FeatureKey::planCases(), 'value'), false);
-        $this->limited = $this->pairedLimits()->mapWithKeys(fn (LimitKey $key) => [$key->value => false])->all();
-    }
-
-    protected function pairedLimits()
-    {
-        return collect(FeatureKey::planCases())->map(fn (FeatureKey $feature) => $feature->limit())->filter()->values();
     }
 
     protected function chosenGroup(): ?BusinessGroup
@@ -79,16 +76,16 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         return BusinessGroup::tryFrom($this->businessGroup);
     }
 
-    /** @return array<int, FeatureKey> the feature rows for the chosen group (every plan feature for a universal plan) */
-    protected function formFeatures(): array
+    /** @return list<PlanRow> the chosen group's rows (none until one is picked) */
+    protected function formRows(): array
     {
-        return $this->chosenGroup()?->planFeatures() ?? FeatureKey::planCases();
+        return ($group = $this->chosenGroup()) === null ? [] : PlanCatalogue::rowsFor($group);
     }
 
-    /** @return array<int, LimitKey> every limit the chosen group's plans set (every limit for a universal plan) */
+    /** @return array<int, LimitKey> every limit the chosen group's plans set (none until one is picked) */
     protected function formLimits(): array
     {
-        return $this->chosenGroup()?->planLimits() ?? LimitKey::cases();
+        return $this->chosenGroup()?->planLimits() ?? [];
     }
 
     /** @return array<int, LimitKey> the core-limit fields for the chosen group */
@@ -99,10 +96,41 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         return array_values(array_filter(LimitKey::core(), fn (LimitKey $key) => in_array($key, $limits, true)));
     }
 
+    /** @return list<string> every number the form keeps: core limits, then countable rows */
+    protected function formLimitKeys(): array
+    {
+        return [
+            ...array_column($this->formCoreLimits(), 'value'),
+            ...array_map(fn (PlanRow $row) => $row->limitStorageKey(), array_filter($this->formRows(), fn (PlanRow $row) => $row->countable())),
+        ];
+    }
+
+    /** The lowest number a limit can take: a LimitKey's own minimum, else 0. */
+    protected function minimumFor(string $key): int
+    {
+        return LimitKey::tryFrom($key)?->minimum() ?? 0;
+    }
+
     /**
-     * A new group plan starts hidden: a group's first active plan replaces
-     * the universal plans on its pricing page and signup, so it is shown only
-     * once it is ready. A new universal plan starts shown, as before.
+     * The chosen group's rows as a new plan starts: tools and counter modules
+     * ticked (they came free with every plan until 2026-12-18), features
+     * unticked, every number blank. A row already on the form keeps its value.
+     */
+    protected function fillRows(): void
+    {
+        foreach ($this->formRows() as $row) {
+            $this->featureFlags[$row->key] ??= $row->feature() === null;
+        }
+
+        foreach ($this->formLimitKeys() as $key) {
+            $this->limits[$key] ??= '';
+            $this->limited[$key] ??= $this->limits[$key] !== '';
+        }
+    }
+
+    /**
+     * A new plan starts hidden: a group's pricing page and signup list its
+     * active plans, so a plan is shown only once it is ready.
      */
     public function updatedBusinessGroup(): void
     {
@@ -117,8 +145,10 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         }
 
         if ($this->editingId === null) {
-            $this->isActive = $this->businessGroup === '';
+            $this->isActive = false;
         }
+
+        $this->fillRows();
     }
 
     public function updatedLimited($value, string $key): void
@@ -153,39 +183,50 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         $this->isActive = $plan->is_active;
         $this->isFeatured = $plan->is_featured;
 
-        foreach (LimitKey::cases() as $key) {
-            $value = $plan->limits[$key->value] ?? null;
-            $this->limits[$key->value] = $value === null ? '' : (string) $value;
+        foreach ($this->formRows() as $row) {
+            // A tool row the plan doesn't mention yet is given (Plan::includesRow); a feature isn't.
+            $this->featureFlags[$row->key] = (bool) (($plan->feature_flags ?? [])[$row->key] ?? $row->feature() === null);
         }
 
-        foreach (FeatureKey::planCases() as $key) {
-            $this->featureFlags[$key->value] = (bool) ($plan->feature_flags[$key->value] ?? false);
-        }
-
-        foreach ($this->pairedLimits() as $key) {
-            $this->limited[$key->value] = $this->limits[$key->value] !== '';
+        foreach ($this->formLimitKeys() as $key) {
+            $value = ($plan->limits ?? [])[$key] ?? null;
+            $this->limits[$key] = $value === null ? '' : (string) $value;
+            $this->limited[$key] = $this->limits[$key] !== '';
         }
 
         $this->dispatch('open-modal', name: 'plan-form');
     }
 
-    /** The form as an unsaved plan, for the pricing preview. Anything not yet a valid number counts as unlimited. */
+    /** The form's numbers as the plan keeps them: anything not a valid number yet is unlimited. */
+    protected function formLimitValues(bool $strict = false): array
+    {
+        return collect($this->formLimitKeys())->mapWithKeys(fn (string $key) => [$key => match (true) {
+            ($this->limits[$key] ?? '') === '' => null,
+            $strict => (int) $this->limits[$key],
+            default => is_numeric($this->limits[$key]) ? max(0, (int) $this->limits[$key]) : null,
+        }])->all();
+    }
+
+    /** @return array<string, bool> */
+    protected function formFlagValues(): array
+    {
+        return collect($this->formRows())->mapWithKeys(fn (PlanRow $row) => [$row->key => (bool) ($this->featureFlags[$row->key] ?? false)])->all();
+    }
+
+    /** The form as an unsaved plan, for the pricing preview. */
     protected function draftPlan(): Plan
     {
         return new Plan([
             'business_group' => $this->chosenGroup(),
-            'limits' => collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => [$key->value => is_numeric($this->limits[$key->value] ?? null) ? max(0, (int) $this->limits[$key->value]) : null])->all(),
-            'feature_flags' => collect(FeatureKey::planCases())->mapWithKeys(fn (FeatureKey $key) => [$key->value => (bool) ($this->featureFlags[$key->value] ?? false)])->all(),
+            'limits' => $this->formLimitValues(),
+            'feature_flags' => $this->formFlagValues(),
         ]);
     }
 
-    /** What the pricing page will show for this plan, beside the other active plans of its group. */
+    /** What the pricing page will show for this plan: every row of its group, the unticked ones struck through. */
     protected function previewLines(): array
     {
-        $draft = $this->draftPlan();
-        $others = Plan::active()->forGroup($this->chosenGroup())->when($this->editingId, fn ($query) => $query->whereKeyNot($this->editingId))->get();
-
-        return $draft->pricingLines(Plan::offeredFeatures($others->push($draft)));
+        return $this->chosenGroup() === null ? [] : $this->draftPlan()->pricingLines();
     }
 
     public function save(): void
@@ -202,15 +243,17 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         }
 
         $this->validate([
-            'businessGroup' => ['nullable', Rule::enum(BusinessGroup::class)],
+            'businessGroup' => ['required', Rule::enum(BusinessGroup::class)],
             'name' => ['required', 'string', 'max:80'],
             'tagline' => ['nullable', 'string', 'max:160'],
             'price' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'billingInterval' => ['required', Rule::enum(PlanType::class)],
             'trialDays' => ['required', 'integer', 'min:0', 'max:365'],
-            // Only the limits on the form: one left over from another group isn't shown or saved, so it can't stop the save.
-            ...collect($this->formLimits())->mapWithKeys(fn (LimitKey $key) => ['limits.'.$key->value => [
-                ($this->limited[$key->value] ?? false) ? 'required' : 'nullable', 'integer', 'min:'.$key->minimum(), 'max:100000000',
+            // Only the numbers on the form: one left over from another group isn't shown or saved, so it can't stop the save.
+            ...collect($this->formLimitKeys())->mapWithKeys(fn (string $key) => ['limits.'.$key => [
+                // Core limits are plain fields (blank is unlimited); a row's number is asked for once "Has a usage limit?" is on.
+                ! in_array(LimitKey::tryFrom($key), LimitKey::core(), true) && ($this->limited[$key] ?? false) ? 'required' : 'nullable',
+                'integer', 'min:'.$this->minimumFor($key), 'max:100000000',
             ]])->all(),
             'featureFlags.*' => ['boolean'],
         ], ['limits.*.required' => 'Enter a limit, or turn off “Has a usage limit?”.'], ['limits.*' => 'limit', 'trialDays' => 'free trial']);
@@ -224,19 +267,19 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
             'trial_days' => (int) $this->trialDays,
             'is_active' => $this->isActive,
             'is_featured' => $this->isFeatured,
-            'limits' => collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => [$key->value => ($this->limits[$key->value] ?? '') === '' ? null : (int) $this->limits[$key->value]])->all(),
-            'feature_flags' => collect(FeatureKey::planCases())->mapWithKeys(fn (FeatureKey $key) => [$key->value => (bool) ($this->featureFlags[$key->value] ?? false)])->all(),
+            'limits' => $this->formLimitValues(strict: true),
+            'feature_flags' => $this->formFlagValues(),
         ];
 
         if ($editing) {
             $plan = $editing;
             $plan->update($data);
             app(Entitlements::class)->syncPlan($plan);
-            $this->toastSuccess('Plan updated. Shops on this plan now use the new limits and features.');
+            $this->toastSuccess('Plan updated. Shops on this plan now use the new limits, features and tools.');
         } else {
             // features: the old hand-typed pricing lines, no longer shown anywhere.
             Plan::create($data + ['features' => [], 'sort_order' => (int) Plan::forGroup($this->chosenGroup())->max('sort_order') + 1]);
-            $this->toastSuccess($this->chosenGroup() && ! $this->isActive ? 'Plan created, hidden for now. Activate it when the '.$this->chosenGroup()->label().' plans are ready.' : 'Plan created.');
+            $this->toastSuccess(! $this->isActive ? 'Plan created, hidden for now. Activate it when the '.$this->chosenGroup()->label().' plans are ready.' : 'Plan created.');
         }
 
         $this->dispatch('close-modal', name: 'plan-form');
@@ -252,14 +295,14 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         $plan->update(['is_active' => ! $plan->is_active]);
 
         $this->toastSuccess(match (true) {
-            $firstForGroup => 'Plan is now shown. '.$plan->business_group->label().' businesses now see their own plans instead of the universal ones.',
+            $firstForGroup => 'Plan is now shown. '.$plan->business_group->label().' businesses can now sign up.',
             $plan->is_active => 'Plan is now shown on the pricing page.',
-            $plan->business_group !== null && ! Plan::active()->forGroup($plan->business_group)->exists() => 'Plan hidden. '.$plan->business_group->label().' has no active plans left, so it sees the universal plans again. Shops already on it are not affected.',
+            $plan->business_group !== null && ! Plan::active()->forGroup($plan->business_group)->exists() => 'Plan hidden. '.$plan->business_group->label().' has no active plans left, so its pricing page shows none and nobody of that kind can sign up. Shops already on it are not affected.',
             default => 'Plan hidden from the pricing page. Shops already on it are not affected.',
         });
     }
 
-    /** Whether activating $plan would make it the first active plan of its group, replacing the universal plans there. */
+    /** Whether activating $plan would make it the first active plan of its group, opening signup to that kind of business. */
     public function activatesGroup(Plan $plan): bool
     {
         return $plan->business_group !== null && ! $plan->is_active && ! Plan::active()->forGroup($plan->business_group)->exists();
@@ -269,11 +312,11 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
     {
         $this->authorizeSuperAdmin();
 
-        // Plans move within their own group's list (universal plans among themselves).
+        // Plans move within their own group's list.
         $group = Plan::findOrFail($id)->business_group;
 
         DB::transaction(function () use ($id, $direction, $group) {
-            $ids = Plan::forGroup($group)->ordered()->lockForUpdate()->pluck('id')->all();
+            $ids = Plan::where('business_group', $group?->value)->ordered()->lockForUpdate()->pluck('id')->all();
             $position = array_search($id, $ids, true);
             $target = $direction === 'up' ? $position - 1 : $position + 1;
 
@@ -309,7 +352,7 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
     {
         $plans = Plan::ordered()->withCount('shops')->get();
 
-        // Universal first, then each group in signup order; a group with no plans isn't listed.
+        // Each group in signup order; a group with no plans isn't listed. (Null: tests' billing fixtures only.)
         $sections = collect([null, ...BusinessGroup::cases()])
             ->map(fn (?BusinessGroup $group) => ['group' => $group, 'plans' => $plans->filter(fn (Plan $plan) => $plan->business_group === $group)->values()])
             ->filter(fn (array $section) => $section['plans']->isNotEmpty())
@@ -318,9 +361,8 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         return [
             'plans' => $plans,
             'sections' => $sections,
-            'formFeatures' => $this->formFeatures(),
+            'formRows' => $this->formRows(),
             'formCoreLimits' => $this->formCoreLimits(),
-            'formLimits' => $this->formLimits(),
             'preview' => $this->previewLines(),
         ];
     }
@@ -331,7 +373,7 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         <x-ui.page-header>Plans</x-ui.page-header>
     </x-slot>
 
-    <x-ui.card title="Plans & pricing" description="Each business type sees its own active plans on the pricing page and at signup, in this order. A business type with no active plans of its own sees the universal plans. Deactivating a plan hides it there; shops already on it keep working.">
+    <x-ui.card title="Plans & pricing" description="Each business type sees its own active plans on the pricing page and at signup, in this order. A business type with no active plans can't sign up. Deactivating a plan hides it there; shops already on it keep working.">
         <x-slot name="actions">
             <x-ui.button size="sm" wire:click="openCreate">New Plan</x-ui.button>
         </x-slot>
@@ -341,16 +383,16 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         @else
             <div class="space-y-6">
             @foreach ($sections as $section)
-            <section wire:key="plan-section-{{ $section['group']?->value ?? 'universal' }}" data-plan-section="{{ $section['group']?->value ?? 'universal' }}">
+            <section wire:key="plan-section-{{ $section['group']?->value ?? 'none' }}" data-plan-section="{{ $section['group']?->value ?? 'none' }}">
                 <h3 class="mb-2 text-sm font-semibold text-ink">
-                    {{ $section['group']?->label() ?? 'Universal plans' }}
+                    {{ $section['group']?->label() ?? 'No business type' }}
                     <span class="font-normal text-ink-faint">
                         @if ($section['group'] === null)
-                            · shown to every business type without active plans of its own
+                            · not shown anywhere
                         @elseif ($section['plans']->contains('is_active', true))
-                            · shown to {{ $section['group']->label() }} instead of the universal plans
+                            · shown to {{ $section['group']->label() }}
                         @else
-                            · all hidden, so {{ $section['group']->label() }} still sees the universal plans
+                            · all hidden, so {{ $section['group']->label() }} can’t sign up yet
                         @endif
                     </span>
                 </h3>
@@ -381,7 +423,20 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                         <x-ui.table-cell label="Price" class="font-semibold text-ink">{{ $plan->priceLabel() }} <span class="font-normal text-ink-faint">/ {{ $plan->intervalLabel() }}</span>
                             <span class="block text-xs font-normal text-ink-faint">{{ $plan->trial_days > 0 ? $plan->trial_days.'-day free trial' : 'No free trial' }}</span>
                         </x-ui.table-cell>
-                        <x-ui.table-cell label="Features">{{ count($plan->includedFeatures()) }} of {{ count($plan->featureCases()) }}</x-ui.table-cell>
+                        <x-ui.table-cell label="Features">
+                            @php
+                                // A block on purpose: the inline form would pair with a later block close in this file.
+                                $lines = array_values(array_filter($plan->pricingLines(), fn (array $line) => $line['key'] !== null));
+                            @endphp
+                            <details data-plan-lines="{{ $plan->id }}">
+                                <summary class="cursor-pointer text-sm">{{ count(array_filter($lines, fn (array $line) => $line['included'])) }} of {{ count($lines) }}</summary>
+                                <ul class="mt-2 space-y-1 text-xs">
+                                    @foreach ($lines as $line)
+                                        <li @class(['text-ink' => $line['included'], 'text-ink-faint line-through' => ! $line['included']])>@unless ($line['included'])<span class="sr-only">Not included: </span>@endunless{{ $line['label'] }}@if ($line['included'] && $line['detail'])<span class="text-ink-faint"> · {{ $line['detail'] }}</span>@endif</li>
+                                    @endforeach
+                                </ul>
+                            </details>
+                        </x-ui.table-cell>
                         <x-ui.table-cell label="Shops">{{ $plan->shops_count }}</x-ui.table-cell>
                         <x-ui.table-cell label="Status">
                             <x-ui.badge :variant="$plan->is_active ? 'success' : 'neutral'">{{ $plan->is_active ? 'Active' : 'Inactive' }}</x-ui.badge>
@@ -390,7 +445,7 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                             <x-ui.row-actions label="Actions for {{ $plan->name }}">
                                 <x-ui.menu-item wire:click="openEdit({{ $plan->id }})">Edit</x-ui.menu-item>
                                 @if ($this->activatesGroup($plan))
-                                    <x-ui.menu-item wire:click="toggleActive({{ $plan->id }})" confirm="This is the first {{ $plan->business_group->label() }} plan to go live. From now on {{ $plan->business_group->label() }} businesses see only their own active plans on the pricing page and at signup, not the universal ones. Shops already on a plan are not affected." confirm-label="Activate">Activate</x-ui.menu-item>
+                                    <x-ui.menu-item wire:click="toggleActive({{ $plan->id }})" confirm="This is the first {{ $plan->business_group->label() }} plan to go live. From now on {{ $plan->business_group->label() }} businesses can sign up, choosing from their active plans on the pricing page. Shops already on a plan are not affected." confirm-label="Activate">Activate</x-ui.menu-item>
                                 @else
                                     <x-ui.menu-item wire:click="toggleActive({{ $plan->id }})">{{ $plan->is_active ? 'Deactivate' : 'Activate' }}</x-ui.menu-item>
                                 @endif
@@ -412,13 +467,13 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
             <h2 class="text-lg font-semibold text-ink">{{ $editingId ? 'Edit Plan' : 'New Plan' }}</h2>
 
             <div class="mt-5 space-y-5">
-                <x-ui.field label="Sold to" name="businessGroup" for="planBusinessGroup" :help="$groupLocked ? 'Shops are on this plan, so its business type is fixed. Move shops to another business type’s plan from their shop page.' : 'The kind of business this plan is for. It lists only the features that kind of business uses. Universal plans are for every kind of business without plans of its own.'">
+                <x-ui.field label="Sold to" name="businessGroup" for="planBusinessGroup" :help="$groupLocked ? 'Shops are on this plan, so its business type is fixed. Move shops to another business type’s plan from their shop page.' : 'The kind of business this plan is for. It lists only the features that kind of business uses.'">
                     @if ($groupLocked)
-                        <p id="planBusinessGroup" class="py-2.5 text-sm font-medium text-ink" data-group-locked>{{ BusinessGroup::tryFrom($businessGroup)?->label() ?? 'Universal (every business type)' }}</p>
+                        <p id="planBusinessGroup" class="py-2.5 text-sm font-medium text-ink" data-group-locked>{{ BusinessGroup::tryFrom($businessGroup)?->label() ?? 'No business type' }}</p>
                     @else
                         <div wire:key="plan-group-{{ $formVersion }}">
                             <x-ui.select wire:model.live="businessGroup" id="planBusinessGroup">
-                                <option value="">Universal (every business type)</option>
+                                <option value="">Choose a business type</option>
                                 @foreach (BusinessGroup::cases() as $group)
                                     <option value="{{ $group->value }}">{{ $group->label() }}</option>
                                 @endforeach
@@ -469,22 +524,27 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                 </div>
 
                 <div class="rounded-lg border border-line p-4">
-                    <p class="text-sm font-medium text-ink-muted">Features</p>
-                    <p class="text-xs text-ink-faint">Ticked features are switched on for every shop on the plan; you can still override a single shop from its page. A usage limit counts whether or not its feature is ticked.</p>
-                    <div class="mt-3 divide-y divide-line">
-                        @foreach ($formFeatures as $featureKey)
-                            {{-- A limit this group never counts (a food business's online orders) isn't offered: it wouldn't be saved. --}}
-                            @php $pairedLimit = in_array($featureKey->limit(), $formLimits, true) ? $featureKey->limit() : null; @endphp
-                            <div class="py-2.5" wire:key="plan-feature-{{ $featureKey->value }}">
+                    <p class="text-sm font-medium text-ink-muted">Features &amp; tools</p>
+                    <p class="text-xs text-ink-faint">Everything this kind of business can use. Ticked rows are on for every shop on the plan; an unticked one stays on the pricing page, struck through. Give a row a usage limit if you like: none is unlimited. You can still change a single shop from its page.</p>
+                    @if ($formRows === [])
+                        <p class="mt-3 text-sm text-ink-faint" data-rows-waiting>Choose who the plan is sold to first.</p>
+                    @endif
+                    <div class="mt-3 divide-y divide-line" data-plan-rows>
+                        @foreach ($formRows as $row)
+                            @php
+                                $storage = $row->countable() ? $row->limitStorageKey() : null;
+                                $fieldId = 'limit-'.str_replace(':', '-', (string) $storage);
+                            @endphp
+                            <div class="py-2.5" wire:key="plan-row-{{ $businessGroup }}-{{ $row->key }}" data-plan-row="{{ $row->key }}">
                                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                    <x-ui.checkbox wire:model.live="featureFlags.{{ $featureKey->value }}" :label="$featureKey->label()" />
-                                    @if ($pairedLimit)
+                                    <x-ui.checkbox wire:model.live="featureFlags.{{ $row->key }}" :label="$row->displayLabel()" />
+                                    @if ($storage)
                                         <div class="flex flex-wrap items-center gap-3">
-                                            <x-ui.checkbox wire:model.live="limited.{{ $pairedLimit->value }}" label="Has a usage limit?" />
-                                            @if ($limited[$pairedLimit->value] ?? false)
+                                            <x-ui.checkbox wire:model.live="limited.{{ $storage }}" label="Has a usage limit?" />
+                                            @if ($limited[$storage] ?? false)
                                                 <div class="flex items-center gap-2">
-                                                    <x-ui.input wire:model.live.debounce.400ms="limits.{{ $pairedLimit->value }}" id="limit-{{ $pairedLimit->value }}" type="number" :min="$pairedLimit->minimum()" class="w-28" aria-label="{{ $pairedLimit->label() }}" />
-                                                    <span class="text-xs text-ink-faint">{{ $pairedLimit->unit().($pairedLimit->isMonthly() ? ' a month' : '') }}</span>
+                                                    <x-ui.input wire:model.live.debounce.400ms="limits.{{ $storage }}" id="{{ $fieldId }}" type="number" min="0" class="w-28" aria-label="{{ $row->label }} limit" />
+                                                    <span class="text-xs text-ink-faint">{{ \Illuminate\Support\Str::after((string) $row->amountLabel(2), '2 ') }}</span>
                                                 </div>
                                             @else
                                                 <span class="text-xs text-ink-faint">Unlimited</span>
@@ -492,8 +552,8 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                                         </div>
                                     @endif
                                 </div>
-                                @if ($pairedLimit)
-                                    <x-ui.error :messages="$errors->get('limits.'.$pairedLimit->value)" class="mt-1" />
+                                @if ($storage)
+                                    <x-ui.error :messages="$errors->get('limits.'.$storage)" class="mt-1" />
                                 @endif
                             </div>
                         @endforeach
@@ -502,7 +562,7 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
 
                 <div class="rounded-lg border border-line bg-surface-sunken/60 p-4">
                     <p class="text-sm font-medium text-ink-muted">Pricing page preview</p>
-                    <p class="text-xs text-ink-faint">Built from the limits and features above, so there's nothing else to keep in sync. A feature no active plan includes isn't listed.</p>
+                    <p class="text-xs text-ink-faint">Built from the limits and rows above, so there's nothing else to keep in sync.</p>
                     <ul class="mt-3 space-y-2 text-sm" data-plan-preview>
                         @foreach ($preview as $line)
                             <li @class(['flex gap-2.5', 'text-ink-faint' => ! $line['included'], 'text-ink' => $line['included']])>

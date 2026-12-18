@@ -57,7 +57,14 @@ class StaffAttendance
     {
         $employee = Employee::withoutGlobalScopes()->where('shop_id', $device->shop_id)->where('attendance_pin', $pin)->first();
 
-        return $employee === null ? null : self::punch($employee, CheckInSource::Device, $at, $device) !== null;
+        if ($employee === null) {
+            return null;
+        }
+
+        // A staff PIN is never anyone else's punch: with staff attendance off its plan, it's dropped.
+        return \App\Models\Shop::find($device->shop_id)?->planAllowsRow(\App\Support\PlanCatalogue::toolKey(\App\Enums\ServiceTradeTool::StaffAttendance))
+            ? self::punch($employee, CheckInSource::Device, $at, $device) !== null
+            : false;
     }
 
     /**

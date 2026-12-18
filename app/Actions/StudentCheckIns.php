@@ -98,6 +98,11 @@ class StudentCheckIns
             return null;
         }
 
+        // A student's PIN with student attendance off its plan marks nothing, and isn't anyone else's punch.
+        if (! \App\Models\Shop::find($device->shop_id)?->planAllowsRow(\App\Support\PlanCatalogue::toolKey(\App\Enums\EducationTool::StudentAttendance))) {
+            return false;
+        }
+
         return self::mark($student, CheckInSource::Device, $at, null) !== null;
     }
 

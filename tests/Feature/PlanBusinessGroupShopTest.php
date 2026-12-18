@@ -80,70 +80,69 @@ class PlanBusinessGroupShopTest extends TestCase
         return Addon::create(['name' => $name, 'kind' => 'feature_unlock', 'feature_keys' => $features, 'price' => 1000, 'billing' => 'monthly'])->fresh();
     }
 
-    public function test_the_subscription_plan_dropdown_lists_only_universal_plans_and_the_current_one(): void
+    public function test_the_subscription_plan_dropdown_lists_the_current_plan_or_with_none_its_own_groups_plans(): void
     {
-        $universal = $this->plan('Starter');
-        $growth = $this->plan('Growth');
+        // No universal plans since 2026-12-18 (owner): a shop gets its own kind of business's plans.
         $food = $this->plan('Kitchen', BusinessGroup::Food);
-        $this->plan('Kitchen Pro', BusinessGroup::Food);
+        $pro = $this->plan('Kitchen Pro', BusinessGroup::Food);
         $school = $this->plan('Campus', BusinessGroup::Education);
 
-        // On a universal plan: universal plans only, not even its own group's (those go through the move tool).
-        $plans = Livewire::actingAs($this->admin())->test('admin.shops.show', ['shop' => $this->shopOn($universal)])->viewData('plans');
-        $this->assertSame([$universal->id, $growth->id], $plans->pluck('id')->all());
-
-        // On a group plan: that plan stays listed, after the universal ones; its group's other plans don't.
+        // On a plan: only that plan (other plans go through the move tool).
         $onFood = $this->shopOn($food);
         $plans = Livewire::actingAs($this->admin())->test('admin.shops.show', ['shop' => $onFood])->viewData('plans');
-        $this->assertSame([$universal->id, $growth->id, $food->id], $plans->pluck('id')->all());
+        $this->assertSame([$food->id], $plans->pluck('id')->all());
+
+        // With no plan yet: its own group's plans, never another group's.
+        $plans = Livewire::actingAs($this->admin())->test('admin.shops.show', ['shop' => $this->shopOn(null)])->viewData('plans');
+        $this->assertSame([$food->id, $pro->id], $plans->pluck('id')->all());
         $this->assertNotContains($school->id, $plans->pluck('id')->all());
 
         $this->actingAs($this->admin())->get(route('admin.shops.show', $onFood))
-            ->assertSee('<optgroup label="Universal">', false)
             ->assertSee('<optgroup label="Food &amp; restaurants">', false)
-            ->assertSee('To put this shop on a business-type plan, use “Move to another plan” below.');
+            ->assertDontSee('<optgroup label="Universal">', false)
+            ->assertSee('use “Move to another plan” below.');
     }
 
-    public function test_a_shop_with_no_category_is_offered_only_universal_plans(): void
+    public function test_a_shop_with_no_category_is_offered_only_its_current_plan(): void
     {
-        $universal = $this->plan('Starter');
+        $current = $this->plan('Starter');
         $this->plan('Kitchen', BusinessGroup::Food);
-        $shop = $this->shopOn($universal, null);
+        $shop = $this->shopOn($current, null);
 
         $plans = Livewire::actingAs($this->admin())->test('admin.shops.show', ['shop' => $shop])->viewData('plans');
 
-        $this->assertSame([$universal->id], $plans->pluck('id')->all());
+        $this->assertSame([$current->id], $plans->pluck('id')->all());
     }
 
-    public function test_the_subscription_form_saves_universal_plans_or_the_current_one_never_a_group_plan(): void
+    public function test_the_subscription_form_gives_a_planless_shop_its_own_groups_plan_and_never_changes_a_plan(): void
     {
-        $universal = $this->plan('Starter');
-        $growth = $this->plan('Growth');
         $food = $this->plan('Kitchen', BusinessGroup::Food);
+        $pro = $this->plan('Kitchen Pro', BusinessGroup::Food);
         $school = $this->plan('Campus', BusinessGroup::Education);
-        $shop = $this->shopOn($universal);
 
+        // With no plan: another group's plan is refused, its own group's is given.
+        $shop = $this->shopOn(null);
         $page = Livewire::actingAs($this->admin())->test('admin.shops.show', ['shop' => $shop]);
+        $page->set('planId', (string) $school->id)->call('saveSubscription')
+            ->assertHasErrors(['planId'])
+            ->assertSee('Campus · Schools &amp; academies is sold to another kind of business.', false);
+        $this->assertNull($shop->fresh()->plan_id);
+        $page->set('planId', (string) $food->id)->call('saveSubscription')->assertHasNoErrors();
+        $this->assertSame($food->id, $shop->fresh()->plan_id);
 
-        // Not its own group's plan, and not another group's: the move tool does that, with its checks.
-        foreach ([$food, $school] as $groupPlan) {
-            $page->set('planId', (string) $groupPlan->id)->call('saveSubscription')
-                ->assertHasErrors(['planId'])
-                ->assertSee('Business-type plans are given with “Move to another plan” below, which keeps the shop’s price and checks open invoices first.');
-            $this->assertSame($universal->id, $shop->fresh()->plan_id);
-        }
-
-        $page->set('planId', (string) $growth->id)->call('saveSubscription')->assertHasNoErrors();
-        $this->assertSame($growth->id, $shop->fresh()->plan_id);
-
-        // A shop already on a group plan can still save its form with that plan kept.
+        // On a plan: changing it is the move tool's job, with its checks; saving with the plan kept is fine.
         $onFood = $this->shopOn($food);
+        Livewire::actingAs($this->admin())->test('admin.shops.show', ['shop' => $onFood])
+            ->set('planId', (string) $pro->id)->call('saveSubscription')
+            ->assertHasErrors(['planId'])
+            ->assertSee('A shop already on a plan changes plan with “Move to another plan” below');
+        $this->assertSame($food->id, $onFood->fresh()->plan_id);
         Livewire::actingAs($this->admin())->test('admin.shops.show', ['shop' => $onFood])
             ->call('saveSubscription')->assertHasNoErrors();
         $this->assertSame($food->id, $onFood->fresh()->plan_id);
 
-        // The move tool's own list is unchanged: it still offers the group plan.
-        $this->assertContains($food->id, Livewire::actingAs($this->admin())->test('admin.shops.show', ['shop' => $shop->fresh()])->viewData('moveCandidates')->pluck('id')->all());
+        // The move tool's own list offers the group's other plan.
+        $this->assertContains($pro->id, Livewire::actingAs($this->admin())->test('admin.shops.show', ['shop' => $onFood->fresh()])->viewData('moveCandidates')->pluck('id')->all());
     }
 
     public function test_a_category_change_to_another_group_keeps_the_plan_and_billing_and_flags_it(): void

@@ -9,9 +9,8 @@ use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 
 /**
- * Shops worth moving to a business-type plan (pricing redesign S5): on a
- * universal plan while their kind of business has plans on sale, or on
- * another kind of business's plan (D7). Read only; each shop is moved from
+ * Shops worth moving to their own kind of business's plan (pricing
+ * redesign S5): on another kind of business's plan (D7). Read only; each shop is moved from
  * its own page, one at a time, after looking at the comparison there.
  */
 new #[Layout('layouts.app')] #[Title('Plan Moves')] class extends Component

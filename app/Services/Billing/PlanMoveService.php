@@ -16,9 +16,10 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * HisabOKitab moving one shop onto another plan, usually from a universal
- * plan onto its kind of business's own (pricing redesign S5, owner decision
- * D5, 2026-12-02). Always one shop, always confirmed by an admin; nothing
+ * HisabOKitab moving one shop onto another plan of its kind of business,
+ * or onto its own kind's plans from another's after its business type
+ * changed (pricing redesign S5, owner decision D5, 2026-12-02; every plan
+ * belongs to one group since 2026-12-18). Always one shop, always confirmed by an admin; nothing
  * here runs in bulk or by itself.
  *
  * The move switches plan, features and limits at once. No invoice is made
@@ -37,7 +38,7 @@ class PlanMoveService
 
     /**
      * Plans the shop can be moved to: those sold to its kind of business,
-     * then the universal ones, on its billing interval. Hidden plans too
+     * on its billing interval. Hidden plans too
      * (a group's plans can be tried on a shop before they go on sale).
      *
      * @return Collection<int, Plan>
@@ -50,20 +51,21 @@ class PlanMoveService
 
         $group = $shop->businessGroup();
 
+        if ($group === null) {
+            return collect();
+        }
+
         return Plan::query()
-            ->where(fn ($query) => $query->whereNull('business_group')->when($group, fn ($q) => $q->orWhere('business_group', $group->value)))
+            ->forGroup($group)
             ->where('billing_interval', $shop->plan_type?->value)
             ->whereKeyNot($shop->plan_id)
             ->ordered()
-            ->get()
-            ->sortBy(fn (Plan $plan) => $plan->business_group === null ? 1 : 0)
-            ->values();
+            ->get();
     }
 
     /**
      * Why this shop is worth a look, or null: it's on another kind of
-     * business's plan (D7), or on a universal plan while its own kind of
-     * business has plans on sale.
+     * business's plan (D7).
      */
     public function reason(Shop $shop): ?string
     {
@@ -71,34 +73,18 @@ class PlanMoveService
             return null;
         }
 
-        if (! $shop->planFitsBusiness()) {
-            return 'Plan doesn’t match business type';
-        }
-
-        $group = $shop->businessGroup();
-
-        return $shop->plan->isUniversal() && $group !== null && Plan::active()->forGroup($group)->exists()
-            ? 'On a universal plan; '.$group->label().' plans are on sale'
-            : null;
+        return $shop->planFitsBusiness() ? null : 'Plan doesn’t match business type';
     }
 
     /**
-     * The plan to offer first: among its own kind of business's active plans
-     * (or, for a shop on another group's plan with none of its own, the
-     * universal ones), the one it fits without going over a limit or losing
-     * a feature, nearest to what it pays now. Null when there's nothing to move to.
+     * The plan to offer a shop on another kind of business's plan: among its
+     * own kind's active plans, the one it fits without going over a limit or
+     * losing a feature, nearest to what it pays now. Null when its plan fits
+     * or there's nothing to move to.
      */
     public function suggest(Shop $shop): ?Plan
     {
-        $group = $shop->businessGroup();
-        $candidates = $this->candidates($shop)->filter(fn (Plan $plan) => $plan->is_active);
-        $own = $candidates->filter(fn (Plan $plan) => $group !== null && $plan->business_group === $group);
-
-        $pool = match (true) {
-            $own->isNotEmpty() && ($shop->plan?->isUniversal() || ! $shop->planFitsBusiness()) => $own,
-            ! $shop->planFitsBusiness() => $candidates->filter(fn (Plan $plan) => $plan->isUniversal()),
-            default => collect(),
-        };
+        $pool = $shop->planFitsBusiness() ? collect() : $this->candidates($shop)->filter(fn (Plan $plan) => $plan->is_active);
 
         $price = (float) $shop->planPrice();
 
@@ -137,7 +123,7 @@ class PlanMoveService
      */
     public function comparison(Shop $shop, Plan $plan): array
     {
-        $limitKeys = $plan->limitCases($shop->businessGroup());
+        $limitKeys = $plan->limitCases();
 
         return [
             'price' => ['now' => $shop->planPrice(), 'kept' => $shop->planPrice(), 'plan' => round((float) $plan->price, 2)],

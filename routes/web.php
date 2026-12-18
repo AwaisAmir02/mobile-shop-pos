@@ -30,9 +30,12 @@ Route::middleware('throttle:site')->group(function () {
         : view('site.industry', ['slug' => $industry, 'page' => \App\Support\SiteIndustries::find($industry)]))
         ->whereIn('industry', \App\Support\SiteIndustries::slugs())
         ->name('site.industry');
-    // /pricing picks a kind of business; /pricing/{group} shows that kind's plans (its own, or the universal ones).
+    // One pricing page with a business-type picker; /pricing/{group} opens it on that kind's plans.
+    // Services split into Salon & Gym and Repair (2026-12-18); the old links go to the larger half.
+    Route::permanentRedirect('pricing/services', '/pricing/salon-gym');
+    Route::permanentRedirect('industries/service-businesses', '/industries/salon-gym-fitness');
     Route::view('pricing', 'site.pricing')->name('site.pricing');
-    Route::get('pricing/{group}', fn (string $group) => view('site.pricing-group', ['group' => \App\Enums\BusinessGroup::fromSlug($group)]))
+    Route::get('pricing/{group}', fn (string $group) => view('site.pricing', ['group' => \App\Enums\BusinessGroup::fromSlug($group)]))
         ->whereIn('group', \App\Enums\BusinessGroup::slugs())
         ->name('site.pricing.group');
     Route::view('about', 'site.about')->name('site.about');

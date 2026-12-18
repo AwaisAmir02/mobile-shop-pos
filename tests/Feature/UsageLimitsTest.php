@@ -232,7 +232,9 @@ class UsageLimitsTest extends TestCase
     public function test_plan_features_switch_shops_on_and_admin_overrides_stick(): void
     {
         $plan = $this->planWith([], ['whatsapp_ordering' => true, 'whatsapp_messaging' => true, 'ads' => false, 'barcode' => true]);
-        [$shop] = $this->shopOn(null, ['ads_enabled' => true]);
+        // The editor saves only plans with a kind of business (2026-12-18).
+        $plan->update(['business_group' => \App\Enums\BusinessGroup::Retail]);
+        [$shop] = $this->shopOn(null, ['ads_enabled' => true, 'business_category' => 'mobile_electronics']);
         $admin = User::factory()->create(['is_super_admin' => true, 'shop_id' => null]);
         $this->actingAs($admin);
 
@@ -259,7 +261,7 @@ class UsageLimitsTest extends TestCase
         $admin = User::factory()->create(['is_super_admin' => true, 'shop_id' => null]);
         $this->actingAs($admin);
 
-        Livewire::test('admin.plans')->call('openCreate')->set('name', 'Mini')->set('price', '999')
+        Livewire::test('admin.plans')->call('openCreate')->set('businessGroup', 'retail')->set('name', 'Mini')->set('price', '999')
             ->set('limits.products', '50')->set('limits.staff_users', '')->set('featureFlags.import', true)
             ->call('save')->assertHasNoErrors();
 

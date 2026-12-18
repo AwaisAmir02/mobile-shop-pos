@@ -18,6 +18,14 @@ class SyncMemberDevices extends Command
         $restored = 0;
 
         BiometricDevice::withoutGlobalScopes()->where('is_active', true)->where('remove_expired', true)->each(function (BiometricDevice $device) use (&$removed, &$restored) {
+            // A device its shop's plan no longer sells (fingerprint check-in or memberships) is left alone.
+            $shop = \App\Models\Shop::find($device->shop_id);
+
+            if (! $shop?->planAllowsRow(\App\Support\PlanCatalogue::toolKey(\App\Enums\ServiceTradeTool::Biometric))
+                || ! $shop->planAllowsRow(\App\Support\PlanCatalogue::toolKey(\App\Enums\ServiceTradeTool::Memberships))) {
+                return;
+            }
+
             $result = BiometricDevices::syncStanding($device);
             $removed += $result['removed'];
             $restored += $result['restored'];

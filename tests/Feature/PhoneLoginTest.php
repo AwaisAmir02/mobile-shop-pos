@@ -53,7 +53,7 @@ class PhoneLoginTest extends TestCase
 
     protected function startPhoneSignup(array $overrides = [])
     {
-        $component = Livewire::test('signup.form', ['plan' => (string) Plan::where('name', 'Growth')->value('id')]);
+        $component = Livewire::test('signup.form', ['plan' => (string) $this->groupPlan()->id]);
         $this->travel(5)->seconds();
 
         foreach (array_merge([

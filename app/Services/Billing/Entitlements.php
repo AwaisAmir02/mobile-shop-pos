@@ -21,6 +21,9 @@ use App\Models\ShopAddon;
 use App\Models\StoreOrder;
 use App\Models\User;
 use App\Models\WhatsAppOrder;
+use App\Support\PlanCatalogue;
+use App\Support\PlanCounters;
+use App\Support\PlanRow;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 
@@ -299,6 +302,87 @@ class Entitlements
             $this->syncFeatureFlags($shop);
             $this->forgetMeters($shop);
         });
+    }
+
+    /**
+     * A plan row's limit for the shop: a feature's LimitKey as limit(), else
+     * HisabOKitab's number for this shop (limit_overrides, under the row's
+     * key; blank there is unlimited) or the plan's. Null is unlimited.
+     */
+    public function rowLimit(Shop $shop, PlanRow $row): ?int
+    {
+        if ($row->limitKey !== null) {
+            return $this->limit($shop, $row->limitKey);
+        }
+
+        if (! $this->governed($shop) || ! $row->countable()) {
+            return null;
+        }
+
+        $overrides = $shop->limit_overrides ?? [];
+
+        if (array_key_exists($row->key, $overrides)) {
+            return $overrides[$row->key] === null || $overrides[$row->key] === '' ? null : (int) $overrides[$row->key];
+        }
+
+        return $this->plan($shop)?->rowLimit($row);
+    }
+
+    public function rowUsage(Shop $shop, PlanRow $row): ?int
+    {
+        return match (true) {
+            $row->limitKey !== null => $this->usage($shop, $row->limitKey),
+            PlanCounters::for($row->key) !== null => PlanCounters::usage($shop->id, $row->key),
+            default => null,
+        };
+    }
+
+    /**
+     * Every row of the shop's plan, as the shop has it now, and why: 'plan',
+     * or 'hisabokitab' (this shop's override). For the admin shop page and
+     * the owner's Plan & Usage screen. Empty with no plan or a plan with no
+     * group; a feature row's on/off is the shop's column, as features() says.
+     *
+     * @return list<array{row: PlanRow, on: bool, source: string, override: ?bool, limit: ?int, used: ?int}>
+     */
+    public function rows(Shop $shop): array
+    {
+        $plan = $this->plan($shop);
+
+        if ($plan?->business_group === null) {
+            return [];
+        }
+
+        $overrides = $shop->feature_overrides ?? [];
+
+        return array_map(function (PlanRow $row) use ($shop, $overrides) {
+            $override = array_key_exists($row->key, $overrides) ? (bool) $overrides[$row->key] : null;
+
+            return [
+                'row' => $row,
+                'on' => $row->feature() !== null ? (bool) $shop->{$row->feature()->column()} : $shop->planAllowsRow($row->key),
+                'source' => $override === null ? 'plan' : 'hisabokitab',
+                'override' => $override,
+                'limit' => $this->rowLimit($shop, $row),
+                'used' => $row->countable() ? $this->rowUsage($shop, $row) : null,
+            ];
+        }, $plan->rows());
+    }
+
+    /** HisabOKitab turning a tool or module row on or off for one shop, or back to its plan (null). */
+    public function setRowOverride(Shop $shop, string $key, ?bool $value): void
+    {
+        $overrides = $shop->feature_overrides ?? [];
+
+        if ($value === null) {
+            unset($overrides[$key]);
+        } else {
+            $overrides[$key] = $value;
+        }
+
+        $shop->feature_overrides = $overrides === [] ? null : $overrides;
+        $shop->save();
+        $this->forgetMeters($shop);
     }
 
     protected function plan(Shop $shop): ?Plan

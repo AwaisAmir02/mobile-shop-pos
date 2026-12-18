@@ -29,7 +29,7 @@
             ['label' => 'Udhaar', 'route' => 'udhaar.index', 'icon' => 'udhaar', 'group' => 'sell', 'permission' => 'udhaar'],
             ['label' => 'Orders', 'route' => 'sales-orders.index', 'icon' => 'truck', 'group' => 'sell', 'permission' => 'sales', 'tool' => \App\Enums\WholesaleTool::SalesOrders, 'hint' => 'Booked, loaded, delivered', 'active' => ['sales-orders.*', 'load-sheets.*']],
             $enquiryLink('sell', \App\Enums\BusinessGroup::Wholesale),
-            $enquiryLink('sell', \App\Enums\BusinessGroup::ServiceTrades),
+            $enquiryLink('sell', \App\Enums\BusinessGroup::SalonFitness),
             ['label' => 'Routes', 'route' => 'delivery-routes.index', 'icon' => 'customers', 'group' => 'sell', 'permission' => 'customers', 'tool' => \App\Enums\WholesaleTool::Routes],
             ['label' => 'Schemes', 'route' => 'schemes.index', 'icon' => 'sparkles', 'group' => 'sell', 'permission' => 'sales', 'tool' => \App\Enums\WholesaleTool::Schemes],
             ['label' => 'Job Cards', 'route' => 'job-cards.index', 'icon' => 'wrench', 'group' => 'sell', 'permission' => 'sales', 'tool' => \App\Enums\ServiceTradeTool::JobCards, 'hint' => 'Units in for repair', 'active' => ['job-cards.*']],

@@ -6,6 +6,8 @@ use App\Enums\BusinessGroup;
 use App\Enums\FeatureKey;
 use App\Enums\LimitKey;
 use App\Enums\PlanType;
+use App\Support\PlanCatalogue;
+use App\Support\PlanRow;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -48,7 +50,8 @@ class Plan extends Model
      * A group plan keeps only its group's features and limits, whoever saves
      * it, so it can never switch a feature outside its group: a shop moved
      * onto it keeps its own switch for those (owner decision D2, 2026-12-02).
-     * A universal plan (no group) is saved exactly as given.
+     * Every plan is sold to one group (owner, 2026-12-18); a plan with no
+     * group exists only in tests' billing fixtures and is saved as given.
      */
     protected static function booted(): void
     {
@@ -57,8 +60,9 @@ class Plan extends Model
                 return;
             }
 
-            $features = array_column($plan->featureCases(), 'value');
-            $limits = array_column($plan->limitCases(), 'value');
+            $rows = PlanCatalogue::rowsFor($plan->business_group);
+            $features = array_map(fn (PlanRow $row) => $row->key, $rows);
+            $limits = [...array_column($plan->limitCases(), 'value'), ...array_map(fn (PlanRow $row) => $row->limitStorageKey(), array_filter($rows, fn (PlanRow $row) => $row->countable()))];
 
             $plan->feature_flags = array_intersect_key($plan->feature_flags ?? [], array_flip($features));
             $plan->limits = array_intersect_key($plan->limits ?? [], array_flip($limits));
@@ -70,41 +74,28 @@ class Plan extends Model
         return $this->hasMany(Shop::class);
     }
 
-    /** Plans sold to $group, or the universal ones for null. */
-    public function scopeForGroup(Builder $query, ?BusinessGroup $group): Builder
+    /** Plans sold to $group. */
+    public function scopeForGroup(Builder $query, BusinessGroup $group): Builder
     {
-        return $group === null ? $query->whereNull('business_group') : $query->where('business_group', $group->value);
+        return $query->where('business_group', $group->value);
     }
 
     /**
-     * The active plans a business in $group can sign up to: its group's own
-     * plans when it has any active, otherwise the universal plans (owner
-     * decision D3). Null (a group not yet chosen) gets the universal plans.
+     * The active plans a business in $group can sign up to: only its group's
+     * own (owner, 2026-12-18: no universal plans). None for a group not yet
+     * chosen, or a group with nothing on sale.
      *
      * @return Collection<int, self>
      */
     public static function availableTo(?BusinessGroup $group)
     {
-        if ($group !== null) {
-            $own = self::active()->forGroup($group)->ordered()->get();
-
-            if ($own->isNotEmpty()) {
-                return $own;
-            }
-        }
-
-        return self::active()->forGroup(null)->ordered()->get();
+        return $group === null ? new Collection : self::active()->forGroup($group)->ordered()->get();
     }
 
-    public function isUniversal(): bool
-    {
-        return $this->business_group === null;
-    }
-
-    /** "Universal" or the group's label, for admin screens where names repeat across groups. */
+    /** The group's label, for admin screens where plan names repeat across groups. */
     public function groupLabel(): string
     {
-        return $this->business_group?->label() ?? 'Universal';
+        return $this->business_group?->label() ?? 'No business type';
     }
 
     /** "Business · Schools & academies": plan names may repeat across groups, so admin screens say both. */
@@ -114,21 +105,20 @@ class Plan extends Model
     }
 
     /**
-     * The features this plan can include: its group's, or every plan feature.
-     * $audience narrows a universal plan to what one group uses, for showing it
-     * to that group; it never changes what the plan switches on.
+     * The features this plan can include: its group's (every plan feature for
+     * a test fixture with no group).
      *
      * @return array<int, FeatureKey>
      */
-    public function featureCases(?BusinessGroup $audience = null): array
+    public function featureCases(): array
     {
-        return ($this->business_group ?? $audience)?->planFeatures() ?? FeatureKey::planCases();
+        return $this->business_group?->planFeatures() ?? FeatureKey::planCases();
     }
 
-    /** @return array<int, LimitKey> the limits this plan sets: its group's, or every limit ($audience as featureCases) */
-    public function limitCases(?BusinessGroup $audience = null): array
+    /** @return array<int, LimitKey> the limits this plan sets: its group's (every limit with no group) */
+    public function limitCases(): array
     {
-        return ($this->business_group ?? $audience)?->planLimits() ?? LimitKey::cases();
+        return $this->business_group?->planLimits() ?? LimitKey::cases();
     }
 
     public function scopeActive(Builder $query): Builder
@@ -149,14 +139,48 @@ class Plan extends Model
         return $value === null || $value === '' ? null : (int) $value;
     }
 
+    /** @return list<PlanRow> the rows this plan sells: its group's (none for a test fixture with no group) */
+    public function rows(): array
+    {
+        return $this->business_group === null ? [] : PlanCatalogue::rowsFor($this->business_group);
+    }
+
+    /** The plan's limit on a row: its LimitKey's for a feature, else the number kept under the row's key; null is unlimited. */
+    public function rowLimit(PlanRow $row): ?int
+    {
+        if (! $row->countable()) {
+            return null;
+        }
+
+        $value = ($this->limits ?? [])[$row->limitStorageKey()] ?? null;
+
+        return $value === null || $value === '' ? null : (int) $value;
+    }
+
+    /**
+     * Whether the plan gives this row: ticked and not capped at zero. A tool
+     * or module row the plan doesn't mention (saved before the row existed)
+     * is given; a feature row follows includes().
+     */
+    public function includesRow(PlanRow $row): bool
+    {
+        if (($feature = $row->feature()) !== null) {
+            return $this->includes($feature);
+        }
+
+        return (bool) (($this->feature_flags ?? [])[$row->key] ?? true) && $this->rowLimit($row) !== 0;
+    }
+
     /**
      * Whether the plan really gives this feature: ticked, and not capped at
      * zero (a feature allowed 0 uses a month can't be used).
      */
     public function includes(FeatureKey $feature): bool
     {
+        $own = ($this->limits ?? [])[$feature->value] ?? null;
+
         return (bool) (($this->feature_flags ?? [])[$feature->value] ?? false)
-            && ($feature->limit() === null || $this->limitFor($feature->limit()) !== 0);
+            && ($feature->limit() === null ? ($own === null || $own === '' || (int) $own !== 0) : $this->limitFor($feature->limit()) !== 0);
     }
 
     /** @return array<int, FeatureKey> */
@@ -181,23 +205,35 @@ class Plan extends Model
     }
 
     /**
-     * The plan's lines on the pricing page and at signup, built from its
-     * limits and features so they can't drift from what the plan does:
-     * core limits first, then the features it includes (with their limit
-     * when they have one), then the offered ones it doesn't.
+     * The plan's lines on the pricing page, at signup and in the admin list,
+     * built from its limits and rows so they can't drift from what the plan
+     * does: core limits first, then every row of its group it includes (with
+     * its limit when it has one), then every row it doesn't, shown struck
+     * through (owner, 2026-12-18).
      *
-     * @param  array<int, FeatureKey>|null  $offered  features to show as "not included" when missing; null shows every feature the plan can include
-     * @param  BusinessGroup|null  $audience  the group a universal plan is shown to, so it lists only what that group uses
-     * @return array<int, array{label: string, detail: ?string, included: bool}>
+     * @param  array<int, FeatureKey>|null  $offered  a plan with no group (tests only): features to show as "not included" when missing
+     * @return array<int, array{key: ?string, label: string, detail: ?string, included: bool}>
      */
-    public function pricingLines(?array $offered = null, ?BusinessGroup $audience = null): array
+    public function pricingLines(?array $offered = null): array
     {
-        // A group plan lists only its group's limits and features (universal plans: all of them, unless shown to one group).
-        $limitCases = $this->limitCases($audience);
+        $limitCases = $this->limitCases();
         $core = array_values(array_filter(LimitKey::core(), fn (LimitKey $key) => in_array($key, $limitCases, true)));
-        $lines = array_map(fn (LimitKey $key) => ['label' => $key->amountLabel($this->limitFor($key)), 'detail' => null, 'included' => true], $core);
+        $lines = array_map(fn (LimitKey $key) => ['key' => null, 'label' => $key->amountLabel($this->limitFor($key)), 'detail' => null, 'included' => true], $core);
         $missing = [];
-        $features = $this->featureCases($audience);
+
+        if ($this->business_group !== null) {
+            foreach ($this->rows() as $row) {
+                if ($this->includesRow($row)) {
+                    $lines[] = ['key' => $row->key, 'label' => $row->displayLabel(), 'detail' => $row->amountLabel($this->rowLimit($row)), 'included' => true];
+                } else {
+                    $missing[] = ['key' => $row->key, 'label' => $row->displayLabel(), 'detail' => null, 'included' => false];
+                }
+            }
+
+            return [...$lines, ...$missing];
+        }
+
+        $features = $this->featureCases();
 
         foreach (array_filter(FeatureKey::pricingOrder(), fn (FeatureKey $feature) => in_array($feature, $features, true)) as $feature) {
             $included = $this->includes($feature);
@@ -207,13 +243,13 @@ class Plan extends Model
             }
 
             if (! $included) {
-                $missing[] = ['label' => $feature->label(), 'detail' => null, 'included' => false];
+                $missing[] = ['key' => $feature->value, 'label' => $feature->label(), 'detail' => null, 'included' => false];
 
                 continue;
             }
 
             $limit = $feature->limit();
-            $lines[] = ['label' => $feature->label(), 'detail' => $limit?->amountLabel($this->limitFor($limit)), 'included' => true];
+            $lines[] = ['key' => $feature->value, 'label' => $feature->label(), 'detail' => $limit?->amountLabel($this->limitFor($limit)), 'included' => true];
         }
 
         return [...$lines, ...$missing];

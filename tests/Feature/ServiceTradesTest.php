@@ -21,12 +21,14 @@ class ServiceTradesTest extends TestCase
 {
     use RefreshDatabase, ServiceTradeFixtures;
 
-    public function test_the_group_is_offered_at_signup_with_its_five_trades(): void
+    public function test_the_two_service_groups_are_offered_at_signup_with_their_five_trades(): void
     {
-        $this->assertContains(BusinessGroup::ServiceTrades, BusinessGroup::cases());
-        $this->assertSame(['repair_workshop', 'salon', 'spa', 'gym', 'personal_training'], array_map(fn ($c) => $c->value, BusinessGroup::ServiceTrades->signupCases()));
-        $this->assertSame(BusinessGroup::ServiceTrades, BusinessCategory::Gym->group());
-        $this->assertNotSame('services', BusinessGroup::ServiceTrades->value);
+        // Split in two on 2026-12-18 (owner): the trades themselves are unchanged.
+        $this->assertSame(['salon', 'spa', 'gym', 'personal_training'], array_map(fn ($c) => $c->value, BusinessGroup::SalonFitness->signupCases()));
+        $this->assertSame(['repair_workshop'], array_map(fn ($c) => $c->value, BusinessGroup::RepairCentres->signupCases()));
+        $this->assertSame(BusinessGroup::SalonFitness, BusinessCategory::Gym->group());
+        $this->assertSame(BusinessGroup::RepairCentres, BusinessCategory::RepairWorkshop->group());
+        $this->assertNotContains('services', array_column(BusinessGroup::cases(), 'value'));
     }
 
     public function test_tool_values_are_unique_across_all_three_tool_enums(): void

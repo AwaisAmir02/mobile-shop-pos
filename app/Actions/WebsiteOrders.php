@@ -72,7 +72,7 @@ class WebsiteOrders
             return;
         }
 
-        if (! $shop?->isFood()) {
+        if (! $shop?->isFood() || ! $shop->usesTool(\App\Enums\FoodTool::Menu) || ! $shop->usesTool(\App\Enums\FoodTool::Orders)) {
             $validator->errors()->add('items', 'This shop has no menu: send product_id or external_sku.');
 
             return;

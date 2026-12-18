@@ -46,10 +46,24 @@ class ServiceLines
         $items = [];
         $subtotal = 0.0;
         $staff = Employee::withoutGlobalScopes()->where('shop_id', $shopId)->pluck('id')->all();
+        $shop = \App\Models\Shop::find($shopId);
 
         foreach (array_values($lines) as $i => $line) {
             $key = "services.{$i}";
             $kind = SaleLineKind::tryFrom((string) ($line['kind'] ?? ''));
+
+            // Each kind of line is sold with its plan row; a row off the shop's plan can't be billed.
+            $row = match ($kind) {
+                SaleLineKind::Service => \App\Enums\ServiceTradeTool::ServiceMenu,
+                SaleLineKind::Membership, SaleLineKind::Package => \App\Enums\ServiceTradeTool::Memberships,
+                SaleLineKind::Fee => \App\Enums\EducationTool::Fees,
+                SaleLineKind::Menu => \App\Enums\FoodTool::Menu,
+                default => null,
+            };
+
+            if ($row !== null && $shop !== null && ! $shop->planAllowsRow(\App\Support\PlanCatalogue::toolKey($row))) {
+                throw ValidationException::withMessages([$key => \App\Support\PlanCatalogue::toolLabel($row).' isn’t in your plan.']);
+            }
             $quantity = max(1, (int) ($line['quantity'] ?? 1));
             $performer = ! empty($line['performed_by']) ? (int) $line['performed_by'] : null;
 

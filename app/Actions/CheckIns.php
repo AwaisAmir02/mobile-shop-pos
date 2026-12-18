@@ -41,6 +41,10 @@ class CheckIns
     {
         $customer = Customer::withoutGlobalScopes()->where('shop_id', $device->shop_id)->where('member_no', $pin)->first();
 
+        if (! \App\Models\Shop::find($device->shop_id)?->planAllowsRow(\App\Support\PlanCatalogue::toolKey(\App\Enums\ServiceTradeTool::CheckIns))) {
+            return null;
+        }
+
         try {
             return self::record($customer, $at, CheckInSource::Device, $device, $pin, null);
         } catch (UniqueConstraintViolationException) {

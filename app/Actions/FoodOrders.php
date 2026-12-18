@@ -651,6 +651,11 @@ class FoodOrders
         }
 
         if ($type === FoodOrderType::DineIn) {
+            // Tables are a plan row (and a counter can switch dine-in off): no table, no dine-in order.
+            if (! $shop->servesDineIn()) {
+                throw ValidationException::withMessages(['orderType' => 'Dine-in isn’t on for this business.']);
+            }
+
             if (blank($data['dining_table_id'] ?? null)) {
                 throw ValidationException::withMessages(['tableId' => 'Choose the table.']);
             }

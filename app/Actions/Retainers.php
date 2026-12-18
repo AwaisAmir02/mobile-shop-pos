@@ -131,7 +131,16 @@ class Retainers
     {
         $made = 0;
 
-        Retainer::withoutGlobalScopes()->where('status', RetainerStatus::Active->value)->orderBy('id')->each(function (Retainer $retainer) use ($today, &$made) {
+        $shops = [];
+
+        Retainer::withoutGlobalScopes()->where('status', RetainerStatus::Active->value)->orderBy('id')->each(function (Retainer $retainer) use ($today, &$made, &$shops) {
+            // A shop whose plan stopped selling retainers bills none by itself (they wait, unbilled, for the row to return).
+            $shops[$retainer->shop_id] ??= (bool) \App\Models\Shop::find($retainer->shop_id)?->usesTool(\App\Enums\CompanyTool::Retainers);
+
+            if (! $shops[$retainer->shop_id]) {
+                return;
+            }
+
             foreach (self::duePeriods($retainer, $today) as $period) {
                 self::billPeriod($retainer, $period, null);
                 $made++;

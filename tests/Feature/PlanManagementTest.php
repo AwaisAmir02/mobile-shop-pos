@@ -15,6 +15,13 @@ class PlanManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** The seeded plans, sold to shops (Retail): every plan belongs to one kind of business since 2026-12-18. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Plan::query()->whereNull('business_group')->update(['business_group' => \App\Enums\BusinessGroup::Retail->value]);
+    }
+
     protected function superAdmin(): User
     {
         return User::factory()->create(['is_super_admin' => true, 'shop_id' => null]);
@@ -55,6 +62,8 @@ class PlanManagementTest extends TestCase
 
         Livewire::test('admin.plans')
             ->call('openCreate')
+            ->set('businessGroup', 'retail')
+            ->set('isActive', true)
             ->set('name', 'Enterprise')
             ->set('tagline', 'For chains of shops')
             ->set('price', '60000')
@@ -81,6 +90,8 @@ class PlanManagementTest extends TestCase
 
     public function test_pricing_lines_show_limits_and_list_only_features_some_plan_sells(): void
     {
+        // Plans with no kind of business keep the old lines (only features some plan sells); a group's
+        // plans list every row of the group instead (PlanRowsTest).
         Plan::query()->delete();
         $basic = Plan::create(['name' => 'Basic', 'price' => 1000, 'billing_interval' => 'monthly', 'features' => [], 'limits' => ['products' => 500, 'staff_users' => 0, 'sales_per_month' => 1000, 'branches' => 1, 'marketing_posts_per_month' => 10], 'feature_flags' => ['social' => true, 'whatsapp_ordering' => false]]);
         $pro = Plan::create(['name' => 'Pro', 'price' => 2000, 'billing_interval' => 'monthly', 'features' => [], 'limits' => ['whatsapp_messages_per_month' => 0], 'feature_flags' => ['whatsapp_ordering' => true, 'social' => true, 'whatsapp_messaging' => true]]);
@@ -97,8 +108,6 @@ class PlanManagementTest extends TestCase
         $this->assertSame('Unlimited products', $proLines->keys()->first());
         $this->assertSame('Unlimited orders', $proLines['WhatsApp ordering']['detail']);
         $this->assertSame('Unlimited posts', $proLines['Facebook & Instagram posting']['detail']);
-
-        $this->get('/pricing/retail')->assertSee('<span class="sr-only">Not included: </span>WhatsApp ordering', false);
     }
 
     public function test_plan_form_validation(): void

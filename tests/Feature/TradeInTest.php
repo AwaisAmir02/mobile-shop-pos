@@ -122,6 +122,30 @@ class TradeInTest extends TestCase
         $this->assertSame(40000.0, $this->cashIn());
     }
 
+    public function test_a_plan_without_the_buyback_row_takes_no_trade_in_and_saves_nothing(): void
+    {
+        // A trade-in is a buyback: the plan's Buyback row decides both (owner, 2026-12-18).
+        $plan = \App\Models\Plan::create([
+            'business_group' => \App\Enums\BusinessGroup::Retail, 'name' => 'No buybacks', 'price' => 3000, 'billing_interval' => 'monthly',
+            'features' => [], 'limits' => [], 'feature_flags' => ['module:buybacks' => false], 'trial_days' => 0, 'is_active' => true,
+        ]);
+        $this->shop->update(['plan_id' => $plan->id]);
+
+        try {
+            $this->sell($this->tradeIn());
+            $this->fail('The trade-in should have been refused.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('tradeIn.price', $e->errors());
+        }
+
+        $this->assertSame(0, Sale::count());
+        $this->assertSame(0, Buyback::count());
+        $this->assertSame(1, (int) $this->newPhone->fresh()->stock_quantity);
+
+        // Without a trade-in the sale goes through as ever.
+        $this->assertSame(70000.0, (float) $this->sell(null, 70000)->total);
+    }
+
     public function test_the_rest_can_be_left_on_udhaar(): void
     {
         $sale = $this->sell($this->tradeIn(), paid: 0);

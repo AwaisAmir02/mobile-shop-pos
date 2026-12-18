@@ -38,7 +38,7 @@ class SelfServeSignupTest extends TestCase
 
     protected function plan(string $name = 'Growth'): Plan
     {
-        return Plan::where('name', $name)->firstOrFail();
+        return $this->groupPlan($name);
     }
 
     protected function signup(array $overrides = [], ?Plan $plan = null)
@@ -116,7 +116,7 @@ class SelfServeSignupTest extends TestCase
 
     public function test_a_yearly_plan_bills_twelve_months(): void
     {
-        $yearly = Plan::create(['name' => 'Annual', 'price' => 45000, 'billing_interval' => 'yearly', 'features' => [['label' => 'All', 'included' => true]], 'sort_order' => 9]);
+        $yearly = Plan::create(['business_group' => \App\Enums\BusinessGroup::Retail, 'name' => 'Annual', 'price' => 45000, 'billing_interval' => 'yearly', 'features' => [['label' => 'All', 'included' => true]], 'sort_order' => 9]);
 
         $this->signup([], $yearly)->assertHasNoErrors();
 

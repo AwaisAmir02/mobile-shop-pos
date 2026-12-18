@@ -333,8 +333,46 @@ class Shop extends Model
     public function isScreenDisabled(ShopScreen|string $screen): bool
     {
         $value = $screen instanceof ShopScreen ? $screen->value : $screen;
+        $module = ShopModule::forScreen($value);
 
-        return in_array(ShopModule::forScreen($value)?->value ?? $value, $this->disabled_screens ?? [], true);
+        // A Retail counter module its plan leaves out (PlanCatalogue::RETAIL_MODULES) is off like an admin switch.
+        if ($module !== null && in_array($module, \App\Support\PlanCatalogue::RETAIL_MODULES, true)
+            && ! $this->planAllowsRow(\App\Support\PlanCatalogue::moduleKey($module))) {
+            return true;
+        }
+
+        return in_array($module?->value ?? $value, $this->disabled_screens ?? [], true);
+    }
+
+    /**
+     * Whether its plan lets it use a plan row (PlanCatalogue): HisabOKitab's
+     * override for this shop (shops.feature_overrides) first, else the plan's
+     * tick. A shop with no plan, a plan with no group (tests only) or a plan
+     * that doesn't mention the row (saved before it existed, or sold to
+     * another kind of business) leaves it on.
+     */
+    /**
+     * The columns usesTool() reads, for a query that loads many shops just
+     * to ask it (the reminder and alert jobs): its trade, related trades,
+     * opted-in tools, plan and HisabOKitab's overrides.
+     */
+    public const TOOL_COLUMNS = ['id', 'business_category', 'business_addons', 'enquiries_enabled', 'plan_id', 'feature_overrides'];
+
+    public function planAllowsRow(string $key): bool
+    {
+        if (array_key_exists($key, $overrides = $this->feature_overrides ?? [])) {
+            return (bool) $overrides[$key];
+        }
+
+        $plan = $this->plan_id === null ? null : $this->plan;
+
+        if ($plan === null || $plan->business_group === null) {
+            return true;
+        }
+
+        $row = \App\Support\PlanCatalogue::row($plan->business_group, $key);
+
+        return $row === null || $plan->includesRow($row);
     }
 
     /**
@@ -358,13 +396,13 @@ class Shop extends Model
     }
 
     /**
-     * A service business (repair workshop, salon, spa, gym, personal training).
-     * The one check for "is this a service business"; the per-trade tools on
-     * top are usesTool().
+     * A service business (repair workshop, salon, spa, gym, personal training),
+     * in either of its two groups. The one check for "is this a service
+     * business"; the per-trade tools on top are usesTool().
      */
     public function isServiceTrade(): bool
     {
-        return $this->business_category?->group() === \App\Enums\BusinessGroup::ServiceTrades;
+        return in_array($this->business_category?->group(), [\App\Enums\BusinessGroup::SalonFitness, \App\Enums\BusinessGroup::RepairCentres], true);
     }
 
     /**
@@ -434,9 +472,17 @@ class Shop extends Model
      * Education group (educationTools), the Food group (foodTools) or the
      * Company group (companyTools); all but Online merged with any related
      * trade it also runs (a factory that also imports trades like a trader).
-     * Only those trades have any.
+     * Only those trades have any. And only while its plan includes the tool
+     * (planAllowsRow): the one place every tool screen, action and job asks.
      */
     public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\SharedTool $tool): bool
+    {
+        // Its trade uses it, and its plan sells it (owner, 2026-12-18): every tool is a row its group's plans tick.
+        return $this->tradeUsesTool($tool) && $this->planAllowsRow(\App\Support\PlanCatalogue::toolKey($tool));
+    }
+
+    /** Whether its trade (and any related trade it runs) has the tool, whatever its plan says. */
+    public function tradeUsesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\SharedTool $tool): bool
     {
         $tools = match (true) {
             // Cross-group tools: always on for some sub-types, or switched on by the shop where its sub-type allows it.
@@ -532,6 +578,16 @@ class Shop extends Model
     public function sellsDevices(): bool
     {
         return $this->business_category === null || $this->business_category === BusinessCategory::MobileElectronics;
+    }
+
+    /** A counter module (SIM sales, repairs...) the shop has in its menu: not hidden in Settings › Modules, and a phone shop's for buybacks. */
+    public function showsCounterModule(ShopModule $module): bool
+    {
+        if ($module->devicesOnly() && ! $this->sellsDevices()) {
+            return false;
+        }
+
+        return ! in_array($module->mainScreen()->value, $this->hidden_screens ?? [], true);
     }
 
     /**

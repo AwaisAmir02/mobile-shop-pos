@@ -112,6 +112,7 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
     public function saveRoute(): void
     {
         $this->guardManage();
+        $this->guardTool(EducationTool::Transport);
 
         try {
             TransportRoutes::assign($this->student, $this->routeId !== '' ? (int) $this->routeId : null, $this->stop);
@@ -127,6 +128,7 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
     public function joinBatch(): void
     {
         $this->guardManage();
+        $this->guardTool(EducationTool::Batches);
         $this->validate(['batchId' => ['required'], 'batchFrom' => ['required', 'date']], [], ['batchId' => 'batch']);
 
         try {
@@ -144,6 +146,7 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
     public function leaveBatch(int $batchId): void
     {
         $this->guardManage();
+        $this->guardTool(EducationTool::Batches);
         Batches::leave(Batch::findOrFail($batchId), $this->student, now('Asia/Karachi')->toDateString());
         $this->toastSuccess('Taken out of the batch. This month is still billed.');
     }
@@ -151,6 +154,7 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
     public function recordConsent(): void
     {
         $this->guardManage();
+        $this->guardTool(ServiceTradeTool::Biometric);
 
         try {
             StudentCheckIns::consent($this->student, $this->consentGuardian, Auth::id());
@@ -168,6 +172,7 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
     public function sendToDevice(): void
     {
         $this->guardManage();
+        $this->guardTool(ServiceTradeTool::Biometric);
 
         try {
             $count = StudentCheckIns::sendToDevices($this->student);
@@ -220,7 +225,15 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
 
     public function reportCard(int $examId, ReportCardPdfService $cards): StreamedResponse
     {
+        $this->guardTool(EducationTool::Exams);
+
         return $cards->download(Exam::where('status', ExamStatus::Published->value)->findOrFail($examId), $this->student);
+    }
+
+    /** A part of this page sold as its own plan row (transport, batches, the device, exams): off its plan, refused. */
+    protected function guardTool(EducationTool|ServiceTradeTool $tool): void
+    {
+        abort_unless(Auth::user()->shop->usesTool($tool), 404);
     }
 
     public function with(): array

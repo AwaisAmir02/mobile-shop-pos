@@ -146,7 +146,14 @@ new #[Layout('layouts.app')] #[Title('Plan & Usage')] class extends Component
             'governed' => $governed,
             // Pricing redesign: a feature off here and outside this kind of business (result alerts
             // for a restaurant) isn't listed; anything switched on always is.
-            'features' => collect($entitlements->features($shop))->filter(fn (array $row) => $row['on'] || $shop->groupUses($row['key']))->values()->all(),
+            // The plan's tools and counter modules this trade has, then its features.
+            'features' => [
+                ...collect($entitlements->rows($shop))
+                    ->filter(fn (array $state) => $state['row']->feature() === null && ($state['row']->isTool() ? $shop->tradeUsesTool($state['row']->subject) : $state['on'] || $shop->showsCounterModule($state['row']->subject)))
+                    ->map(fn (array $state) => ['key' => $state['row']->key, 'label' => $state['row']->label, 'on' => $state['on'], 'source' => $state['source'], 'until' => null, 'detail' => $state['used'] !== null && $state['on'] ? number_format($state['used']).' used · '.$state['row']->amountLabel($state['limit']) : null])
+                    ->values()->all(),
+                ...collect($entitlements->features($shop))->filter(fn (array $row) => $row['on'] || $shop->groupUses($row['key']))->values()->all(),
+            ],
             'catalogue' => $catalogue,
             'packs' => $catalogue->where('kind', AddonKind::LimitPack)->groupBy(fn (Addon $addon) => $addon->limit_key->value)->map->first(),
             'myAddons' => $shop->addons()->whereIn('status', [ShopAddonStatus::Pending->value, ShopAddonStatus::Active->value])->latest('id')->get(),
@@ -402,7 +409,7 @@ new #[Layout('layouts.app')] #[Title('Plan & Usage')] class extends Component
                     <p class="text-sm font-semibold text-ink">What’s included</p>
                     <ul class="mt-3 space-y-2.5">
                         @foreach ($features as $feature)
-                            <li class="flex items-start gap-2 text-sm" wire:key="feature-{{ $feature['key']->value }}" {!! $loop->index >= 8 ? 'x-show="showAll" x-cloak' : '' !!}>
+                            <li class="flex items-start gap-2 text-sm" wire:key="feature-{{ is_string($feature['key']) ? $feature['key'] : $feature['key']->value }}" {!! $loop->index >= 8 ? 'x-show="showAll" x-cloak' : '' !!}>
                                 <span aria-hidden="true" @class(['mt-0.5 font-semibold', 'text-success' => $feature['on'], 'text-ink-faint' => ! $feature['on']])>{{ $feature['on'] ? '✓' : '–' }}</span>
                                 <span class="min-w-0">
                                     <span @class(['font-medium', 'text-ink' => $feature['on'], 'text-ink-faint' => ! $feature['on']])>{{ $feature['label'] }}</span>
@@ -410,7 +417,7 @@ new #[Layout('layouts.app')] #[Title('Plan & Usage')] class extends Component
                                         'hisabokitab' => ($feature['on'] ? 'On' : 'Off').' — set by HisabOKitab',
                                         'addon' => 'Add-on'.($feature['until'] ? ' until '.$feature['until']->format('d M Y') : ''),
                                         default => $feature['on'] ? 'Included in your plan' : 'Not in your plan',
-                                    } }}</span>
+                                    } }}@if ($feature['detail'] ?? null) · {{ $feature['detail'] }}@endif</span>
                                 </span>
                             </li>
                         @endforeach

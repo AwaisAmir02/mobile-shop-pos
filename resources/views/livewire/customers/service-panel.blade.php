@@ -48,12 +48,14 @@ new class extends Component
 
     public function togglePin(int $id): void
     {
+        abort_unless($this->tool(ServiceTradeTool::ClientNotes), 404);
         $note = CustomerNote::where('customer_id', $this->customerId)->findOrFail($id);
         $note->update(['pinned' => ! $note->pinned]);
     }
 
     public function deleteNote(int $id): void
     {
+        abort_unless($this->tool(ServiceTradeTool::ClientNotes), 404);
         CustomerNote::where('customer_id', $this->customerId)->findOrFail($id)->delete();
     }
 

@@ -52,7 +52,7 @@ class GuestOrders
     {
         $table = DiningTable::withoutGlobalScopes()->with('shop')->where('qr_token', $token)->where('is_active', true)->first();
 
-        return $table !== null && $table->shop?->usesTool(FoodTool::QrOrdering) && $table->shop->servesDineIn() ? $table : null;
+        return $table !== null && $table->shop?->usesTool(FoodTool::QrOrdering) && $table->shop->usesTool(FoodTool::Orders) && $table->shop->servesDineIn() ? $table : null;
     }
 
     /** The table's open order, the one a guest can add to. */

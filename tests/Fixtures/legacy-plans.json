@@ -1,0 +1,53 @@
+[
+    {
+        "id": 1,
+        "business_group": null,
+        "name": "Starter",
+        "tagline": "For a single counter getting organised",
+        "price": "2500.00",
+        "billing_interval": "monthly",
+        "trial_days": 15,
+        "features": "[{\"label\": \"Sales, invoices & barcode scanning\", \"included\": true}, {\"label\": \"Stock In with FIFO costing\", \"included\": true}, {\"label\": \"Udhaar & customer ledger\", \"included\": true}, {\"label\": \"Repairs, SIM, loads, bills & NADRA\", \"included\": true}, {\"label\": \"WhatsApp ordering\", \"included\": false}, {\"label\": \"Social posting & Meta ads\", \"included\": false}]",
+        "limits": "{\"branches\": 1, \"products\": 500, \"staff_users\": 2, \"sales_per_month\": 1500, \"marketing_posts_per_month\": 0, \"whatsapp_messages_per_month\": 0}",
+        "feature_flags": "{\"ads\": false, \"import\": true, \"social\": false, \"barcode\": true, \"payroll\": false, \"branding\": true, \"couriers\": false, \"services\": true, \"online_store\": false, \"result_alerts\": false, \"purchase_orders\": false, \"whatsapp_ordering\": false, \"whatsapp_messaging\": false}",
+        "is_active": 1,
+        "is_featured": 0,
+        "sort_order": 1,
+        "created_at": "2026-12-18 05:51:36",
+        "updated_at": "2026-12-18 05:51:36"
+    },
+    {
+        "id": 2,
+        "business_group": null,
+        "name": "Growth",
+        "tagline": "For shops ready to sell on WhatsApp",
+        "price": "4500.00",
+        "billing_interval": "monthly",
+        "trial_days": 15,
+        "features": "[{\"label\": \"Everything in Starter\", \"included\": true}, {\"label\": \"WhatsApp chatbot ordering\", \"included\": true}, {\"label\": \"Order updates & payment reminders\", \"included\": true}, {\"label\": \"Restock alerts & review requests\", \"included\": true}, {\"label\": \"Staff roles & permissions\", \"included\": true}, {\"label\": \"Social posting & Meta ads\", \"included\": false}]",
+        "limits": "{\"branches\": 1, \"products\": 2000, \"staff_users\": 5, \"sales_per_month\": 5000, \"marketing_posts_per_month\": 0, \"whatsapp_messages_per_month\": 1000}",
+        "feature_flags": "{\"ads\": false, \"import\": true, \"social\": false, \"barcode\": true, \"payroll\": true, \"branding\": true, \"couriers\": false, \"services\": true, \"online_store\": false, \"result_alerts\": false, \"purchase_orders\": false, \"whatsapp_ordering\": true, \"whatsapp_messaging\": true}",
+        "is_active": 1,
+        "is_featured": 1,
+        "sort_order": 2,
+        "created_at": "2026-12-18 05:51:36",
+        "updated_at": "2026-12-18 05:51:36"
+    },
+    {
+        "id": 3,
+        "business_group": null,
+        "name": "Commerce",
+        "tagline": "For shops that market and advertise",
+        "price": "7500.00",
+        "billing_interval": "monthly",
+        "trial_days": 15,
+        "features": "[{\"label\": \"Everything in Growth\", \"included\": true}, {\"label\": \"Facebook & Instagram posts and Stories\", \"included\": true}, {\"label\": \"Meta ads incl. WhatsApp Status\", \"included\": true}, {\"label\": \"Ad results: chats, orders & sales\", \"included\": true}, {\"label\": \"QR posters & share kit\", \"included\": true}, {\"label\": \"Marketing overview\", \"included\": true}]",
+        "limits": "{\"branches\": 1, \"products\": null, \"staff_users\": 10, \"sales_per_month\": null, \"marketing_posts_per_month\": 60, \"whatsapp_messages_per_month\": 3000}",
+        "feature_flags": "{\"ads\": true, \"import\": true, \"social\": true, \"barcode\": true, \"payroll\": true, \"branding\": true, \"couriers\": true, \"services\": true, \"online_store\": true, \"result_alerts\": true, \"purchase_orders\": true, \"whatsapp_ordering\": true, \"whatsapp_messaging\": true}",
+        "is_active": 1,
+        "is_featured": 0,
+        "sort_order": 3,
+        "created_at": "2026-12-18 05:51:36",
+        "updated_at": "2026-12-18 05:51:36"
+    }
+]

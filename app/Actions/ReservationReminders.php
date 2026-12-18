@@ -41,7 +41,7 @@ class ReservationReminders
     public static function due(int $limit = 200): Collection
     {
         $shops = Shop::query()->where('whatsapp_messaging_enabled', true)->where('service_reminders_enabled', true)->whereNotNull('business_category')
-            ->get(['id', 'business_category', 'business_addons'])->filter(fn (Shop $shop) => $shop->usesTool(FoodTool::Reservations))->pluck('id')->all();
+            ->get(Shop::TOOL_COLUMNS)->filter(fn (Shop $shop) => $shop->usesTool(FoodTool::Reservations))->pluck('id')->all();
 
         return TableReservation::withoutGlobalScopes()
             ->whereIn('shop_id', $shops)

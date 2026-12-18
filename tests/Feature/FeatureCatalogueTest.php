@@ -26,7 +26,7 @@ class FeatureCatalogueTest extends TestCase
 
     protected function plan(array $limits = [], array $flags = []): Plan
     {
-        return Plan::create(['name' => 'Catalogue', 'price' => 1000, 'billing_interval' => 'monthly', 'features' => [['label' => 'x', 'included' => true]], 'limits' => $limits, 'feature_flags' => $flags]);
+        return Plan::create(['business_group' => \App\Enums\BusinessGroup::Retail, 'name' => 'Catalogue', 'price' => 1000, 'billing_interval' => 'monthly', 'features' => [['label' => 'x', 'included' => true]], 'limits' => $limits, 'feature_flags' => $flags]);
     }
 
     public function test_features_pair_with_at_most_one_limit_and_the_rest_are_core(): void
@@ -137,12 +137,15 @@ class FeatureCatalogueTest extends TestCase
 
     public function test_the_plan_editor_shows_a_limit_toggle_only_on_features_with_a_limit(): void
     {
-        $editor = Livewire::test('admin.plans')->call('openCreate')
+        // Nothing to fill until the plan's kind of business is picked; then one toggle per row with a count.
+        $editor = Livewire::test('admin.plans')->call('openCreate')->assertDontSee('Has a usage limit?')
+            ->set('businessGroup', 'retail')
             ->assertSee('Core limits')
             ->assertSee('Has a usage limit?');
 
         $html = $editor->html();
-        $this->assertSame(4, substr_count($html, 'Has a usage limit?'), 'WhatsApp ordering, WhatsApp messaging, Online store and Social.');
+        $countable = array_filter(\App\Support\PlanCatalogue::rowsFor(\App\Enums\BusinessGroup::Retail), fn ($row) => $row->countable());
+        $this->assertSame(count($countable), substr_count($html, 'Has a usage limit?'));
 
         foreach (LimitKey::core() as $key) {
             $this->assertStringContainsString('id="limit-'.$key->value.'"', $html);

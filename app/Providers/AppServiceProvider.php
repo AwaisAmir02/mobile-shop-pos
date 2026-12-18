@@ -47,6 +47,17 @@ class AppServiceProvider extends ServiceProvider
         }
 
         \App\Models\Product::observe(\App\Observers\LowStockObserver::class);
+
+        // Plan rows' own limits (food orders a month, students...), checked wherever the record is made.
+        \App\Support\PlanLimitGuard::register();
+
+        // A limit reached inside any Livewire action is a message to the user, not an error page.
+        \Livewire\on('exception', function ($component, \Throwable $e, callable $stopPropagation) {
+            if ($e instanceof \App\Exceptions\UsageLimitReached) {
+                $component->dispatch('toast', message: $e->getMessage(), type: 'error');
+                $stopPropagation();
+            }
+        });
         Event::listen(\Illuminate\Database\Events\TransactionRolledBack::class, fn () => $this->app->make(\App\Services\LowStockAlerts::class)->rolledBack());
 
         Event::listen(SocialiteWasCalled::class, [MicrosoftExtendSocialite::class, 'handle']);
@@ -72,6 +83,8 @@ class AppServiceProvider extends ServiceProvider
             \App\Http\Middleware\EnsureShopUser::class,
             \App\Http\Middleware\EnsureShopScreenAccess::class,
             \App\Http\Middleware\EnsureSubscriptionPaid::class,
+            // A tool its plan stops selling stops working on pages already open, too.
+            \App\Http\Middleware\EnsureShopUsesTool::class,
         ]);
 
         // The own website's public feed: each visitor, whatever site they're on.

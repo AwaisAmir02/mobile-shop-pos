@@ -70,7 +70,7 @@ trait PicksBusinessType
 
     /**
      * The plans this business can sign up to (Plan::availableTo): its group's
-     * own active plans, or the universal ones. Empty until a group is picked,
+     * own active plans (none while it has nothing on sale). Empty until a group is picked,
      * so nobody chooses a price before saying what they run.
      *
      * @return Collection<int, Plan>

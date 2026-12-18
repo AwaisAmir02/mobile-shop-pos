@@ -147,7 +147,8 @@ class FeatureCatalogueSnapshotTest extends TestCase
             ];
         }
 
-        $editor = Livewire::test('admin.plans')->call('openCreate');
+        // Every plan belongs to a kind of business since 2026-12-18; its rows appear once one is picked.
+        $editor = Livewire::test('admin.plans')->call('openCreate')->set('businessGroup', 'retail');
         $snapshot['plan_create_form'] = ['limits' => $editor->get('limits'), 'featureFlags' => $editor->get('featureFlags')];
         $editor->set('name', 'Created')->set('price', '999')
             ->set('limits.products', '25')->set('limits.whatsapp_messages_per_month', '0')->set('limits.branches', '3')
@@ -156,7 +157,7 @@ class FeatureCatalogueSnapshotTest extends TestCase
         $snapshot['plan_create'] = ['errors' => $editor->errors()->keys(), 'stored' => $this->storedPlan(Plan::where('name', 'Created')->sole()->id)];
 
         foreach (['branches' => '0', 'products' => '-1', 'sales_per_month' => 'abc'] as $key => $value) {
-            $editor = Livewire::test('admin.plans')->call('openCreate')->set('name', 'Invalid')->set('price', '1')->set('limits.'.$key, $value)->call('save');
+            $editor = Livewire::test('admin.plans')->call('openCreate')->set('businessGroup', 'retail')->set('name', 'Invalid')->set('price', '1')->set('limits.'.$key, $value)->call('save');
             $snapshot['plan_validation'][$key] = ['errors' => $editor->errors()->keys(), 'messages' => $editor->errors()->all()];
         }
 
@@ -243,7 +244,7 @@ class FeatureCatalogueSnapshotTest extends TestCase
 
     protected function plan(string $name, array $limits, array $flags): Plan
     {
-        return Plan::create(['name' => $name, 'price' => 1000, 'billing_interval' => 'monthly', 'features' => [['label' => 'x', 'included' => true]], 'limits' => $limits, 'feature_flags' => $flags]);
+        return Plan::create(['business_group' => \App\Enums\BusinessGroup::Retail, 'name' => $name, 'price' => 1000, 'billing_interval' => 'monthly', 'features' => [['label' => 'x', 'included' => true]], 'limits' => $limits, 'feature_flags' => $flags]);
     }
 
     protected function shop(string $name, ?Plan $plan, array $attributes = []): Shop

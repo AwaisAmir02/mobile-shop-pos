@@ -65,7 +65,8 @@ class FeeShares
     {
         $shop = Shop::find($shopId);
 
-        if ($shop === null || ! $shop->isEducation()) {
+        // The teacher's share is sold with the Batches row: off the plan, nothing is shared.
+        if ($shop === null || ! $shop->isEducation() || ! $shop->planAllowsRow(\App\Support\PlanCatalogue::toolKey(\App\Enums\EducationTool::Batches))) {
             return collect();
         }
 

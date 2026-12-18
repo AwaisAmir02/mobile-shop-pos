@@ -251,6 +251,12 @@ class CreateSale
         }
 
         $shop = Shop::findOrFail($sale->shop_id);
+
+        // A trade-in is a buyback: with the Buyback row off its plan, there's none on a sale either.
+        if (! $shop->planAllowsRow(\App\Support\PlanCatalogue::moduleKey(\App\Enums\ShopModule::Buybacks))) {
+            throw ValidationException::withMessages(['tradeIn.price' => 'Trade-ins aren’t available on this shop’s plan.']);
+        }
+
         $sellerName = trim((string) ($tradeIn['seller_name'] ?? '')) ?: (string) Customer::withoutGlobalScopes()->whereKey($sale->customer_id)->value('name');
 
         try {

@@ -1,0 +1,271 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\BusinessCategory;
+use App\Enums\BusinessGroup;
+use App\Enums\CompanyTool;
+use App\Enums\EducationTool;
+use App\Enums\FeatureKey;
+use App\Enums\FoodTool;
+use App\Enums\OnlineTool;
+use App\Enums\ServiceTradeTool;
+use App\Enums\SharedTool;
+use App\Enums\ShopModule;
+use App\Enums\WholesaleTool;
+
+/**
+ * What a group's plans can sell, row by row (owner, 2026-12-18): its plan
+ * features (BusinessGroup::planFeatures), every tool any of its sub-types
+ * uses, and for Retail the counter modules a mobile shop runs. Each plan
+ * ticks rows and may give a countable one a limit; a blank limit is
+ * unlimited. Every sub-type of the group sees every row, labelled with who
+ * has it when only some do ("Tables (for restaurants)").
+ *
+ * Left out on purpose, free on every plan: returns, store credit, exchanges,
+ * promotions and pack selling (no tool enum at all), Get a website
+ * (OnlineTool::WebsiteRequests, every group but Education), and the per-shop
+ * admin switches (variants, weighed items, expiry, ledger: not plan-controlled).
+ *
+ * A plan that doesn't mention a row (made before it existed, or sold to
+ * another group) leaves it on: only an admin unticking it takes it away.
+ */
+final class PlanCatalogue
+{
+    /** Tools no plan controls: the same for every group that has them. */
+    public const FREE_TOOLS = [OnlineTool::WebsiteRequests];
+
+    /** The Retail counter modules sold as rows, in pricing order. */
+    public const RETAIL_MODULES = [ShopModule::Repairs, ShopModule::SimSales, ShopModule::BalanceLoads, ShopModule::WalletLoads, ShopModule::Bills, ShopModule::NadraVerifications, ShopModule::Buybacks];
+
+    /** @return list<PlanRow> every row of $group's plans, in editor and pricing order: its tools, then features */
+    public static function rowsFor(BusinessGroup $group): array
+    {
+        static $cache = [];
+
+        return $cache[$group->value] ??= [...self::toolRows($group), ...self::moduleRows($group), ...self::featureRows($group)];
+    }
+
+    public static function row(BusinessGroup $group, string $key): ?PlanRow
+    {
+        foreach (self::rowsFor($group) as $row) {
+            if ($row->key === $key) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    public static function keysFor(BusinessGroup $group): array
+    {
+        return array_map(fn (PlanRow $row) => $row->key, self::rowsFor($group));
+    }
+
+    /** The row key a tool is stored under. */
+    public static function toolKey(WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|SharedTool $tool): string
+    {
+        return 'tool:'.$tool->value;
+    }
+
+    public static function moduleKey(ShopModule $module): string
+    {
+        return 'module:'.$module->value;
+    }
+
+    /** "restaurants", "gyms and personal trainers", "schools, colleges and academies" */
+    public static function audienceLabel(array $categories): string
+    {
+        $names = array_map(fn (BusinessCategory $category) => self::plural($category), $categories);
+
+        return 'for '.(count($names) > 1 ? implode(', ', array_slice($names, 0, -1)).' and '.end($names) : $names[0]);
+    }
+
+    /** @return list<PlanRow> */
+    protected static function featureRows(BusinessGroup $group): array
+    {
+        // A limit this group never counts (a food business's online orders: BusinessGroup::uncountedLimits) gets no number.
+        return array_map(
+            fn (FeatureKey $feature) => new PlanRow($feature->value, $feature->label(), $feature, limitKey: in_array($feature->limit(), $group->planLimits(), true) ? $feature->limit() : null),
+            array_values(array_filter(FeatureKey::pricingOrder(), fn (FeatureKey $feature) => in_array($feature, $group->planFeatures(), true))),
+        );
+    }
+
+    /** @return list<PlanRow> */
+    protected static function toolRows(BusinessGroup $group): array
+    {
+        $types = $group->signupCases();
+        $rows = [];
+
+        foreach (self::toolOrder($group) as $tool) {
+            if (in_array($tool, self::FREE_TOOLS, true)) {
+                continue;
+            }
+
+            $have = array_values(array_filter($types, fn (BusinessCategory $type) => in_array($tool, self::toolsOf($type), true)));
+
+            if ($have !== []) {
+                $rows[] = new PlanRow(self::toolKey($tool), self::toolLabel($tool), $tool, count($have) === count($types) ? [] : $have);
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @return list<PlanRow> */
+    protected static function moduleRows(BusinessGroup $group): array
+    {
+        if ($group !== BusinessGroup::Retail) {
+            return [];
+        }
+
+        // Every shop can switch these on in Settings › Modules; buybacks only phone and electronics shops (ShopModule::devicesOnly).
+        return array_map(fn (ShopModule $module) => new PlanRow(
+            self::moduleKey($module),
+            self::moduleLabel($module),
+            $module,
+            $module->devicesOnly() ? [BusinessCategory::MobileElectronics] : [],
+        ), self::RETAIL_MODULES);
+    }
+
+    /** Every tool $type can have: always, or by switching it on (Shop::usesTool's lists). @return list<object> */
+    protected static function toolsOf(BusinessCategory $type): array
+    {
+        return [
+            ...$type->wholesaleTools(), ...$type->onlineTools(), ...$type->serviceTradeTools(), ...$type->educationTools(),
+            ...$type->foodTools(), ...$type->companyTools(), ...$type->sharedTools(), ...$type->optionalSharedTools(),
+        ];
+    }
+
+    /** The group's own kind of tool first, then the borrowed ones (staff attendance in a school), then shared ones. */
+    protected static function toolOrder(BusinessGroup $group): array
+    {
+        $own = match ($group) {
+            BusinessGroup::Retail, BusinessGroup::Wholesale => WholesaleTool::cases(),
+            BusinessGroup::Online => OnlineTool::cases(),
+            BusinessGroup::SalonFitness, BusinessGroup::RepairCentres => ServiceTradeTool::cases(),
+            BusinessGroup::Education => EducationTool::cases(),
+            BusinessGroup::Food => FoodTool::cases(),
+            BusinessGroup::Company => CompanyTool::cases(),
+        };
+
+        $order = [];
+
+        foreach ([...$own, ...WholesaleTool::cases(), ...CompanyTool::cases(), ...ServiceTradeTool::cases(), ...OnlineTool::cases(), ...SharedTool::cases()] as $tool) {
+            if (! in_array($tool, $order, true)) {
+                $order[] = $tool;
+            }
+        }
+
+        return $order;
+    }
+
+    public static function toolLabel(WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|SharedTool $tool): string
+    {
+        return match ($tool) {
+            WholesaleTool::Cheques => 'Cheques & PDC register',
+            WholesaleTool::PurchaseReturns => 'Purchase returns to suppliers',
+            WholesaleTool::BonusQuantity => 'Bonus stock on purchases',
+            WholesaleTool::Contra => 'Contra: a customer who is also a vendor',
+            WholesaleTool::SalesOrders => 'Sales orders, load sheets & challans',
+            WholesaleTool::Routes => 'Delivery routes & order bookers',
+            WholesaleTool::Schemes => 'Trade schemes & claims',
+            OnlineTool::Delivery => 'Delivery details & charges',
+            OnlineTool::OrderHolds => 'Stock held for pending orders',
+            OnlineTool::CourierSettlements => 'Courier payouts',
+            OnlineTool::ParcelReturns => 'RTO & parcel returns',
+            OnlineTool::Marketplace => 'Daraz order & payout imports',
+            OnlineTool::PaymentLinks => 'JazzCash payment links',
+            OnlineTool::ReviewRequests => 'Review requests',
+            OnlineTool::Storefronts => 'Shopify & WooCommerce stores',
+            OnlineTool::WebsiteRequests => 'Get a website',
+            ServiceTradeTool::JobCards => 'Job cards',
+            ServiceTradeTool::ServiceMenu => 'Service menu',
+            ServiceTradeTool::Appointments => 'Appointments',
+            ServiceTradeTool::WalkIns => 'Walk-in queue',
+            ServiceTradeTool::StaffEarnings => 'Staff commission',
+            ServiceTradeTool::Memberships => 'Memberships & packages',
+            ServiceTradeTool::GiftVouchers => 'Gift vouchers',
+            ServiceTradeTool::Deposits => 'Advances & deposits',
+            ServiceTradeTool::CheckIns => 'Member check-ins',
+            ServiceTradeTool::Biometric => 'Fingerprint device check-in',
+            ServiceTradeTool::ClientNotes => 'Client notes',
+            ServiceTradeTool::Broadcasts => 'Broadcasts',
+            ServiceTradeTool::StaffAttendance => 'Staff attendance',
+            EducationTool::Students => 'Students & families',
+            EducationTool::Fees => 'Fee vouchers & defaulters',
+            EducationTool::StudentAttendance => 'Student attendance & absence alerts',
+            EducationTool::Exams => 'Exams & report cards',
+            EducationTool::Timetable => 'Timetable',
+            EducationTool::Transport => 'Transport routes',
+            EducationTool::Batches => 'Batches & teacher fee share',
+            FoodTool::Orders => 'Food orders & bills',
+            FoodTool::Tables => 'Tables & dine-in',
+            FoodTool::Kitchen => 'Kitchen tickets & screen',
+            FoodTool::Menu => 'Menu & recipes',
+            FoodTool::Riders => 'Riders & delivery',
+            FoodTool::Production => 'Production from recipes',
+            FoodTool::CakeOrders => 'Cake orders',
+            FoodTool::Catering => 'Catering events & per-head quotes',
+            FoodTool::Reservations => 'Table reservations',
+            FoodTool::QrOrdering => 'Table QR ordering',
+            FoodTool::Platforms => 'Delivery platform orders',
+            CompanyTool::Manufacturing => 'Production, work orders & job work',
+            CompanyTool::Quotations => 'Quotations & proforma invoices',
+            CompanyTool::Projects => 'Projects billed by milestone',
+            CompanyTool::Retainers => 'Monthly retainers',
+            CompanyTool::ClientWithholding => 'Tax withheld by clients',
+            CompanyTool::Imports => 'Import shipments & landed cost',
+            SharedTool::Enquiries => 'Enquiries & follow-ups',
+            SharedTool::PurchaseSuggestions => 'Purchase suggestions',
+        };
+    }
+
+    public static function moduleLabel(ShopModule $module): string
+    {
+        return match ($module) {
+            ShopModule::Repairs => 'Repairs',
+            ShopModule::SimSales => 'SIM sales',
+            ShopModule::BalanceLoads => 'Balance loads',
+            ShopModule::WalletLoads => 'Wallet loads',
+            ShopModule::Bills => 'Utility bill payments',
+            ShopModule::NadraVerifications => 'NADRA verification',
+            ShopModule::Buybacks => 'Used phone buyback & trade-in',
+            default => $module->label(),
+        };
+    }
+
+    protected static function plural(BusinessCategory $category): string
+    {
+        return match ($category) {
+            BusinessCategory::MobileElectronics => 'mobile shops',
+            BusinessCategory::Kiryana => 'kiryana stores',
+            BusinessCategory::Pharmacy => 'pharmacies',
+            BusinessCategory::Clothing => 'clothing shops',
+            BusinessCategory::Other => 'other shops',
+            BusinessCategory::Wholesaler => 'wholesalers',
+            BusinessCategory::Trader => 'traders',
+            BusinessCategory::Distributor => 'distributors',
+            BusinessCategory::SocialSeller => 'social sellers',
+            BusinessCategory::DarazSeller => 'Daraz sellers',
+            BusinessCategory::OnlineBrand => 'online brands',
+            BusinessCategory::OnlineSeller => 'online sellers',
+            BusinessCategory::RepairWorkshop => 'repair workshops',
+            BusinessCategory::Salon => 'salons',
+            BusinessCategory::Spa => 'spas',
+            BusinessCategory::Gym => 'gyms',
+            BusinessCategory::PersonalTraining => 'personal trainers',
+            BusinessCategory::School => 'schools',
+            BusinessCategory::College => 'colleges',
+            BusinessCategory::Academy => 'academies',
+            BusinessCategory::Restaurant => 'restaurants',
+            BusinessCategory::HomeKitchen => 'home kitchens',
+            BusinessCategory::Bakery => 'bakeries',
+            BusinessCategory::Catering => 'caterers',
+            BusinessCategory::Manufacturer => 'manufacturers',
+            BusinessCategory::TradingCompany => 'importers',
+            BusinessCategory::Agency => 'agencies',
+        };
+    }
+}

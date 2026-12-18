@@ -143,9 +143,9 @@ class StoreConnection extends Model
     {
         $shop = Shop::find($this->shop_id);
 
-        // A food shop's delivery platform (Food group P2): its own tool, nothing from the plan.
+        // A food shop's delivery platform (Food group P2): its own plan row, and food orders to take them in.
         if ($this->to_kitchen) {
-            return (bool) $shop?->usesTool(\App\Enums\FoodTool::Platforms);
+            return (bool) $shop?->usesTool(\App\Enums\FoodTool::Platforms) && $shop->usesTool(\App\Enums\FoodTool::Orders);
         }
 
         return $this->driver->isMarketplace()

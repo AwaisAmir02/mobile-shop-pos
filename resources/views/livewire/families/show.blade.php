@@ -68,7 +68,9 @@ new #[Layout('layouts.app')] #[Title('Family')] class extends Component
 
     protected function canFees(): bool
     {
-        return Auth::user()->hasAccessTo('fee-vouchers') || Auth::user()->hasAccessTo('fee-setup');
+        // Fee vouchers are their own plan row: off its plan, the family page shows the children only.
+        return (Auth::user()->hasAccessTo('fee-vouchers') || Auth::user()->hasAccessTo('fee-setup'))
+            && Auth::user()->shop->usesTool(\App\Enums\EducationTool::Fees);
     }
 
     public function openReceive(): void
@@ -122,7 +124,7 @@ new #[Layout('layouts.app')] #[Title('Family')] class extends Component
 
     public function addCharge(): void
     {
-        abort_unless(Auth::user()->hasAccessTo('fee-setup'), 403);
+        abort_unless(Auth::user()->hasAccessTo('fee-setup') && $this->canFees(), 403);
 
         try {
             FeeVouchers::addCharge($this->customer, FeeChargeKind::from($this->chargeKind), (float) $this->chargeAmount, $this->chargeDescription, $this->chargeStudent !== '' ? (int) $this->chargeStudent : null, $this->chargeHead !== '' ? (int) $this->chargeHead : null, Auth::id());
@@ -138,7 +140,7 @@ new #[Layout('layouts.app')] #[Title('Family')] class extends Component
 
     public function cancelCharge(int $id): void
     {
-        abort_unless(Auth::user()->hasAccessTo('fee-setup'), 403);
+        abort_unless(Auth::user()->hasAccessTo('fee-setup') && $this->canFees(), 403);
 
         try {
             FeeVouchers::cancelCharge(FeeCharge::query()->where('customer_id', $this->customer->id)->findOrFail($id));

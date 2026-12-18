@@ -17,8 +17,8 @@ use Tests\TestCase;
 
 /**
  * The pricing pages and signup with business-type plans (pricing redesign S3,
- * 2026-12-02): /pricing picks a kind of business, /pricing/{group} shows its
- * plans (its own active ones, else the universal ones), and signup asks the
+ * 2026-12-02; one page with a picker since 2026-12-18): /pricing/{group} opens
+ * on that kind's own active plans (no universal plans any more), and signup asks the
  * kind of business before the plan and accepts only a plan on offer to it.
  */
 class PlanBusinessGroupSiteTest extends TestCase
@@ -46,7 +46,7 @@ class PlanBusinessGroupSiteTest extends TestCase
             'feature_flags' => [],
             'trial_days' => 15,
             'is_active' => true,
-            'sort_order' => Plan::forGroup($group)->max('sort_order') + 1,
+            'sort_order' => Plan::where('business_group', $group?->value)->max('sort_order') + 1,
         ]);
     }
 
@@ -76,43 +76,50 @@ class PlanBusinessGroupSiteTest extends TestCase
         return $component->set('code', Mail::sent(VerificationCodeMail::class)->last()->code)->call('verify');
     }
 
-    public function test_the_pricing_page_asks_the_kind_of_business_first_with_each_ones_lowest_price(): void
+    /** One group's panel on the single pricing page (B7, 2026-12-18). */
+    protected function panel(string $html, BusinessGroup $group): string
     {
-        $this->plan('Starter', null, 4500);
-        $this->plan('Business', null, 9500);
+        return str($html)->after('data-pricing-panel="'.$group->slug().'"')->before('data-pricing-panel=')->toString();
+    }
+
+    public function test_one_pricing_page_picks_the_kind_of_business_and_shows_each_ones_own_plans(): void
+    {
+        $this->plan('Starter', BusinessGroup::Retail, 4500);
         $this->plan('Home Kitchen', BusinessGroup::Food, 3000);
 
-        $page = $this->get('/pricing')->assertOk()->assertSee('What kind of business are you?');
+        $page = $this->get('/pricing')->assertOk()->assertSee('Your kind of business');
 
         foreach (BusinessGroup::cases() as $group) {
-            $page->assertSee('data-pricing-card="'.$group->slug().'"', false)
-                ->assertSee('href="'.route('site.pricing.group', $group->slug()).'"', false);
+            $page->assertSee('<option value="'.$group->slug().'" data-url="'.route('site.pricing.group', $group->slug()).'"', false)
+                ->assertSee('data-pricing-panel="'.$group->slug().'"', false);
         }
 
         $html = $page->getContent();
-        $this->assertMatchesRegularExpression('#data-pricing-card="food".*?Rs 3,000#s', $html);
-        $this->assertMatchesRegularExpression('#data-pricing-card="retail".*?Rs 4,500#s', $html);
-        $page->assertDontSee('signup?plan=', false)->assertDontSee('>Business</h2>', false);
+        $this->assertStringContainsString('Rs 3,000', $this->panel($html, BusinessGroup::Food));
+        $this->assertStringNotContainsString('Rs 4,500', $this->panel($html, BusinessGroup::Food));
+        $this->assertStringContainsString('Rs 4,500', $this->panel($html, BusinessGroup::Retail));
+        $this->assertStringContainsString('Plans are being updated', $this->panel($html, BusinessGroup::Education));
     }
 
-    public function test_a_group_page_shows_its_own_active_plans_or_else_the_universal_ones(): void
+    public function test_a_group_shows_only_its_own_active_plans(): void
     {
-        $this->plan('Starter Universal', null, 4500);
+        $this->plan('Starter Retail', BusinessGroup::Retail, 4500);
         $this->plan('Kitchen Basic', BusinessGroup::Food, 3000);
         $this->plan('Kitchen Pro', BusinessGroup::Food, 7000);
         $this->plan('School Draft', BusinessGroup::Education, 2000, ['is_active' => false]);
+        $this->plan('No group', null, 1000);
 
-        $this->get('/pricing/food')->assertOk()
-            ->assertSeeInOrder(['Kitchen Basic', 'Rs 3,000', 'Kitchen Pro', 'Rs 7,000'])
-            ->assertDontSee('Starter Universal')
-            ->assertSee('These plans are made for food &amp; restaurants', false);
+        $html = $this->get('/pricing/food')->assertOk()->getContent();
+        $food = $this->panel($html, BusinessGroup::Food);
+        $this->assertMatchesRegularExpression('#Kitchen Basic.*Rs 3,000.*Kitchen Pro.*Rs 7,000#s', $food);
+        $this->assertStringNotContainsString('Starter Retail', $food);
+        $this->assertStringContainsString('These plans are made for food &amp; restaurants', $food);
 
-        $this->get('/pricing/education')->assertOk()
-            ->assertSee('Starter Universal')
-            ->assertDontSee('School Draft')
-            ->assertSee('These are our standard plans, the same for every kind of business.');
+        $education = $this->panel($html, BusinessGroup::Education);
+        $this->assertStringNotContainsString('School Draft', $education);
+        $this->assertStringContainsString('Plans are being updated', $education);
 
-        $this->get('/pricing/retail')->assertOk()->assertSee('Starter Universal')->assertDontSee('Kitchen Basic');
+        $this->assertStringNotContainsString('No group', $html, 'A plan with no group is shown nowhere.');
     }
 
     public function test_the_same_plan_name_sells_at_each_groups_own_price(): void
@@ -120,35 +127,40 @@ class PlanBusinessGroupSiteTest extends TestCase
         $this->plan('Business', BusinessGroup::Retail, 9500);
         $this->plan('Business', BusinessGroup::Education, 3500);
 
-        $this->get('/pricing/retail')->assertSee('Rs 9,500')->assertDontSee('Rs 3,500');
-        $this->get('/pricing/education')->assertSee('Rs 3,500')->assertDontSee('Rs 9,500');
+        $html = $this->get('/pricing/retail')->getContent();
+        $this->assertStringContainsString('Rs 9,500', $this->panel($html, BusinessGroup::Retail));
+        $this->assertStringNotContainsString('Rs 3,500', $this->panel($html, BusinessGroup::Retail));
+        $this->assertStringContainsString('Rs 3,500', $this->panel($html, BusinessGroup::Education));
+        $this->assertStringNotContainsString('Rs 9,500', $this->panel($html, BusinessGroup::Education));
     }
 
-    public function test_a_universal_plan_shown_to_one_group_lists_only_what_that_group_uses(): void
+    public function test_a_groups_plan_lists_only_what_that_group_uses(): void
     {
-        $this->plan('Starter', null, 4500, ['feature_flags' => ['couriers' => true, 'result_alerts' => true, 'services' => true]]);
+        $this->plan('Campus', BusinessGroup::Education, 4500, ['feature_flags' => ['couriers' => true, 'result_alerts' => true, 'services' => true]]);
+        $this->plan('Seller', BusinessGroup::Online, 4500, ['feature_flags' => ['couriers' => true]]);
 
-        $this->get('/pricing/education')
-            ->assertSee(FeatureKey::ResultAlerts->label())
-            ->assertDontSee('Courier booking')
-            ->assertDontSee('Counter services (mobile shops)');
+        $html = $this->get('/pricing')->getContent();
+        $education = $this->panel($html, BusinessGroup::Education);
+        $this->assertStringContainsString(FeatureKey::ResultAlerts->label(), $education);
+        $this->assertStringNotContainsString('Courier booking', $education);
+        $this->assertStringNotContainsString('Counter services (mobile shops)', $education);
 
-        $this->get('/pricing/online')
-            ->assertSee('Courier booking')
-            ->assertDontSee(FeatureKey::ResultAlerts->label());
+        $online = $this->panel($html, BusinessGroup::Online);
+        $this->assertStringContainsString('Courier booking', $online);
+        $this->assertStringNotContainsString(FeatureKey::ResultAlerts->label(), $online);
 
-        // Display only: the plan itself still switches every one of them on.
-        $this->assertTrue(Plan::sole()->includes(FeatureKey::ResultAlerts));
+        // A group plan keeps only its own group's features (Plan::booted).
+        $this->assertArrayNotHasKey('couriers', Plan::where('name', 'Campus')->sole()->feature_flags);
     }
 
     public function test_group_pages_link_signup_with_the_group_and_only_known_groups_have_a_page(): void
     {
-        $plan = $this->plan('Starter', null, 4500);
+        $plan = $this->plan('Studio', BusinessGroup::SalonFitness, 4500);
 
-        $this->get('/pricing/services')->assertOk()
-            ->assertSee(e(route('site.signup', ['plan' => $plan->id, 'group' => 'services'])), false)
-            ->assertSee('aria-current="page"', false);
+        $this->get('/pricing/salon-gym')->assertOk()
+            ->assertSee(e(route('site.signup', ['plan' => $plan->id, 'group' => 'salon-gym'])), false);
 
+        $this->get('/pricing/services')->assertRedirect('/pricing/salon-gym');
         $this->get('/pricing/service_trades')->assertNotFound();
         $this->get('/pricing/clinic')->assertNotFound();
     }
@@ -168,9 +180,10 @@ class PlanBusinessGroupSiteTest extends TestCase
 
     public function test_the_home_page_price_range_covers_every_plan_someone_can_sign_up_to(): void
     {
-        $this->plan('Starter', null, 4500);
+        $this->plan('Starter', BusinessGroup::Retail, 4500);
         $this->plan('Kitchen', BusinessGroup::Food, 2000);
         $this->plan('School Draft', BusinessGroup::Education, 1000, ['is_active' => false]);
+        $this->plan('No group', null, 500);
 
         $html = $this->get('/')->assertOk()->getContent();
 
@@ -180,50 +193,53 @@ class PlanBusinessGroupSiteTest extends TestCase
 
     public function test_signup_lists_no_plan_until_the_kind_of_business_is_picked_then_that_groups_plans(): void
     {
-        $this->plan('Starter Universal', null, 4500);
+        $this->plan('Starter Retail', BusinessGroup::Retail, 4500);
         $featured = $this->plan('Kitchen Pro', BusinessGroup::Food, 7000, ['is_featured' => true]);
         $this->plan('Kitchen Basic', BusinessGroup::Food, 3000);
 
         Livewire::test('signup.form')
             ->assertSee('data-plans-waiting', false)
-            ->assertDontSee('Starter Universal')
+            ->assertDontSee('Starter Retail')
             ->set('businessGroup', 'food')
             ->assertSet('planId', (string) $featured->id)
             ->assertSee('Kitchen Basic')
-            ->assertDontSee('Starter Universal')
+            ->assertDontSee('Starter Retail')
             ->set('businessGroup', 'retail')
-            ->assertSee('Starter Universal')
+            ->assertSee('Starter Retail')
             ->assertDontSee('Kitchen Basic')
-            ->assertSet('planId', (string) Plan::where('name', 'Starter Universal')->value('id'));
+            ->assertSet('planId', (string) Plan::where('name', 'Starter Retail')->value('id'));
     }
 
     public function test_a_pricing_page_link_starts_signup_on_its_group_and_plan(): void
     {
-        $universal = $this->plan('Starter', null, 4500);
-        $this->plan('Growth', null, 6500, ['is_featured' => true]);
+        $retail = $this->plan('Starter', BusinessGroup::Retail, 4500, ['is_featured' => true]);
         $kitchen = $this->plan('Kitchen', BusinessGroup::Food, 3000);
+        $campus = $this->plan('Campus', BusinessGroup::Education, 2500);
 
         Livewire::test('signup.form', ['plan' => (string) $kitchen->id])
             ->assertSet('businessGroup', 'food')
             ->assertSet('planId', (string) $kitchen->id);
 
-        Livewire::test('signup.form', ['plan' => (string) $universal->id, 'group' => 'education'])
-            ->assertSet('businessGroup', 'education')
-            ->assertSet('planId', (string) $universal->id);
+        // The plan's own group wins over a group in the link.
+        Livewire::test('signup.form', ['plan' => (string) $kitchen->id, 'group' => 'education'])
+            ->assertSet('businessGroup', 'food')
+            ->assertSet('planId', (string) $kitchen->id);
 
-        // A universal plan picked before the kind of business survives the pick.
-        Livewire::test('signup.form', ['plan' => (string) $universal->id])
-            ->assertSet('businessGroup', '')
-            ->assertSet('planId', (string) $universal->id)
+        Livewire::test('signup.form', ['group' => 'education'])
+            ->assertSet('businessGroup', 'education')
+            ->assertSet('planId', (string) $campus->id);
+
+        // Picking another kind of business swaps in that kind's plan.
+        Livewire::test('signup.form', ['plan' => (string) $kitchen->id])
             ->set('businessCategory', 'kiryana')
-            ->assertSet('planId', (string) $universal->id);
+            ->assertSet('planId', (string) $retail->id);
 
         $this->get(route('site.signup', ['plan' => $kitchen->id, 'group' => 'food']))->assertOk()->assertSee('Kitchen');
     }
 
     public function test_a_school_signs_up_on_a_school_plan_and_cannot_take_another_groups_plan(): void
     {
-        $this->plan('Starter', null, 4500);
+        $this->plan('Starter', BusinessGroup::Retail, 4500);
         $school = $this->plan('Business', BusinessGroup::Education, 3500, ['trial_days' => 10]);
         $kitchen = $this->plan('Kitchen', BusinessGroup::Food, 3000);
 
@@ -243,7 +259,7 @@ class PlanBusinessGroupSiteTest extends TestCase
     public function test_a_plan_hidden_while_the_code_was_on_its_way_is_refused_and_no_shop_is_made(): void
     {
         $kitchen = $this->plan('Kitchen', BusinessGroup::Food, 3000);
-        $this->plan('Starter', null, 4500);
+        $this->plan('Starter', BusinessGroup::Retail, 4500);
 
         $component = $this->submitSignup(['businessCategory' => 'restaurant', 'planId' => (string) $kitchen->id])->assertHasNoErrors();
         $kitchen->update(['is_active' => false]);
@@ -256,7 +272,7 @@ class PlanBusinessGroupSiteTest extends TestCase
     public function test_social_signup_completes_on_the_group_plan_and_refuses_another_groups(): void
     {
         $kitchen = $this->plan('Kitchen', BusinessGroup::Food, 3000);
-        $this->plan('Starter', null, 4500);
+        $this->plan('Starter', BusinessGroup::Retail, 4500);
         session([SocialLoginController::PENDING_KEY => ['provider' => 'google', 'provider_user_id' => 'g-1', 'email' => 'chef@example.pk', 'name' => 'Ali Chef']]);
 
         $component = Livewire::test('signup.complete', ['plan' => (string) $kitchen->id])

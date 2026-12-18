@@ -1396,7 +1396,7 @@
     },
     "admin_page": {
         "Addons": {
-            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login addons@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes Addons and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan No plan Full — Rs 1,000 / month Partial — Rs 1,000 / month Empty — Rs 1,000 / month Starter — Rs 2,500 / month Growth — Rs 4,500 / month Commerce — Rs 7,500 / month No matches. Universal plans. To put this shop on a business-type plan, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 3 Staff users Plan: unlimited Sales this month Plan: unlimited WhatsApp messages this month Plan: unlimited Marketing posts this month Plan: 0 Branches Plan: unlimited WhatsApp orders this month Plan: unlimited Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 0 / 503 Staff users 0 / Unlimited Sales this month 0 / Unlimited WhatsApp messages this month 0 / Unlimited Marketing posts this month 0 / 0 WhatsApp orders this month 0 / Unlimited Add-ons Ads unlock · until 14 Nov 2026 Active Social unlock · until 25 Nov 2026 Active Pack Active Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner Addons addons@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Disabled for this shop Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
+            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login addons@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes Addons and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan doesn’t match business type Partial · Shops (Retail) is sold to Shops (Retail), but this shop is not set to any business type. Its features, limits and price stay as they are until you move it. Plan No plan Partial — Rs 1,000 / month No matches. With no plan yet, choose one of its kind of business’s plans. To change the plan of a shop already on one, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 3 Staff users Plan: unlimited Sales this month Plan: unlimited WhatsApp messages this month Plan: unlimited Marketing posts this month Plan: 0 Branches Plan: unlimited WhatsApp orders this month Plan: unlimited Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. Plan doesn’t match business type. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 0 / 503 Staff users 0 / Unlimited Sales this month 0 / Unlimited WhatsApp messages this month 0 / Unlimited Marketing posts this month 0 / 0 WhatsApp orders this month 0 / Unlimited Add-ons Ads unlock · until 14 Nov 2026 Active Social unlock · until 25 Nov 2026 Active Pack Active Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner Addons addons@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Disabled for this shop Plan rows The tools this shop’s plan sells, as this shop has them. “Plan” follows Partial; On or Off is for this shop only. A tool its trade doesn’t use stays hidden whatever this says. A number here replaces the plan’s limit; blank follows it. Purchase returns to suppliers 0 used · Unlimited purchase returns Plan On Off Repairs 0 used · Unlimited repairs Plan On Off SIM sales 0 used · Unlimited SIM sales Plan On Off Balance loads 0 used · Unlimited balance loads Plan On Off Wallet loads 0 used · Unlimited wallet loads Plan On Off Utility bill payments 0 used · Unlimited bill payments Plan On Off NADRA verification 0 used · Unlimited NADRA verifications Plan On Off Used phone buyback & trade-in (for mobile shops) 0 used · Unlimited buybacks Plan On Off Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
             "attributes": [
                 "role=tablist",
                 "aria-label=Shop sections",
@@ -1438,6 +1438,30 @@
                 "aria-checked=false",
                 "aria-label=Enable Products Import",
                 "wire:confirm=Enable Products Import for this shop?",
+                "placeholder=Plan",
+                "aria-label=Purchase returns to suppliers limit for this shop",
+                "aria-label=Purchase returns to suppliers for this shop",
+                "placeholder=Plan",
+                "aria-label=Repairs limit for this shop",
+                "aria-label=Repairs for this shop",
+                "placeholder=Plan",
+                "aria-label=SIM sales limit for this shop",
+                "aria-label=SIM sales for this shop",
+                "placeholder=Plan",
+                "aria-label=Balance loads limit for this shop",
+                "aria-label=Balance loads for this shop",
+                "placeholder=Plan",
+                "aria-label=Wallet loads limit for this shop",
+                "aria-label=Wallet loads for this shop",
+                "placeholder=Plan",
+                "aria-label=Utility bill payments limit for this shop",
+                "aria-label=Utility bill payments for this shop",
+                "placeholder=Plan",
+                "aria-label=NADRA verification limit for this shop",
+                "aria-label=NADRA verification for this shop",
+                "placeholder=Plan",
+                "aria-label=Used phone buyback & trade-in limit for this shop",
+                "aria-label=Used phone buyback & trade-in for this shop",
                 "role=switch",
                 "aria-checked=true",
                 "aria-label=Turn off Dashboard",
@@ -1623,7 +1647,7 @@
             }
         },
         "Legacy only": {
-            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login legacy-only@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes Legacy only and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan No plan Full — Rs 1,000 / month Partial — Rs 1,000 / month Empty — Rs 1,000 / month Starter — Rs 2,500 / month Growth — Rs 4,500 / month Commerce — Rs 7,500 / month No matches. Universal plans. To put this shop on a business-type plan, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: unlimited Staff users Plan: unlimited Sales this month Plan: unlimited WhatsApp messages this month Plan: unlimited · Feature off for this shop (WhatsApp messaging is off), so nothing is counted Marketing posts this month Plan: unlimited · Feature off for this shop (needs WhatsApp or Social posting), so nothing is counted Branches Plan: unlimited WhatsApp orders this month Plan: unlimited · Feature off for this shop (WhatsApp ordering is off), so nothing is counted Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 0 / Unlimited Staff users 0 / Unlimited Sales this month 0 / Unlimited Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner Legacy only legacy-only@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Disabled for this shop Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Needs WhatsApp or Social posting Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Needs WhatsApp, Social posting, Meta ads, Online store or Courier booking Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
+            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login legacy-only@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes Legacy only and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan doesn’t match business type Empty · Shops (Retail) is sold to Shops (Retail), but this shop is not set to any business type. Its features, limits and price stay as they are until you move it. Plan No plan Empty — Rs 1,000 / month No matches. With no plan yet, choose one of its kind of business’s plans. To change the plan of a shop already on one, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: unlimited Staff users Plan: unlimited Sales this month Plan: unlimited WhatsApp messages this month Plan: unlimited · Feature off for this shop (WhatsApp messaging is off), so nothing is counted Marketing posts this month Plan: unlimited · Feature off for this shop (needs WhatsApp or Social posting), so nothing is counted Branches Plan: unlimited WhatsApp orders this month Plan: unlimited · Feature off for this shop (WhatsApp ordering is off), so nothing is counted Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. Plan doesn’t match business type. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 0 / Unlimited Staff users 0 / Unlimited Sales this month 0 / Unlimited Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner Legacy only legacy-only@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Disabled for this shop Plan rows The tools this shop’s plan sells, as this shop has them. “Plan” follows Empty; On or Off is for this shop only. A tool its trade doesn’t use stays hidden whatever this says. A number here replaces the plan’s limit; blank follows it. Purchase returns to suppliers 0 used · Unlimited purchase returns Plan On Off Repairs 0 used · Unlimited repairs Plan On Off SIM sales 0 used · Unlimited SIM sales Plan On Off Balance loads 0 used · Unlimited balance loads Plan On Off Wallet loads 0 used · Unlimited wallet loads Plan On Off Utility bill payments 0 used · Unlimited bill payments Plan On Off NADRA verification 0 used · Unlimited NADRA verifications Plan On Off Used phone buyback & trade-in (for mobile shops) 0 used · Unlimited buybacks Plan On Off Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Needs WhatsApp or Social posting Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Needs WhatsApp, Social posting, Meta ads, Online store or Courier booking Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
             "attributes": [
                 "role=tablist",
                 "aria-label=Shop sections",
@@ -1661,6 +1685,30 @@
                 "aria-checked=false",
                 "aria-label=Enable Products Import",
                 "wire:confirm=Enable Products Import for this shop?",
+                "placeholder=Plan",
+                "aria-label=Purchase returns to suppliers limit for this shop",
+                "aria-label=Purchase returns to suppliers for this shop",
+                "placeholder=Plan",
+                "aria-label=Repairs limit for this shop",
+                "aria-label=Repairs for this shop",
+                "placeholder=Plan",
+                "aria-label=SIM sales limit for this shop",
+                "aria-label=SIM sales for this shop",
+                "placeholder=Plan",
+                "aria-label=Balance loads limit for this shop",
+                "aria-label=Balance loads for this shop",
+                "placeholder=Plan",
+                "aria-label=Wallet loads limit for this shop",
+                "aria-label=Wallet loads for this shop",
+                "placeholder=Plan",
+                "aria-label=Utility bill payments limit for this shop",
+                "aria-label=Utility bill payments for this shop",
+                "placeholder=Plan",
+                "aria-label=NADRA verification limit for this shop",
+                "aria-label=NADRA verification for this shop",
+                "placeholder=Plan",
+                "aria-label=Used phone buyback & trade-in limit for this shop",
+                "aria-label=Used phone buyback & trade-in for this shop",
                 "role=switch",
                 "aria-checked=true",
                 "aria-label=Turn off Dashboard",
@@ -1844,7 +1892,7 @@
             }
         },
         "On Full": {
-            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 9 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login on-full@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes On Full and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan No plan Full — Rs 1,000 / month Partial — Rs 1,000 / month Empty — Rs 1,000 / month Starter — Rs 2,500 / month Growth — Rs 4,500 / month Commerce — Rs 7,500 / month No matches. Universal plans. To put this shop on a business-type plan, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 10 Staff users Plan: 2 Sales this month Plan: 100 WhatsApp messages this month Plan: 50 Marketing posts this month Plan: 5 Branches Plan: 2 WhatsApp orders this month Plan: unlimited Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 9 / 10 Staff users 1 / 2 Sales this month 0 / 100 WhatsApp messages this month 0 / 50 Marketing posts this month 0 / 5 Branches 2 / 2 WhatsApp orders this month 0 / Unlimited Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner On Full on-full@example.test Owner Active Deactivate Staff Full staff-full@example.test No role Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Enabled for this shop Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
+            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 9 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login on-full@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes On Full and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan doesn’t match business type Full · Shops (Retail) is sold to Shops (Retail), but this shop is not set to any business type. Its features, limits and price stay as they are until you move it. Plan No plan Full — Rs 1,000 / month No matches. With no plan yet, choose one of its kind of business’s plans. To change the plan of a shop already on one, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 10 Staff users Plan: 2 Sales this month Plan: 100 WhatsApp messages this month Plan: 50 Marketing posts this month Plan: 5 Branches Plan: 2 WhatsApp orders this month Plan: unlimited Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. Plan doesn’t match business type. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 9 / 10 Staff users 1 / 2 Sales this month 0 / 100 WhatsApp messages this month 0 / 50 Marketing posts this month 0 / 5 Branches 2 / 2 WhatsApp orders this month 0 / Unlimited Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner On Full on-full@example.test Owner Active Deactivate Staff Full staff-full@example.test No role Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Enabled for this shop Plan rows The tools this shop’s plan sells, as this shop has them. “Plan” follows Full; On or Off is for this shop only. A tool its trade doesn’t use stays hidden whatever this says. A number here replaces the plan’s limit; blank follows it. Purchase returns to suppliers 0 used · Unlimited purchase returns Plan On Off Repairs 0 used · Unlimited repairs Plan On Off SIM sales 0 used · Unlimited SIM sales Plan On Off Balance loads 0 used · Unlimited balance loads Plan On Off Wallet loads 0 used · Unlimited wallet loads Plan On Off Utility bill payments 0 used · Unlimited bill payments Plan On Off NADRA verification 0 used · Unlimited NADRA verifications Plan On Off Used phone buyback & trade-in (for mobile shops) 0 used · Unlimited buybacks Plan On Off Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
             "attributes": [
                 "role=tablist",
                 "aria-label=Shop sections",
@@ -1895,6 +1943,30 @@
                 "aria-checked=true",
                 "aria-label=Disable Products Import",
                 "wire:confirm=Disable Products Import for this shop?",
+                "placeholder=Plan",
+                "aria-label=Purchase returns to suppliers limit for this shop",
+                "aria-label=Purchase returns to suppliers for this shop",
+                "placeholder=Plan",
+                "aria-label=Repairs limit for this shop",
+                "aria-label=Repairs for this shop",
+                "placeholder=Plan",
+                "aria-label=SIM sales limit for this shop",
+                "aria-label=SIM sales for this shop",
+                "placeholder=Plan",
+                "aria-label=Balance loads limit for this shop",
+                "aria-label=Balance loads for this shop",
+                "placeholder=Plan",
+                "aria-label=Wallet loads limit for this shop",
+                "aria-label=Wallet loads for this shop",
+                "placeholder=Plan",
+                "aria-label=Utility bill payments limit for this shop",
+                "aria-label=Utility bill payments for this shop",
+                "placeholder=Plan",
+                "aria-label=NADRA verification limit for this shop",
+                "aria-label=NADRA verification for this shop",
+                "placeholder=Plan",
+                "aria-label=Used phone buyback & trade-in limit for this shop",
+                "aria-label=Used phone buyback & trade-in for this shop",
                 "role=switch",
                 "aria-checked=true",
                 "aria-label=Turn off Dashboard",
@@ -2080,7 +2152,7 @@
             }
         },
         "On Starter": {
-            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login on-starter@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes On Starter and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan No plan Full — Rs 1,000 / month Partial — Rs 1,000 / month Empty — Rs 1,000 / month Starter — Rs 2,500 / month Growth — Rs 4,500 / month Commerce — Rs 7,500 / month No matches. Universal plans. To put this shop on a business-type plan, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 2,500 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 500 Staff users Plan: 2 Sales this month Plan: 1,500 WhatsApp messages this month Plan: 0 · Feature off for this shop (WhatsApp messaging is off), so nothing is counted Marketing posts this month Plan: 0 · Feature off for this shop (needs WhatsApp or Social posting), so nothing is counted Branches Plan: 1 WhatsApp orders this month Plan: unlimited · Feature off for this shop (WhatsApp ordering is off), so nothing is counted Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 0 / 500 Staff users 0 / 2 Sales this month 0 / 1,500 Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner On Starter on-starter@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Enabled for this shop Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Needs WhatsApp or Social posting Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Needs WhatsApp, Social posting, Meta ads, Online store or Courier booking Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
+            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login on-starter@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes On Starter and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan No plan Starter — Rs 2,500 / month No matches. With no plan yet, choose one of its kind of business’s plans. To change the plan of a shop already on one, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 2,500 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 500 Staff users Plan: 2 Sales this month Plan: 1,500 WhatsApp messages this month Plan: 0 · Feature off for this shop (WhatsApp messaging is off), so nothing is counted Marketing posts this month Plan: 0 · Feature off for this shop (needs WhatsApp or Social posting), so nothing is counted Branches Plan: 1 WhatsApp orders this month Plan: unlimited · Feature off for this shop (WhatsApp ordering is off), so nothing is counted Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 0 / 500 Staff users 0 / 2 Sales this month 0 / 1,500 Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner On Starter on-starter@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Enabled for this shop Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Needs WhatsApp or Social posting Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Needs WhatsApp, Social posting, Meta ads, Online store or Courier booking Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
             "attributes": [
                 "role=tablist",
                 "aria-label=Shop sections",
@@ -2307,7 +2379,7 @@
             }
         },
         "Overridden": {
-            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login overridden@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes Overridden and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan No plan Full — Rs 1,000 / month Partial — Rs 1,000 / month Empty — Rs 1,000 / month Starter — Rs 2,500 / month Growth — Rs 4,500 / month Commerce — Rs 7,500 / month No matches. Universal plans. To put this shop on a business-type plan, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 3 Staff users Plan: unlimited Sales this month Plan: unlimited WhatsApp messages this month Plan: unlimited · Feature off for this shop (WhatsApp messaging is off), so nothing is counted Marketing posts this month Plan: 0 · Feature off for this shop (needs WhatsApp or Social posting), so nothing is counted Branches Plan: unlimited WhatsApp orders this month Plan: unlimited · Feature off for this shop (WhatsApp ordering is off), so nothing is counted Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 0 / 5 Staff users 0 / 1 Sales this month 0 / 20 Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner Overridden overridden@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Disabled for this shop Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Switches marked “Plan” follow the Partial plan. These differ from the plan for this shop only: WhatsApp ordering: off here, plan says on Use plan default WhatsApp messaging: off here, plan says on Use plan default Meta ads: on here, plan says nothing Use plan default Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Needs WhatsApp or Social posting Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
+            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login overridden@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes Overridden and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan doesn’t match business type Partial · Shops (Retail) is sold to Shops (Retail), but this shop is not set to any business type. Its features, limits and price stay as they are until you move it. Plan No plan Partial — Rs 1,000 / month No matches. With no plan yet, choose one of its kind of business’s plans. To change the plan of a shop already on one, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 3 Staff users Plan: unlimited Sales this month Plan: unlimited WhatsApp messages this month Plan: unlimited · Feature off for this shop (WhatsApp messaging is off), so nothing is counted Marketing posts this month Plan: 0 · Feature off for this shop (needs WhatsApp or Social posting), so nothing is counted Branches Plan: unlimited WhatsApp orders this month Plan: unlimited · Feature off for this shop (WhatsApp ordering is off), so nothing is counted Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. Plan doesn’t match business type. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 0 / 5 Staff users 0 / 1 Sales this month 0 / 20 Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner Overridden overridden@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Disabled for this shop Plan rows The tools this shop’s plan sells, as this shop has them. “Plan” follows Partial; On or Off is for this shop only. A tool its trade doesn’t use stays hidden whatever this says. A number here replaces the plan’s limit; blank follows it. Purchase returns to suppliers 0 used · Unlimited purchase returns Plan On Off Repairs 0 used · Unlimited repairs Plan On Off SIM sales 0 used · Unlimited SIM sales Plan On Off Balance loads 0 used · Unlimited balance loads Plan On Off Wallet loads 0 used · Unlimited wallet loads Plan On Off Utility bill payments 0 used · Unlimited bill payments Plan On Off NADRA verification 0 used · Unlimited NADRA verifications Plan On Off Used phone buyback & trade-in (for mobile shops) 0 used · Unlimited buybacks Plan On Off Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Switches marked “Plan” follow the Partial plan. These differ from the plan for this shop only: WhatsApp ordering: off here, plan says on Use plan default WhatsApp messaging: off here, plan says on Use plan default Meta ads: on here, plan says nothing Use plan default Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Needs WhatsApp or Social posting Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
             "attributes": [
                 "role=tablist",
                 "aria-label=Shop sections",
@@ -2351,6 +2423,30 @@
                 "aria-checked=false",
                 "aria-label=Enable Products Import",
                 "wire:confirm=Enable Products Import for this shop?",
+                "placeholder=Plan",
+                "aria-label=Purchase returns to suppliers limit for this shop",
+                "aria-label=Purchase returns to suppliers for this shop",
+                "placeholder=Plan",
+                "aria-label=Repairs limit for this shop",
+                "aria-label=Repairs for this shop",
+                "placeholder=Plan",
+                "aria-label=SIM sales limit for this shop",
+                "aria-label=SIM sales for this shop",
+                "placeholder=Plan",
+                "aria-label=Balance loads limit for this shop",
+                "aria-label=Balance loads for this shop",
+                "placeholder=Plan",
+                "aria-label=Wallet loads limit for this shop",
+                "aria-label=Wallet loads for this shop",
+                "placeholder=Plan",
+                "aria-label=Utility bill payments limit for this shop",
+                "aria-label=Utility bill payments for this shop",
+                "placeholder=Plan",
+                "aria-label=NADRA verification limit for this shop",
+                "aria-label=NADRA verification for this shop",
+                "placeholder=Plan",
+                "aria-label=Used phone buyback & trade-in limit for this shop",
+                "aria-label=Used phone buyback & trade-in for this shop",
                 "role=switch",
                 "aria-checked=true",
                 "aria-label=Turn off Dashboard",
@@ -2535,7 +2631,7 @@
             }
         },
         "Ungoverned": {
-            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login ungoverned@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes Ungoverned and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan No plan Full — Rs 1,000 / month Partial — Rs 1,000 / month Empty — Rs 1,000 / month Starter — Rs 2,500 / month Growth — Rs 4,500 / month Commerce — Rs 7,500 / month No matches. Universal plans. To put this shop on a business-type plan, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) No plan chosen Usage limits Not enforced — limits only apply to shops on a plan. Products Staff users Sales this month WhatsApp messages this month Marketing posts this month Branches WhatsApp orders this month Online orders this month Save Subscription Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner Ungoverned ungoverned@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Disabled for this shop Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Includes Accept / Reject Online Store Includes Accept / Reject Customer Messages (reminders, repair ready) Marketing: Posts, Reviews & QR codes Includes Overview & analytics Meta Ads (spends money) Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
+            "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 0 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login ungoverned@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes Ungoverned and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan No plan No matches. With no plan yet, choose one of its kind of business’s plans. To change the plan of a shop already on one, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal N/A Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) No plan chosen Usage limits Not enforced — limits only apply to shops on a plan. Products Staff users Sales this month WhatsApp messages this month Marketing posts this month Branches WhatsApp orders this month Online orders this month Save Subscription Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner Ungoverned ungoverned@example.test Owner Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Disabled for this shop Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Includes Accept / Reject Online Store Includes Accept / Reject Customer Messages (reminders, repair ready) Marketing: Posts, Reviews & QR codes Includes Overview & analytics Meta Ads (spends money) Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
             "attributes": [
                 "role=tablist",
                 "aria-label=Shop sections",
@@ -7635,7 +7731,7 @@
         }
     },
     "admin_overrides_shown": {
-        "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 9 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login on-full@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes On Full and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan No plan Full — Rs 1,000 / month Partial — Rs 1,000 / month Empty — Rs 1,000 / month Starter — Rs 2,500 / month Growth — Rs 4,500 / month Commerce — Rs 7,500 / month No matches. Universal plans. To put this shop on a business-type plan, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal 15 Dec 2026 Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 10 Staff users Plan: 2 Sales this month Plan: 100 WhatsApp messages this month Plan: 50 Marketing posts this month Plan: 5 Branches Plan: 2 WhatsApp orders this month Plan: unlimited Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. Move to Choose a plan Partial — Rs 1,000 / month Empty — Rs 1,000 / month Starter — Rs 2,500 / month Growth — Rs 4,500 / month Commerce — Rs 7,500 / month No matches. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 9 / 10 Staff users 1 / 2 Sales this month 0 / 100 WhatsApp messages this month 0 / 50 Marketing posts this month 0 / 5 Branches 2 / 2 WhatsApp orders this month 0 / Unlimited Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner On Full on-full@example.test Owner Active Deactivate Staff Full staff-full@example.test No role Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Enabled for this shop Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Switches marked “Plan” follow the Full plan. These differ from the plan for this shop only: WhatsApp ordering: on here, plan says on Use plan default WhatsApp messaging: on here, plan says on Use plan default Facebook & Instagram posting: off here, plan says off Use plan default Meta ads: on here, plan says off Use plan default Excel product import: on here, plan says on Use plan default Barcodes: off here, plan says on Use plan default Invoice branding: off here, plan says off Use plan default Services module: on here, plan says on Use plan default Purchase orders & goods receipts: off here, plan says nothing Use plan default Payroll: off here, plan says nothing Use plan default Online store connection: off here, plan says nothing Use plan default Courier booking: off here, plan says nothing Use plan default Automatic exam results on WhatsApp: off here, plan says nothing Use plan default Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
+        "text": "Overview Subscription & BillingBilling Activity Team & AccessTeam Shop Information Shop Name Phone Email Address Business category Not set — every module visible Mobile & electronics shop Kiryana / general store Pharmacy / medical store Clothing & shoes Other shop Wholesaler Trader Distributor Facebook / Instagram / WhatsApp seller Daraz seller Small online brand Repair workshop (AC, bike, auto, appliances) Salon / barber Spa / beauty clinic Gym / fitness club Personal training / fitness studio School College Academy / tuition centre Restaurant, café or fast food Home kitchen (orders & delivery) Bakery & sweets Catering & events Manufacturer / factory Importer / trading house Agency / software house Online seller (Daraz / social media) No matches. Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below. Hidden by category / owner: nothing Save Info Subscription Status Inactive Product Count 9 Customer Count 0 Udhaar Outstanding Rs 0.00 Current, across all customers Login on-full@example.test Reset Login Password Sets a new password without needing the current one. New Password Confirm Password Reset Password Danger zone: delete this shop Permanently deletes On Full and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back. No backup has succeeded in the last 26 hours, so deleting is switched off. Fix backups first. Subscription Renew Now Plan doesn’t match business type Full · Shops (Retail) is sold to Shops (Retail), but this shop is not set to any business type. Its features, limits and price stay as they are until you move it. Plan No plan Full — Rs 1,000 / month No matches. With no plan yet, choose one of its kind of business’s plans. To change the plan of a shop already on one, use “Move to another plan” below. Plan Type Monthly Yearly No matches. Status Active Inactive No matches. Start Date Expected Renewal 15 Dec 2026 Automatic billing Free trial, a renewal invoice 2 days before each period ends, and every screen locked (login still works) while the trial or period has ended unpaid. Self-serve signups start on it. Off: billed by hand here, never locked. Turning it on locks the shop straight away if its renewal date above has passed. Custom price Leave blank to charge the plan’s price. A number here replaces it on this shop’s plan invoices only, until you clear it — including an unpaid one the shop hasn’t sent a payment for yet. Price (Rs) Plan: Rs 1,000 / month Usage limits Leave blank to use the plan’s limit. A number here replaces it for this shop only. Products Plan: 10 Staff users Plan: 2 Sales this month Plan: 100 WhatsApp messages this month Plan: 50 Marketing posts this month Plan: 5 Branches Plan: 2 WhatsApp orders this month Plan: unlimited Online orders this month Plan: unlimited · Feature off for this shop (Online store connection is off), so nothing is counted Save Subscription Move to another plan For one shop at a time. Features and limits change straight away. No invoice is made and the current period carries on; the price applies from the next renewal. Plan doesn’t match business type. No other plan on this shop’s billing interval is sold to its kind of business. Billing Subscription records for this shop — kept separate from the Subscription card above, which is not changed by anything recorded here. Add Record Total Billed Rs 0.00 Excludes cancelled records Total Paid Rs 0.00 Outstanding Rs 0.00 Unpaid records No billing records yet Add a record to bill this shop for a period. Records are never deleted, so numbering stays intact. Add Billing Record Period Start Months Covered Amount (Rs) Discount (Rs) Optional Notes Optional — shown on the invoice Mark as paid Cancel Add Record Cancel This Billing Record? It will be marked Cancelled and removed from the totals. Its invoice number stays on record and is never reused. Nothing is deleted. Reason Keep Record Cancel Record Usage this month Pakistan calendar month. Sales are never blocked — a shop over its sales limit is only flagged. Products 9 / 10 Staff users 1 / 2 Sales this month 0 / 100 WhatsApp messages this month 0 / 50 Marketing posts this month 0 / 5 Branches 2 / 2 WhatsApp orders this month 0 / Unlimited Period Day Month Date Total Sales Revenue Rs 0.00 Total Discount Given Rs 0.00 Total Balance Loaded Rs 0.00 Balance Load Fees Rs 0.00 Net service revenue Total Wallet Cash In Rs 0.00 Total Wallet Cash Out Rs 0.00 Total Expenses Rs 0.00 Stock-In Units 0 Net (Revenue − Expenses) 15 Nov 2026 Rs 0.00 Team Every user at this shop. Deactivating a user blocks them from logging in entirely, regardless of their role. Name Email Role Status Owner On Full on-full@example.test Owner Active Deactivate Staff Full staff-full@example.test No role Active Deactivate Products Import A separate, opt-in capability — off by default for every shop, and no one at the shop (owner included) can turn it on for themselves. Lets the Products screen import a catalogue from an Excel/CSV sheet. Enabled for this shop Plan rows The tools this shop’s plan sells, as this shop has them. “Plan” follows Full; On or Off is for this shop only. A tool its trade doesn’t use stays hidden whatever this says. A number here replaces the plan’s limit; blank follows it. Purchase returns to suppliers 0 used · Unlimited purchase returns Plan On Off Repairs 0 used · Unlimited repairs Plan On Off SIM sales 0 used · Unlimited SIM sales Plan On Off Balance loads 0 used · Unlimited balance loads Plan On Off Wallet loads 0 used · Unlimited wallet loads Plan On Off Utility bill payments 0 used · Unlimited bill payments Plan On Off NADRA verification 0 used · Unlimited NADRA verifications Plan On Off Used phone buyback & trade-in (for mobile shops) 0 used · Unlimited buybacks Plan On Off Module Access One switch per module. Off means no one at this shop, the owner included, can reach any part of it, whatever their role allows. Switches marked “Plan” follow the Full plan. These differ from the plan for this shop only: WhatsApp ordering: on here, plan says on Use plan default WhatsApp messaging: on here, plan says on Use plan default Facebook & Instagram posting: off here, plan says off Use plan default Meta ads: on here, plan says off Use plan default Excel product import: on here, plan says on Use plan default Barcodes: off here, plan says on Use plan default Invoice branding: off here, plan says off Use plan default Services module: on here, plan says on Use plan default Purchase orders & goods receipts: off here, plan says nothing Use plan default Payroll: off here, plan says nothing Use plan default Online store connection: off here, plan says nothing Use plan default Courier booking: off here, plan says nothing Use plan default Automatic exam results on WhatsApp: off here, plan says nothing Use plan default Core Dashboard Products Includes Adjust Stock Customers Reports Party Ledger Inventory & Sales Stock In Includes Edit / Cancel Used Phone Buyback Includes Cancel Purchase Orders, Goods Receipts & Vendor Invoices Plan Includes Receive Goods, Vendor Invoices: Record, Vendor Invoices: Approve, Dispute & Pay Vendors Sales Includes Edit / Cancel, Returns, View Cost Price, Promotions SIM Sale Includes Edit / Cancel, Networks settings Financial Services Balance Loads Includes Edit / Cancel Wallet Loads Includes Edit / Cancel Bills Includes Edit / Cancel, Bill Providers settings Repairs Includes Edit / Cancel NADRA Verification Includes Edit / Cancel Udhaar Expenses Includes Edit / Cancel Services Plan Includes Edit / Cancel, Services settings Online Selling WhatsApp Orders Plan Includes Accept / Reject Online Store Plan Includes Accept / Reject Customer Messages (reminders, repair ready) Plan Marketing: Posts, Reviews & QR codes Includes Overview & analytics Meta Ads (spends money) Plan Administration Users & Roles Shop Accounts Cash & Balances (shows the shop's cash and account balances) Branches Includes Stock Transfers Payroll (shows salaries) Plan Includes Run Payroll (pays salaries) Double-Entry Ledger Settings Settings Settings: Categories Settings: Brands Settings: Percentage Branding (own logo on receipts) Plan Settings: Integrations Other features Capabilities inside existing screens, with no screen of their own. Barcodes Plan Barcode field, generation, label printing and sale scanning. Stored barcodes are kept while off. Product Variants Sell one product in several sizes or colours, each with its own stock, barcode and price. A group counts as one product on the plan. Free, off by default. Existing groups keep selling while off. Weighed & Measured Items Sell products by kg, litre, metre, yard or gaz, with quantities like 1.5. Free, off by default. Products already using a unit keep selling while off. Not offered in the WhatsApp chatbot. Expiry Date Tracking Record expiry dates on stock. The batch closest to expiry sells first, its price and cost follow that batch, and expired stock can no longer be sold. Free, off by default. While off, stock sells oldest first and any dates are ignored. Courier Booking Plan Lets the shop connect its own Leopards or PostEx account and book parcels for its sales, with labels, live status and returns. The courier pays the shop directly. When off, booked parcels stay listed but nothing new can be booked. Automatic Exam Results Plan Schools: when an exam is published, each family gets its child's result on WhatsApp automatically (needs WhatsApp Messaging). When off, the school sends results with a button instead. Social Posting Plan Post products to the shop's own Facebook Page and Instagram, and run Meta ads. Off by default.",
         "attributes": [
             "role=tablist",
             "aria-label=Shop sections",
@@ -7666,9 +7762,6 @@
             "placeholder=Plan default",
             "placeholder=Plan default",
             "placeholder=Plan default",
-            "role=listbox",
-            "placeholder=Search…",
-            "role=option",
             "role=progressbar",
             "aria-label=Products",
             "role=progressbar",
@@ -7689,6 +7782,30 @@
             "aria-checked=true",
             "aria-label=Disable Products Import",
             "wire:confirm=Disable Products Import for this shop?",
+            "placeholder=Plan",
+            "aria-label=Purchase returns to suppliers limit for this shop",
+            "aria-label=Purchase returns to suppliers for this shop",
+            "placeholder=Plan",
+            "aria-label=Repairs limit for this shop",
+            "aria-label=Repairs for this shop",
+            "placeholder=Plan",
+            "aria-label=SIM sales limit for this shop",
+            "aria-label=SIM sales for this shop",
+            "placeholder=Plan",
+            "aria-label=Balance loads limit for this shop",
+            "aria-label=Balance loads for this shop",
+            "placeholder=Plan",
+            "aria-label=Wallet loads limit for this shop",
+            "aria-label=Wallet loads for this shop",
+            "placeholder=Plan",
+            "aria-label=Utility bill payments limit for this shop",
+            "aria-label=Utility bill payments for this shop",
+            "placeholder=Plan",
+            "aria-label=NADRA verification limit for this shop",
+            "aria-label=NADRA verification for this shop",
+            "placeholder=Plan",
+            "aria-label=Used phone buyback & trade-in limit for this shop",
+            "aria-label=Used phone buyback & trade-in for this shop",
             "role=switch",
             "aria-checked=true",
             "aria-label=Turn off Dashboard",
@@ -7915,44 +8032,77 @@
                     "products": "10",
                     "staff_users": "2",
                     "sales_per_month": "100",
+                    "branches": "2",
+                    "tool:returns": "",
+                    "module:repairs": "",
+                    "module:sim-sales": "",
+                    "module:balance-loads": "",
+                    "module:wallet-loads": "",
+                    "module:bills": "",
+                    "module:nadra-verifications": "",
+                    "module:buybacks": "",
+                    "whatsapp_orders_per_month": "",
                     "whatsapp_messages_per_month": "50",
                     "marketing_posts_per_month": "5",
-                    "branches": "2",
-                    "whatsapp_orders_per_month": "",
-                    "online_orders_per_month": ""
+                    "ads": "",
+                    "online_orders_per_month": "",
+                    "couriers": "",
+                    "purchase_orders": "",
+                    "payroll": "",
+                    "services": ""
                 },
                 "featureFlags": {
+                    "tool:returns": true,
+                    "module:repairs": true,
+                    "module:sim-sales": true,
+                    "module:balance-loads": true,
+                    "module:wallet-loads": true,
+                    "module:bills": true,
+                    "module:nadra-verifications": true,
+                    "module:buybacks": true,
                     "whatsapp_ordering": true,
                     "whatsapp_messaging": true,
                     "social": false,
                     "ads": false,
-                    "import": true,
-                    "barcode": true,
-                    "branding": false,
-                    "services": true,
-                    "purchase_orders": false,
-                    "payroll": false,
                     "online_store": false,
                     "couriers": false,
-                    "result_alerts": false
+                    "purchase_orders": false,
+                    "payroll": false,
+                    "services": true,
+                    "barcode": true,
+                    "import": true,
+                    "branding": false
                 }
             },
             "errors": [],
             "toasts": [
                 {
-                    "message": "Plan updated. Shops on this plan now use the new limits and features.",
+                    "message": "Plan updated. Shops on this plan now use the new limits, features and tools.",
                     "type": "success"
                 }
             ],
             "stored": {
                 "limits": {
+                    "ads": null,
+                    "payroll": null,
                     "branches": 2,
+                    "couriers": null,
                     "products": 10,
+                    "services": null,
                     "staff_users": 2,
+                    "module:bills": null,
+                    "tool:returns": null,
+                    "module:repairs": null,
+                    "module:buybacks": null,
+                    "purchase_orders": null,
                     "sales_per_month": 100,
+                    "module:sim-sales": null,
+                    "module:wallet-loads": null,
+                    "module:balance-loads": null,
                     "online_orders_per_month": null,
                     "marketing_posts_per_month": 5,
                     "whatsapp_orders_per_month": null,
+                    "module:nadra-verifications": null,
                     "whatsapp_messages_per_month": 50
                 },
                 "feature_flags": {
@@ -7964,11 +8114,18 @@
                     "branding": false,
                     "couriers": false,
                     "services": true,
+                    "module:bills": true,
                     "online_store": false,
-                    "result_alerts": false,
+                    "tool:returns": true,
+                    "module:repairs": true,
+                    "module:buybacks": true,
                     "purchase_orders": false,
+                    "module:sim-sales": true,
                     "whatsapp_ordering": true,
-                    "whatsapp_messaging": true
+                    "whatsapp_messaging": true,
+                    "module:wallet-loads": true,
+                    "module:balance-loads": true,
+                    "module:nadra-verifications": true
                 },
                 "features": [
                     {
@@ -8028,44 +8185,77 @@
                     "products": "3",
                     "staff_users": "",
                     "sales_per_month": "",
+                    "branches": "",
+                    "tool:returns": "",
+                    "module:repairs": "",
+                    "module:sim-sales": "",
+                    "module:balance-loads": "",
+                    "module:wallet-loads": "",
+                    "module:bills": "",
+                    "module:nadra-verifications": "",
+                    "module:buybacks": "",
+                    "whatsapp_orders_per_month": "",
                     "whatsapp_messages_per_month": "",
                     "marketing_posts_per_month": "0",
-                    "branches": "",
-                    "whatsapp_orders_per_month": "",
-                    "online_orders_per_month": ""
+                    "ads": "",
+                    "online_orders_per_month": "",
+                    "couriers": "",
+                    "purchase_orders": "",
+                    "payroll": "",
+                    "services": ""
                 },
                 "featureFlags": {
+                    "tool:returns": true,
+                    "module:repairs": true,
+                    "module:sim-sales": true,
+                    "module:balance-loads": true,
+                    "module:wallet-loads": true,
+                    "module:bills": true,
+                    "module:nadra-verifications": true,
+                    "module:buybacks": true,
                     "whatsapp_ordering": true,
                     "whatsapp_messaging": true,
                     "social": false,
                     "ads": false,
-                    "import": false,
-                    "barcode": false,
-                    "branding": false,
-                    "services": false,
-                    "purchase_orders": false,
-                    "payroll": false,
                     "online_store": false,
                     "couriers": false,
-                    "result_alerts": false
+                    "purchase_orders": false,
+                    "payroll": false,
+                    "services": false,
+                    "barcode": false,
+                    "import": false,
+                    "branding": false
                 }
             },
             "errors": [],
             "toasts": [
                 {
-                    "message": "Plan updated. Shops on this plan now use the new limits and features.",
+                    "message": "Plan updated. Shops on this plan now use the new limits, features and tools.",
                     "type": "success"
                 }
             ],
             "stored": {
                 "limits": {
+                    "ads": null,
+                    "payroll": null,
                     "branches": null,
+                    "couriers": null,
                     "products": 3,
+                    "services": null,
                     "staff_users": null,
+                    "module:bills": null,
+                    "tool:returns": null,
+                    "module:repairs": null,
+                    "module:buybacks": null,
+                    "purchase_orders": null,
                     "sales_per_month": null,
+                    "module:sim-sales": null,
+                    "module:wallet-loads": null,
+                    "module:balance-loads": null,
                     "online_orders_per_month": null,
                     "marketing_posts_per_month": 0,
                     "whatsapp_orders_per_month": null,
+                    "module:nadra-verifications": null,
                     "whatsapp_messages_per_month": null
                 },
                 "feature_flags": {
@@ -8077,11 +8267,18 @@
                     "branding": false,
                     "couriers": false,
                     "services": false,
+                    "module:bills": true,
                     "online_store": false,
-                    "result_alerts": false,
+                    "tool:returns": true,
+                    "module:repairs": true,
+                    "module:buybacks": true,
                     "purchase_orders": false,
+                    "module:sim-sales": true,
                     "whatsapp_ordering": true,
-                    "whatsapp_messaging": true
+                    "whatsapp_messaging": true,
+                    "module:wallet-loads": true,
+                    "module:balance-loads": true,
+                    "module:nadra-verifications": true
                 },
                 "features": [
                     {
@@ -8161,44 +8358,77 @@
                     "products": "",
                     "staff_users": "",
                     "sales_per_month": "",
+                    "branches": "",
+                    "tool:returns": "",
+                    "module:repairs": "",
+                    "module:sim-sales": "",
+                    "module:balance-loads": "",
+                    "module:wallet-loads": "",
+                    "module:bills": "",
+                    "module:nadra-verifications": "",
+                    "module:buybacks": "",
+                    "whatsapp_orders_per_month": "",
                     "whatsapp_messages_per_month": "",
                     "marketing_posts_per_month": "",
-                    "branches": "",
-                    "whatsapp_orders_per_month": "",
-                    "online_orders_per_month": ""
+                    "ads": "",
+                    "online_orders_per_month": "",
+                    "couriers": "",
+                    "purchase_orders": "",
+                    "payroll": "",
+                    "services": ""
                 },
                 "featureFlags": {
+                    "tool:returns": true,
+                    "module:repairs": true,
+                    "module:sim-sales": true,
+                    "module:balance-loads": true,
+                    "module:wallet-loads": true,
+                    "module:bills": true,
+                    "module:nadra-verifications": true,
+                    "module:buybacks": true,
                     "whatsapp_ordering": false,
                     "whatsapp_messaging": false,
                     "social": false,
                     "ads": false,
-                    "import": false,
-                    "barcode": false,
-                    "branding": false,
-                    "services": false,
-                    "purchase_orders": false,
-                    "payroll": false,
                     "online_store": false,
                     "couriers": false,
-                    "result_alerts": false
+                    "purchase_orders": false,
+                    "payroll": false,
+                    "services": false,
+                    "barcode": false,
+                    "import": false,
+                    "branding": false
                 }
             },
             "errors": [],
             "toasts": [
                 {
-                    "message": "Plan updated. Shops on this plan now use the new limits and features.",
+                    "message": "Plan updated. Shops on this plan now use the new limits, features and tools.",
                     "type": "success"
                 }
             ],
             "stored": {
                 "limits": {
+                    "ads": null,
+                    "payroll": null,
                     "branches": null,
+                    "couriers": null,
                     "products": null,
+                    "services": null,
                     "staff_users": null,
+                    "module:bills": null,
+                    "tool:returns": null,
+                    "module:repairs": null,
+                    "module:buybacks": null,
+                    "purchase_orders": null,
                     "sales_per_month": null,
+                    "module:sim-sales": null,
+                    "module:wallet-loads": null,
+                    "module:balance-loads": null,
                     "online_orders_per_month": null,
                     "marketing_posts_per_month": null,
                     "whatsapp_orders_per_month": null,
+                    "module:nadra-verifications": null,
                     "whatsapp_messages_per_month": null
                 },
                 "feature_flags": {
@@ -8210,11 +8440,18 @@
                     "branding": false,
                     "couriers": false,
                     "services": false,
+                    "module:bills": true,
                     "online_store": false,
-                    "result_alerts": false,
+                    "tool:returns": true,
+                    "module:repairs": true,
+                    "module:buybacks": true,
                     "purchase_orders": false,
+                    "module:sim-sales": true,
                     "whatsapp_ordering": false,
-                    "whatsapp_messaging": false
+                    "whatsapp_messaging": false,
+                    "module:wallet-loads": true,
+                    "module:balance-loads": true,
+                    "module:nadra-verifications": true
                 },
                 "features": [
                     {
@@ -8260,48 +8497,20 @@
         },
         "Starter": {
             "form": {
-                "limits": {
-                    "products": "500",
-                    "staff_users": "2",
-                    "sales_per_month": "1500",
-                    "whatsapp_messages_per_month": "0",
-                    "marketing_posts_per_month": "0",
-                    "branches": "1",
-                    "whatsapp_orders_per_month": "",
-                    "online_orders_per_month": ""
-                },
-                "featureFlags": {
-                    "whatsapp_ordering": false,
-                    "whatsapp_messaging": false,
-                    "social": false,
-                    "ads": false,
-                    "import": true,
-                    "barcode": true,
-                    "branding": true,
-                    "services": true,
-                    "purchase_orders": false,
-                    "payroll": false,
-                    "online_store": false,
-                    "couriers": false,
-                    "result_alerts": false
-                }
+                "limits": [],
+                "featureFlags": []
             },
-            "errors": [],
-            "toasts": [
-                {
-                    "message": "Plan updated. Shops on this plan now use the new limits and features.",
-                    "type": "success"
-                }
+            "errors": [
+                "businessGroup"
             ],
+            "toasts": [],
             "stored": {
                 "limits": {
                     "branches": 1,
                     "products": 500,
                     "staff_users": 2,
                     "sales_per_month": 1500,
-                    "online_orders_per_month": null,
                     "marketing_posts_per_month": 0,
-                    "whatsapp_orders_per_month": null,
                     "whatsapp_messages_per_month": 0
                 },
                 "feature_flags": {
@@ -8380,48 +8589,20 @@
         },
         "Growth": {
             "form": {
-                "limits": {
-                    "products": "2000",
-                    "staff_users": "5",
-                    "sales_per_month": "5000",
-                    "whatsapp_messages_per_month": "1000",
-                    "marketing_posts_per_month": "0",
-                    "branches": "1",
-                    "whatsapp_orders_per_month": "",
-                    "online_orders_per_month": ""
-                },
-                "featureFlags": {
-                    "whatsapp_ordering": true,
-                    "whatsapp_messaging": true,
-                    "social": false,
-                    "ads": false,
-                    "import": true,
-                    "barcode": true,
-                    "branding": true,
-                    "services": true,
-                    "purchase_orders": false,
-                    "payroll": true,
-                    "online_store": false,
-                    "couriers": false,
-                    "result_alerts": false
-                }
+                "limits": [],
+                "featureFlags": []
             },
-            "errors": [],
-            "toasts": [
-                {
-                    "message": "Plan updated. Shops on this plan now use the new limits and features.",
-                    "type": "success"
-                }
+            "errors": [
+                "businessGroup"
             ],
+            "toasts": [],
             "stored": {
                 "limits": {
                     "branches": 1,
                     "products": 2000,
                     "staff_users": 5,
                     "sales_per_month": 5000,
-                    "online_orders_per_month": null,
                     "marketing_posts_per_month": 0,
-                    "whatsapp_orders_per_month": null,
                     "whatsapp_messages_per_month": 1000
                 },
                 "feature_flags": {
@@ -8475,48 +8656,20 @@
         },
         "Commerce": {
             "form": {
-                "limits": {
-                    "products": "",
-                    "staff_users": "10",
-                    "sales_per_month": "",
-                    "whatsapp_messages_per_month": "3000",
-                    "marketing_posts_per_month": "60",
-                    "branches": "1",
-                    "whatsapp_orders_per_month": "",
-                    "online_orders_per_month": ""
-                },
-                "featureFlags": {
-                    "whatsapp_ordering": true,
-                    "whatsapp_messaging": true,
-                    "social": true,
-                    "ads": true,
-                    "import": true,
-                    "barcode": true,
-                    "branding": true,
-                    "services": true,
-                    "purchase_orders": true,
-                    "payroll": true,
-                    "online_store": true,
-                    "couriers": true,
-                    "result_alerts": true
-                }
+                "limits": [],
+                "featureFlags": []
             },
-            "errors": [],
-            "toasts": [
-                {
-                    "message": "Plan updated. Shops on this plan now use the new limits and features.",
-                    "type": "success"
-                }
+            "errors": [
+                "businessGroup"
             ],
+            "toasts": [],
             "stored": {
                 "limits": {
                     "branches": 1,
                     "products": null,
                     "staff_users": 10,
                     "sales_per_month": null,
-                    "online_orders_per_month": null,
                     "marketing_posts_per_month": 60,
-                    "whatsapp_orders_per_month": null,
                     "whatsapp_messages_per_month": 3000
                 },
                 "feature_flags": {
@@ -8574,39 +8727,72 @@
             "products": "",
             "staff_users": "",
             "sales_per_month": "",
+            "branches": "",
+            "tool:returns": "",
+            "module:repairs": "",
+            "module:sim-sales": "",
+            "module:balance-loads": "",
+            "module:wallet-loads": "",
+            "module:bills": "",
+            "module:nadra-verifications": "",
+            "module:buybacks": "",
+            "whatsapp_orders_per_month": "",
             "whatsapp_messages_per_month": "",
             "marketing_posts_per_month": "",
-            "branches": "",
-            "whatsapp_orders_per_month": "",
-            "online_orders_per_month": ""
+            "ads": "",
+            "online_orders_per_month": "",
+            "couriers": "",
+            "purchase_orders": "",
+            "payroll": "",
+            "services": ""
         },
         "featureFlags": {
+            "tool:returns": true,
+            "module:repairs": true,
+            "module:sim-sales": true,
+            "module:balance-loads": true,
+            "module:wallet-loads": true,
+            "module:bills": true,
+            "module:nadra-verifications": true,
+            "module:buybacks": true,
             "whatsapp_ordering": false,
             "whatsapp_messaging": false,
             "social": false,
             "ads": false,
-            "import": false,
-            "barcode": false,
-            "branding": false,
-            "services": false,
-            "purchase_orders": false,
-            "payroll": false,
             "online_store": false,
             "couriers": false,
-            "result_alerts": false
+            "purchase_orders": false,
+            "payroll": false,
+            "services": false,
+            "barcode": false,
+            "import": false,
+            "branding": false
         }
     },
     "plan_create": {
         "errors": [],
         "stored": {
             "limits": {
+                "ads": null,
+                "payroll": null,
                 "branches": 3,
+                "couriers": null,
                 "products": 25,
+                "services": null,
                 "staff_users": null,
+                "module:bills": null,
+                "tool:returns": null,
+                "module:repairs": null,
+                "module:buybacks": null,
+                "purchase_orders": null,
                 "sales_per_month": null,
+                "module:sim-sales": null,
+                "module:wallet-loads": null,
+                "module:balance-loads": null,
                 "online_orders_per_month": null,
                 "marketing_posts_per_month": null,
                 "whatsapp_orders_per_month": null,
+                "module:nadra-verifications": null,
                 "whatsapp_messages_per_month": 0
             },
             "feature_flags": {
@@ -8618,17 +8804,24 @@
                 "branding": true,
                 "couriers": false,
                 "services": false,
+                "module:bills": true,
                 "online_store": false,
-                "result_alerts": false,
+                "tool:returns": true,
+                "module:repairs": true,
+                "module:buybacks": true,
                 "purchase_orders": false,
+                "module:sim-sales": true,
                 "whatsapp_ordering": true,
-                "whatsapp_messaging": true
+                "whatsapp_messaging": true,
+                "module:wallet-loads": true,
+                "module:balance-loads": true,
+                "module:nadra-verifications": true
             },
             "features": [],
             "name": "Created",
             "price": "999.00",
             "billing_interval": "monthly",
-            "is_active": 1,
+            "is_active": 0,
             "is_featured": 0
         }
     },

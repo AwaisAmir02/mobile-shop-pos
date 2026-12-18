@@ -54,9 +54,9 @@ class PlanChangeService
 
     /**
      * Whether the owner may switch to $plan themselves: only within the group
-     * of the plan they are on. A shop on a universal plan sees universal plans
-     * only; moving it onto a business-type plan is HisabOKitab's decision,
-     * made from the admin move (owner decision D4, 2026-12-02).
+     * of the plan they are on. Moving it onto another kind of business's plan
+     * is HisabOKitab's decision, made from the admin move (owner decision D4,
+     * 2026-12-02).
      */
     public function offers(Shop $shop, Plan $plan): bool
     {

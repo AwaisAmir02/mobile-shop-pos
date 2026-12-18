@@ -116,7 +116,7 @@ class SocialLoginTest extends TestCase
 
     public function test_a_new_google_user_finishes_signup_without_a_code_or_password(): void
     {
-        $plan = Plan::where('name', 'Commerce')->first();
+        $plan = $this->groupPlan('Commerce');
         $this->remote('google', 'g-new', 'new.owner@example.pk', name: 'Hamza Ali');
 
         $this->get('/auth/google/redirect?intent=signup&plan='.$plan->id)->assertRedirect();

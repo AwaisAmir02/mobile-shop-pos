@@ -50,7 +50,8 @@ class WebsiteMenu
     /** @return list<FoodOrderType> delivery and takeaway, as far as the shop offers them */
     public static function orderTypes(Shop $shop): array
     {
-        if (! $shop->isFood()) {
+        // No orders from the website while food orders are off its plan.
+        if (! $shop->isFood() || ! $shop->usesTool(\App\Enums\FoodTool::Orders)) {
             return [];
         }
 
@@ -62,7 +63,7 @@ class WebsiteMenu
     /** @return array<string, mixed> the body of GET /menu and menu.json */
     public static function data(Shop $shop): array
     {
-        $items = $shop->isFood() ? self::items($shop->id) : collect();
+        $items = $shop->isFood() && $shop->usesTool(\App\Enums\FoodTool::Menu) ? self::items($shop->id) : collect();
         $categoryIds = $items->pluck('menu_category_id')->filter()->unique();
 
         $data = [

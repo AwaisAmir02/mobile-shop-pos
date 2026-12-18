@@ -164,6 +164,8 @@ class WhatsAppOrderLimitTest extends TestCase
     {
         $this->assertSame(LimitKey::WhatsAppOrdersPerMonth, FeatureKey::WhatsAppOrdering->limit());
         [$shop, $owner, , $plan] = $this->shopAllowing(null);
+        // The editor saves only plans with a kind of business (2026-12-18).
+        $plan->update(['business_group' => \App\Enums\BusinessGroup::Retail]);
         $this->actingAs(User::factory()->create(['is_super_admin' => true, 'shop_id' => null]));
 
         // Plan editor: the ordering row's "Has a usage limit?" sets it.

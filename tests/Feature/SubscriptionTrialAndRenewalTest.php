@@ -104,7 +104,7 @@ class SubscriptionTrialAndRenewalTest extends TestCase
 
     public function test_signup_starts_the_plans_trial_with_full_access_and_lands_on_the_dashboard(): void
     {
-        $plan = Plan::where('name', 'Growth')->firstOrFail();
+        $plan = $this->groupPlan();
         $this->assertSame(15, $plan->trial_days);
 
         $component = Livewire::test('signup.form', ['plan' => (string) $plan->id]);
@@ -145,13 +145,14 @@ class SubscriptionTrialAndRenewalTest extends TestCase
     public function test_the_plan_editor_sets_the_trial_length(): void
     {
         $this->actingAs($this->admin());
-        $plan = $this->plan();
+        // Every plan belongs to a kind of business now (owner, 2026-12-18).
+        $plan = $this->plan(['business_group' => \App\Enums\BusinessGroup::Retail]);
 
         Livewire::test('admin.plans')->call('openEdit', $plan->id)->assertSet('trialDays', '15')->set('trialDays', '400')->call('save')->assertHasErrors(['trialDays']);
         Livewire::test('admin.plans')->call('openEdit', $plan->id)->set('trialDays', '30')->call('save')->assertHasNoErrors();
         $this->assertSame(30, $plan->fresh()->trial_days);
 
-        Livewire::test('admin.plans')->call('openCreate')->assertSet('trialDays', '15')->set('name', 'Lite')->set('price', '1000')->set('trialDays', '0')->call('save')->assertHasNoErrors();
+        Livewire::test('admin.plans')->call('openCreate')->assertSet('trialDays', '15')->set('businessGroup', 'retail')->set('name', 'Lite')->set('price', '1000')->set('trialDays', '0')->call('save')->assertHasNoErrors();
         $this->assertSame(0, Plan::where('name', 'Lite')->sole()->trial_days);
     }
 

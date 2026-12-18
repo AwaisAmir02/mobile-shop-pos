@@ -5,7 +5,9 @@ namespace Tests\Feature;
 use App\Actions\CancelSale;
 use App\Actions\Retainers;
 use App\Actions\SalesTaxSettings;
+use App\Enums\BusinessGroup;
 use App\Enums\RetainerStatus;
+use App\Models\Plan;
 use App\Models\Retainer;
 use App\Models\RetainerBill;
 use App\Models\Sale;
@@ -36,6 +38,22 @@ class RetainersTest extends TestCase
     protected function retainer(string $startsOn = '2026-12-01', ?string $endsOn = null, int $day = 5): Retainer
     {
         return Retainers::save(null, $this->shop->id, $this->client->id, 'Social media management', 60000, $day, $startsOn, $endsOn, $this->owner->id);
+    }
+
+    public function test_a_plan_without_the_retainers_row_bills_none_until_it_returns(): void
+    {
+        $this->retainer();
+        $plan = Plan::create([
+            'business_group' => BusinessGroup::Company, 'name' => 'No retainers', 'price' => 3000, 'billing_interval' => 'monthly',
+            'features' => [], 'limits' => [], 'feature_flags' => ['tool:retainers' => false], 'trial_days' => 0, 'is_active' => true,
+        ]);
+        $this->shop->update(['plan_id' => $plan->id]);
+
+        $this->assertSame(0, Retainers::billDue());
+        $this->assertSame(0, RetainerBill::withoutGlobalScopes()->count());
+
+        $plan->update(['feature_flags' => ['tool:retainers' => true]]);
+        $this->assertSame(1, Retainers::billDue(), 'The waiting month bills once the row is back.');
     }
 
     public function test_a_retainer_is_checked(): void

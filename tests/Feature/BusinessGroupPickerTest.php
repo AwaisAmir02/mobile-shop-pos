@@ -40,17 +40,19 @@ class BusinessGroupPickerTest extends TestCase
         return User::where('email', $email)->sole()->shop;
     }
 
-    public function test_step_one_offers_exactly_the_seven_built_groups(): void
+    public function test_step_one_offers_exactly_the_eight_built_groups(): void
     {
-        $this->assertSame(['retail', 'wholesale', 'online', 'service_trades', 'education', 'food', 'company'], array_map(fn ($g) => $g->value, BusinessGroup::cases()));
+        $this->assertSame(['retail', 'wholesale', 'online', 'salon_fitness', 'repair_centres', 'education', 'food', 'company'], array_map(fn ($g) => $g->value, BusinessGroup::cases()));
 
         $html = Livewire::test('signup.form')->html();
 
-        $this->assertSame(7, substr_count($html, 'data-business-group='));
-        $this->assertStringContainsString('Services &amp; appointments', $html);
+        // Services split into Salon & Gym and Repair, and Company renamed (owner, 2026-12-18).
+        $this->assertSame(8, substr_count($html, 'data-business-group='));
+        $this->assertStringContainsString('Salon, Gym &amp; Personal Training', $html);
+        $this->assertStringContainsString('Repair &amp; Service Centres', $html);
         $this->assertStringContainsString('Schools &amp; academies', $html);
         $this->assertStringContainsString('Food &amp; restaurants', $html);
-        $this->assertStringContainsString('Companies &amp; agencies', $html);
+        $this->assertStringContainsString('Companies &amp; Agencies', $html);
         $this->assertStringContainsString('What kind of business are you?', $html);
         $this->assertStringContainsString('Shops (Retail)', $html);
         $this->assertStringContainsString('Wholesale / Distribution', $html);
@@ -128,6 +130,8 @@ class BusinessGroupPickerTest extends TestCase
         config(['billing.signup.per_hour' => 100, 'billing.signup.per_day' => 100, 'billing.signup.attempts_per_10_minutes' => 100, 'verification.max_sends_per_ip_per_hour' => 100]);
         $n = 0;
         foreach (BusinessGroup::cases() as $group) {
+            // Signup offers only a group's own plans.
+            $this->groupPlan('Growth', $group);
             foreach ($group->signupCases() as $category) {
                 $shop = $this->signUpAs($group->value, $category->value, 'owner'.(++$n).'@example.pk');
                 $names = MainCategory::withoutGlobalScope(ShopScope::class)->where('shop_id', $shop->id)->orderBy('id')->pluck('name')->all();
@@ -145,8 +149,9 @@ class BusinessGroupPickerTest extends TestCase
     {
         session([\App\Http\Controllers\Auth\SocialLoginController::PENDING_KEY => ['provider' => 'google', 'provider_user_id' => 'g-1', 'email' => 'sana@example.pk', 'name' => 'Sana']]);
 
+        $this->groupPlan('Growth', BusinessGroup::Wholesale);
         $component = Livewire::test('signup.complete');
-        $this->assertSame(7, substr_count($component->html(), 'data-business-group='));
+        $this->assertSame(8, substr_count($component->html(), 'data-business-group='));
 
         $component->set('shopName', 'Sana Traders')->set('businessGroup', 'wholesale')->set('businessCategory', 'trader')->set('phone', '0321 5556667')
             ->call('submit')->assertHasNoErrors();

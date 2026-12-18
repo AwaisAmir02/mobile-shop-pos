@@ -129,7 +129,7 @@ class ServiceReminders
             ->where('whatsapp_messaging_enabled', true)
             ->where('service_reminders_enabled', true)
             ->whereNotNull('business_category')
-            ->get(['id', 'business_category', 'business_addons'])
+            ->get(Shop::TOOL_COLUMNS)
             ->filter(fn (Shop $shop) => $shop->usesTool($tool))
             ->pluck('id')
             ->all();

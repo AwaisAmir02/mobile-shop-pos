@@ -5,16 +5,20 @@ namespace App\Enums;
 /**
  * Step 1 of the signup business picker. Only groups with real feature support
  * are listed; Clinic/Lab is left out until built.
- * Service businesses are "service_trades", not "services": that name is the
- * mobile shop's Services module, feature and route.
- * Nothing is stored for the group: the shop keeps only its BusinessCategory.
+ * Service businesses are two groups (owner, 2026-12-18): salons, spas, gyms
+ * and trainers, and repair workshops, so each owner finds their own at
+ * signup. Neither is called "services": that name is the mobile shop's
+ * Services module, feature and route.
+ * Nothing is stored on the shop for the group: it keeps only its
+ * BusinessCategory. A plan stores the group it is sold to (plans.business_group).
  */
 enum BusinessGroup: string
 {
     case Retail = 'retail';
     case Wholesale = 'wholesale';
     case Online = 'online';
-    case ServiceTrades = 'service_trades';
+    case SalonFitness = 'salon_fitness';
+    case RepairCentres = 'repair_centres';
     case Education = 'education';
     case Food = 'food';
     case Company = 'company';
@@ -25,11 +29,18 @@ enum BusinessGroup: string
             self::Retail => 'Shops (Retail)',
             self::Wholesale => 'Wholesale / Distribution',
             self::Online => 'Online seller',
-            self::ServiceTrades => 'Services & appointments',
+            self::SalonFitness => 'Salon, Gym & Personal Training',
+            self::RepairCentres => 'Repair & Service Centres',
             self::Education => 'Schools & academies',
             self::Food => 'Food & restaurants',
-            self::Company => 'Companies & agencies',
+            self::Company => 'Companies & Agencies',
         };
+    }
+
+    /** The label inside a sentence: "Plans for salon, gym & personal training". */
+    public function inSentence(): string
+    {
+        return mb_strtolower($this->label());
     }
 
     public function description(): string
@@ -38,17 +49,22 @@ enum BusinessGroup: string
             self::Retail => 'You sell to customers at a counter.',
             self::Wholesale => 'You sell in bulk to shops and other businesses.',
             self::Online => 'You sell through social media, Daraz or your own site.',
-            self::ServiceTrades => 'A workshop, salon, spa, gym or trainer: you sell your time and work.',
+            self::SalonFitness => 'A salon, barber, spa, gym or trainer: appointments, memberships and staff commission.',
+            self::RepairCentres => 'A repair workshop for ACs, bikes, cars or appliances: job cards, parts and warranty.',
             self::Education => 'A school, college, academy or tuition centre: students, monthly fees and attendance.',
             self::Food => 'A restaurant, café, fast food counter, home kitchen, bakery or caterer: menu, kitchen tickets, delivery and events.',
             self::Company => 'A factory, importer or agency: production, quotations, sales tax invoices and client billing.',
         };
     }
 
-    /** The group's part of its pricing page URL (/pricing/services) and of signup links (?group=services). */
+    /** The group's part of its pricing page URL (/pricing/salon-gym) and of signup links (?group=salon-gym). */
     public function slug(): string
     {
-        return $this === self::ServiceTrades ? 'services' : $this->value;
+        return match ($this) {
+            self::SalonFitness => 'salon-gym',
+            self::RepairCentres => 'repair',
+            default => $this->value,
+        };
     }
 
     public static function fromSlug(?string $slug): ?self
@@ -66,7 +82,7 @@ enum BusinessGroup: string
      * The plan features a plan sold to this group can include (owner, 2026-12-02).
      * A group plan stores only these (Plan::saving), so a feature outside the
      * list is never switched by the plan: a shop moved onto it keeps its own
-     * switch for that feature. Universal plans (no group) offer every one.
+     * switch for that feature.
      *
      * @return list<FeatureKey> in FeatureKey::planCases() order
      */
@@ -76,18 +92,18 @@ enum BusinessGroup: string
             self::Retail => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers, FeatureKey::Services],
             self::Wholesale => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering],
             self::Online, self::Food => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers],
-            self::ServiceTrades => [FeatureKey::Barcode, FeatureKey::PurchaseOrders],
+            self::SalonFitness, self::RepairCentres => [FeatureKey::Barcode, FeatureKey::PurchaseOrders],
             self::Education => [FeatureKey::ResultAlerts],
             self::Company => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering],
         };
 
-        $features = [...self::UNIVERSAL_PLAN_FEATURES, ...$own];
+        $features = [...self::EVERY_GROUP_PLAN_FEATURES, ...$own];
 
         return array_values(array_filter(FeatureKey::planCases(), fn (FeatureKey $feature) => in_array($feature, $features, true)));
     }
 
     /** Plan features every group's plans can include. */
-    public const UNIVERSAL_PLAN_FEATURES = [FeatureKey::WhatsAppMessaging, FeatureKey::Social, FeatureKey::Ads, FeatureKey::Import, FeatureKey::Branding, FeatureKey::Payroll];
+    public const EVERY_GROUP_PLAN_FEATURES = [FeatureKey::WhatsAppMessaging, FeatureKey::Social, FeatureKey::Ads, FeatureKey::Import, FeatureKey::Branding, FeatureKey::Payroll];
 
     /**
      * The limits a plan sold to this group sets: the core limits, less any
@@ -122,7 +138,8 @@ enum BusinessGroup: string
             self::Retail => [BusinessCategory::MobileElectronics, BusinessCategory::Kiryana, BusinessCategory::Pharmacy, BusinessCategory::Clothing, BusinessCategory::Other],
             self::Wholesale => [BusinessCategory::Wholesaler, BusinessCategory::Trader, BusinessCategory::Distributor],
             self::Online => [BusinessCategory::SocialSeller, BusinessCategory::DarazSeller, BusinessCategory::OnlineBrand],
-            self::ServiceTrades => [BusinessCategory::RepairWorkshop, BusinessCategory::Salon, BusinessCategory::Spa, BusinessCategory::Gym, BusinessCategory::PersonalTraining],
+            self::SalonFitness => [BusinessCategory::Salon, BusinessCategory::Spa, BusinessCategory::Gym, BusinessCategory::PersonalTraining],
+            self::RepairCentres => [BusinessCategory::RepairWorkshop],
             self::Education => [BusinessCategory::School, BusinessCategory::College, BusinessCategory::Academy],
             self::Food => [BusinessCategory::Restaurant, BusinessCategory::HomeKitchen, BusinessCategory::Bakery, BusinessCategory::Catering],
             self::Company => [BusinessCategory::Manufacturer, BusinessCategory::TradingCompany, BusinessCategory::Agency],

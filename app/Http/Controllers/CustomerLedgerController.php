@@ -68,7 +68,8 @@ class CustomerLedgerController extends Controller
      */
     protected function school(Customer $customer, Shop $shop): ?array
     {
-        if (! $shop->isEducation() || ! Student::withoutGlobalScopes()->where('customer_id', $customer->id)->where('status', StudentStatus::Active->value)->exists()) {
+        // Its plan decides too: no Students row, no family section; no attendance or exams row, none of that part.
+        if (! $shop->isEducation() || ! $shop->usesTool(\App\Enums\EducationTool::Students) || ! Student::withoutGlobalScopes()->where('customer_id', $customer->id)->where('status', StudentStatus::Active->value)->exists()) {
             return null;
         }
 
@@ -83,7 +84,11 @@ class CustomerLedgerController extends Controller
             'children' => $granted
                 ? Student::withoutGlobalScopes()->with(['section' => fn ($q) => $q->withoutGlobalScopes()->with(['schoolClass' => fn ($c) => $c->withoutGlobalScopes()])])
                     ->where('customer_id', $customer->id)->where('status', StudentStatus::Active->value)->orderBy('admitted_on')->get()
-                    ->map(fn (Student $student) => ['student' => $student, 'month' => ClassAttendance::summary($student, $from, $to), 'results' => $this->results($student)])
+                    ->map(fn (Student $student) => [
+                        'student' => $student,
+                        'month' => $shop->usesTool(\App\Enums\EducationTool::StudentAttendance) ? ClassAttendance::summary($student, $from, $to) : null,
+                        'results' => $shop->usesTool(\App\Enums\EducationTool::Exams) ? $this->results($student) : collect(),
+                    ])
                 : collect(),
         ];
     }
@@ -107,6 +112,7 @@ class CustomerLedgerController extends Controller
     {
         $customer = $this->customer($token);
         abort_unless(ParentAccess::granted($customer), 403);
+        abort_unless($customer->shop?->usesTool(\App\Enums\EducationTool::Exams), 404);
 
         return ApiShopContext::current()->run($customer->shop_id, function () use ($customer, $exam, $student) {
             $exam = Exam::withoutGlobalScopes()->where('shop_id', $customer->shop_id)->where('status', ExamStatus::Published->value)->findOrFail($exam);
