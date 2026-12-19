@@ -27,7 +27,10 @@ class SendRenewalReminders extends Command
     {
         $sent = 0;
 
+        // None to a shop HisabOKitab has made inactive or closed (App\Enums\ShopStatus).
         Shop::query()
+            ->open()
+            ->whereNull('deactivated_at')
             ->where('auto_billing', true)
             ->whereNotNull('plan_id')
             ->where('subscription_status', SubscriptionStatus::Active->value)

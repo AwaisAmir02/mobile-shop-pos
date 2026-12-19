@@ -45,6 +45,11 @@ class PrintAgents
         }
 
         $agent = PrintAgent::withoutGlobalScopes()->where('token_hash', hash('sha256', $token))->whereNull('revoked_at')->first();
+
+        // A closed shop's agent is refused like a revoked one, and comes back on reopen (App\Enums\ShopStatus).
+        if ($agent !== null && \App\Models\Shop::whereKey($agent->shop_id)->closed()->exists()) {
+            return null;
+        }
         $agent?->forceFill(['last_seen_at' => now(), 'version' => $version !== null ? mb_substr($version, 0, 20) : $agent->version])->save();
 
         return $agent;

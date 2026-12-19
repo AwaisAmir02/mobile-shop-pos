@@ -8,12 +8,14 @@ use App\Enums\FeatureKey;
 use App\Enums\PlanType;
 use App\Enums\ShopModule;
 use App\Enums\ShopScreen;
+use App\Enums\ShopStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\WholesaleTool;
 use App\Support\BranchContext;
 use App\Support\StoreEvents;
 use Carbon\Carbon;
 use App\Ledger\LedgerGate;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -139,6 +141,8 @@ class Shop extends Model
             'subscription_start_date' => 'date',
             'auto_billing' => 'boolean',
             'trial_ends_at' => 'datetime',
+            'deactivated_at' => 'datetime',
+            'closed_at' => 'datetime',
             'disabled_screens' => 'array',
             'hidden_screens' => 'array',
             'business_category' => BusinessCategory::class,
@@ -222,7 +226,10 @@ class Shop extends Model
 
         // Whatever switched it (a plan, an add-on lapsing, an admin), the store is told.
         static::updated(function (Shop $shop) {
-            if ($shop->wasChanged('online_store_enabled')) {
+            // Closing or reopening the shop pauses or resumes every connection (StoreConnection::featureOn).
+            if ($shop->wasChanged('closed_at')) {
+                StoreEvents::featureSwitched($shop, closing: true);
+            } elseif ($shop->wasChanged('online_store_enabled')) {
                 StoreEvents::featureSwitched($shop);
             }
         });
@@ -356,7 +363,8 @@ class Shop extends Model
      * to ask it (the reminder and alert jobs): its trade, related trades,
      * opted-in tools, plan and HisabOKitab's overrides.
      */
-    public const TOOL_COLUMNS = ['id', 'business_category', 'business_addons', 'enquiries_enabled', 'plan_id', 'feature_overrides'];
+    /** What usesTool() reads, for a query that loads only these: closed_at too, since a closed shop uses no tool. */
+    public const TOOL_COLUMNS = ['id', 'business_category', 'business_addons', 'enquiries_enabled', 'plan_id', 'feature_overrides', 'closed_at'];
 
     public function planAllowsRow(string $key): bool
     {
@@ -478,7 +486,8 @@ class Shop extends Model
     public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\SharedTool $tool): bool
     {
         // Its trade uses it, and its plan sells it (owner, 2026-12-18): every tool is a row its group's plans tick.
-        return $this->tradeUsesTool($tool) && $this->planAllowsRow(\App\Support\PlanCatalogue::toolKey($tool));
+        // A closed shop uses none, so nothing a tool does runs for it: scheduled work, public pages, devices.
+        return ! $this->isClosed() && $this->tradeUsesTool($tool) && $this->planAllowsRow(\App\Support\PlanCatalogue::toolKey($tool));
     }
 
     /** Whether its trade (and any related trade it runs) has the tool, whatever its plan says. */
@@ -630,6 +639,44 @@ class Shop extends Model
     public function isSubscriptionActive(): bool
     {
         return $this->subscription_status === SubscriptionStatus::Active;
+    }
+
+    /** Its account status, set by HisabOKitab (App\Actions\ShopLifecycle): closed wins over inactive. */
+    public function status(): ShopStatus
+    {
+        return match (true) {
+            $this->closed_at !== null => ShopStatus::Closed,
+            $this->deactivated_at !== null => ShopStatus::Inactive,
+            default => ShopStatus::Active,
+        };
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->closed_at !== null;
+    }
+
+    /** Nobody at the shop may sign in: it is inactive or closed. */
+    public function blocksSignIn(): bool
+    {
+        return $this->status() !== ShopStatus::Active;
+    }
+
+    /** Shops not closed: what scheduled work and public pages run for. */
+    public function scopeOpen(Builder $query): Builder
+    {
+        return $query->whereNull('closed_at');
+    }
+
+    public function scopeClosed(Builder $query): Builder
+    {
+        return $query->whereNotNull('closed_at');
+    }
+
+    /** Not found, for a public page or link of a closed shop (or of no shop). */
+    public static function abortIfClosed(?int $shopId): void
+    {
+        abort_if($shopId === null || self::whereKey($shopId)->closed()->exists(), 404);
     }
 
     /**

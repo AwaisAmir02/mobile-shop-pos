@@ -34,6 +34,11 @@ class WhatsAppClient
 
     public function send(string $to, array $message): ?string
     {
+        // The last guard for every message (replies, reminders, broadcasts): nothing goes out for a closed shop.
+        if (\App\Models\Shop::whereKey($this->connection->shop_id)->closed()->exists()) {
+            throw new \RuntimeException('Not sent: this business is closed.');
+        }
+
         $response = $this->request()->post(self::graphUrl($this->connection->external_id.'/messages'), array_merge([
             'messaging_product' => 'whatsapp',
             'recipient_type' => 'individual',

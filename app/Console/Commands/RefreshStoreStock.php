@@ -18,7 +18,8 @@ class RefreshStoreStock extends Command
 
     public function handle(): int
     {
-        $connections = StoreConnection::withoutGlobalScopes()->whereNull('removed_at')->whereNotNull('callback_url')->get();
+        // A closed shop's stores were told to stop selling; nothing is queued for them (App\Enums\ShopStatus).
+        $connections = StoreConnection::withoutGlobalScopes()->whereNull('removed_at')->whereNotNull('callback_url')->whereNotIn('shop_id', \App\Models\Shop::closed()->select('id'))->get();
 
         foreach ($connections as $connection) {
             StoreChanges::current()->everything($connection);

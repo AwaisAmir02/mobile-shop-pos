@@ -35,15 +35,19 @@ class SubscriptionPaymentService
     /**
      * @param  array{name: string, phone: string, email?: ?string}  $shop
      * @param  array{name: string, email?: ?string, phone?: ?string, password?: string, password_hash?: string, phone_verified?: bool}  $owner
+     * $admin: a Super Admin creating the shop from the admin area. Billing is
+     * exactly a signup's (trial, automatic billing, first invoice); only the
+     * invoice note and its author differ, and no new-signup alert is sent.
+     *
      * @return array{0: Shop, 1: User, 2: SubscriptionPayment}
      */
-    public function register(Plan $plan, array $shop, array $owner, bool $emailVerified = false): array
+    public function register(Plan $plan, array $shop, array $owner, bool $emailVerified = false, ?User $admin = null): array
     {
         if (! $plan->is_active) {
             throw new RuntimeException('This plan is no longer available.');
         }
 
-        return DB::transaction(function () use ($plan, $shop, $owner, $emailVerified) {
+        return DB::transaction(function () use ($plan, $shop, $owner, $emailVerified, $admin) {
             $today = now()->toDateString();
 
             [$createdShop, $user] = CreateShopWithOwner::handle($shop, $owner, [
@@ -57,13 +61,15 @@ class SubscriptionPaymentService
             $createdShop->update($this->cycle->signupAttributes($plan));
             $createdShop->setRelation('plan', $plan);
 
-            $invoice = $this->cycle->createInvoice($createdShop, $this->cycle->firstPeriodStart($createdShop), 'self-serve signup', $user->id);
+            $invoice = $this->cycle->createInvoice($createdShop, $this->cycle->firstPeriodStart($createdShop), $admin ? 'created by HisabOKitab' : 'self-serve signup', $admin?->id ?? $user->id);
 
             $this->entitlements->syncFeatureFlags($createdShop);
 
             $payment = $this->gateways->current()->start($invoice);
 
-            $this->alertSignup($createdShop, $user);
+            if ($admin === null) {
+                $this->alertSignup($createdShop, $user);
+            }
 
             return [$createdShop, $user, $payment];
         });

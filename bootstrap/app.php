@@ -30,6 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+        // Every signed-in page and Livewire action: a paused or closed business signs its users out.
+        $middleware->web(append: [\App\Http\Middleware\EnsureShopOpen::class]);
 
         $middleware->validateCsrfTokens(except: [
             'webhooks/*',

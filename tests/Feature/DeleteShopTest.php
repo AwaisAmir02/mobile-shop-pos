@@ -7,6 +7,7 @@ use App\Actions\DeleteShop;
 use App\Actions\Payroll;
 use App\Actions\ReceiveGoods;
 use App\Actions\SavePurchaseOrder;
+use App\Actions\ShopLifecycle;
 use App\Actions\StartLedger;
 use App\Actions\VendorInvoices;
 use App\Enums\AdvanceType;
@@ -15,6 +16,8 @@ use App\Models\BackupRun;
 use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Shop;
+use App\Models\SubscriptionInvoice;
+use App\Models\SubscriptionPayment;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Services\SubscriptionBillingService;
@@ -91,6 +94,12 @@ class DeleteShopTest extends TestCase
         return $shop->fresh();
     }
 
+    /** Closing comes first: only a closed shop can be deleted for good. */
+    protected function closed(Shop $shop): Shop
+    {
+        return ShopLifecycle::close($shop, $this->admin())->fresh();
+    }
+
     /** @return array<string, int> rows per shop table for $shopId */
     protected function rows(int $shopId): array
     {
@@ -103,6 +112,8 @@ class DeleteShopTest extends TestCase
     {
         $doomed = $this->populated('Doomed');
         $kept = $this->populated('Kept');
+        $doomedInvoices = SubscriptionInvoice::where('shop_id', $doomed->id)->pluck('id');
+        $doomed = $this->closed($doomed);
         $doomedUsers = User::where('shop_id', $doomed->id)->pluck('id');
         $keptRows = $this->rows($kept->id);
         $this->backedUp();
@@ -118,7 +129,12 @@ class DeleteShopTest extends TestCase
         $this->assertSame(0, User::whereIn('id', $doomedUsers)->count(), 'logins are deleted, not left without a shop');
         $this->assertSame(0, DB::table('sessions')->where('id', 'sess-Doomed')->count());
         $this->assertGreaterThan(0, $result['tables']['sales'] ?? 0);
-        $this->assertSame(4, $result['files']);
+        $this->assertSame(3, $result['files'], 'product image, avatar and support photo; not the payment proof');
+
+        // HisabOKitab's bills stay, named, with no shop behind them.
+        $this->assertNotEmpty($doomedInvoices);
+        $this->assertSame($doomedInvoices->count(), SubscriptionInvoice::whereIn('id', $doomedInvoices)->whereNull('shop_id')->where('shop_name', 'Doomed')->count());
+        $this->assertArrayNotHasKey('subscription_invoices', $result['tables']);
 
         $this->assertSame($keptRows, $this->rows($kept->id));
         $this->assertSame(1, DB::table('sessions')->where('id', 'sess-Kept')->count());
@@ -126,7 +142,7 @@ class DeleteShopTest extends TestCase
         Storage::disk('public')->assertMissing('shop-'.$doomed->id.'/products/cable.jpg');
         Storage::disk('public')->assertMissing('avatars/Doomed.jpg');
         Storage::disk('local')->assertMissing('support/'.$doomed->id.'/1/photo.jpg');
-        Storage::disk('local')->assertMissing('payment-proofs/'.$doomed->id.'/slip.jpg');
+        Storage::disk('local')->assertExists('payment-proofs/'.$doomed->id.'/slip.jpg');
         Storage::disk('public')->assertExists('shop-'.$kept->id.'/products/cable.jpg');
         Storage::disk('public')->assertExists('avatars/Kept.jpg');
         Storage::disk('local')->assertExists('support/'.$kept->id.'/1/photo.jpg');
@@ -144,7 +160,7 @@ class DeleteShopTest extends TestCase
 
     public function test_it_is_refused_without_a_recent_successful_backup(): void
     {
-        $shop = $this->populated('Doomed');
+        $shop = $this->closed($this->populated('Doomed'));
         $before = $this->rows($shop->id);
 
         BackupRun::create(['status' => BackupRun::STATUS_SUCCESS, 'trigger' => 'schedule', 'started_at' => now()->subDays(3), 'finished_at' => now()->subDays(3)]);
@@ -162,7 +178,7 @@ class DeleteShopTest extends TestCase
 
     public function test_it_is_refused_when_the_typed_name_does_not_match_or_the_user_is_not_a_super_admin(): void
     {
-        $shop = $this->populated('Doomed');
+        $shop = $this->closed($this->populated('Doomed'));
         $owner = auth()->user();
         $this->backedUp();
 
@@ -178,9 +194,35 @@ class DeleteShopTest extends TestCase
         $this->assertNotNull(Shop::find($shop->id));
     }
 
-    public function test_the_danger_zone_deletes_from_the_admin_page(): void
+    public function test_an_open_shop_or_one_with_a_payment_awaiting_review_is_refused(): void
     {
         $shop = $this->populated('Doomed');
+        $this->backedUp();
+
+        try {
+            DeleteShop::handle($shop, 'Doomed', $this->admin());
+            $this->fail('Expected an open shop to be refused.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('Close the shop first', $e->getMessage());
+        }
+
+        $shop = $this->closed($shop);
+        $invoice = app(SubscriptionBillingService::class)->create($shop, ['period_start' => now()->toDateString(), 'months' => 1, 'amount' => 2500, 'notes' => null], null);
+        SubscriptionPayment::create(['shop_id' => $shop->id, 'subscription_invoice_id' => $invoice->id, 'gateway' => 'bank_transfer', 'status' => 'pending', 'amount' => 2500, 'submitted_at' => now()]);
+
+        try {
+            DeleteShop::handle($shop, 'Doomed', $this->admin());
+            $this->fail('Expected a payment awaiting review to block the delete.');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('waiting for review', $e->getMessage());
+        }
+
+        $this->assertNotNull(Shop::find($shop->id));
+    }
+
+    public function test_the_danger_zone_deletes_from_the_admin_page(): void
+    {
+        $shop = $this->closed($this->populated('Doomed'));
         $this->backedUp();
 
         $this->actingAs($this->admin());
@@ -198,9 +240,26 @@ class DeleteShopTest extends TestCase
         $this->assertNull(Shop::find($shop->id));
     }
 
-    public function test_the_danger_zone_is_switched_off_while_backups_are_stale(): void
+    public function test_the_danger_zone_only_shows_for_a_closed_shop(): void
     {
         $shop = $this->populated('Doomed');
+        $this->backedUp();
+
+        $this->actingAs($this->admin());
+
+        Livewire::test('admin.shops.show', ['shop' => $shop])
+            ->assertSeeHtml('data-close-shop')
+            ->assertDontSeeHtml('data-danger-zone')
+            ->assertDontSee('Delete shop permanently')
+            ->set('deleteConfirmName', 'Doomed')
+            ->call('deleteShop');
+
+        $this->assertNotNull(Shop::find($shop->id), 'the old one-step delete is gone');
+    }
+
+    public function test_the_danger_zone_is_switched_off_while_backups_are_stale(): void
+    {
+        $shop = $this->closed($this->populated('Doomed'));
 
         $this->actingAs($this->admin());
 

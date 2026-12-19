@@ -54,7 +54,8 @@ class ProcessWhatsAppWebhookEvent implements ShouldQueue
     {
         $connection = ShopChannelConnection::resolveWhatsApp((string) $payload['phone_number_id']);
 
-        if ($connection === null || ! Shop::find($connection->shop_id)?->usesWhatsApp()) {
+        // A closed shop's messages are taken (so Meta stops resending them) and dropped: no reply, no order (App\Enums\ShopStatus).
+        if ($connection === null || ! ($shop = Shop::find($connection->shop_id))?->usesWhatsApp() || $shop->isClosed()) {
             return;
         }
 

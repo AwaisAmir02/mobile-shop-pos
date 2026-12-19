@@ -24,7 +24,12 @@ class OrderPaymentController extends Controller
     {
         abort_unless(strlen($token) === 40 && ctype_alnum($token), 404);
 
-        return SalePaymentLink::withoutGlobalScopes()->where('token', $token)->firstOrFail();
+        $link = SalePaymentLink::withoutGlobalScopes()->where('token', $token)->firstOrFail();
+
+        // No payments to a closed shop (App\Enums\ShopStatus).
+        Shop::abortIfClosed($link->shop_id);
+
+        return $link;
     }
 
     public function show(string $token): View

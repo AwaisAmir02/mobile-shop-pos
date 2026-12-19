@@ -149,11 +149,12 @@ class BusinessCategoryTest extends TestCase
         $admin = User::factory()->create(['is_super_admin' => true, 'shop_id' => null]);
         $this->actingAs($admin);
 
+        $plan = Plan::create(['business_group' => \App\Enums\BusinessGroup::Retail, 'name' => 'Shop', 'price' => 1000, 'billing_interval' => 'monthly', 'features' => [], 'limits' => [], 'feature_flags' => [], 'trial_days' => 15, 'is_active' => true]);
+
         Livewire::test('admin.shops.create')
-            ->set('shopName', 'Style Hub')->set('businessCategory', 'clothing')
-            ->set('userName', 'Owner')->set('userEmail', 'owner@stylehub.pk')
+            ->set('businessGroup', 'retail')->set('businessCategory', 'clothing')->set('planId', (string) $plan->id)
+            ->set('shopName', 'Style Hub')->set('ownerName', 'Owner')->set('phone', '03001234567')->set('email', 'owner@stylehub.pk')
             ->set('password', 'Password123!')->set('password_confirmation', 'Password123!')
-            ->set('planType', 'monthly')->set('subscriptionStartDate', now()->toDateString())
             ->call('save')->assertHasNoErrors();
 
         $shop = Shop::where('name', 'Style Hub')->sole();

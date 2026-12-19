@@ -125,6 +125,10 @@ class SocialLoginController extends Controller
             return $this->fail('login', trans('auth.failed'));
         }
 
+        if ($message = $user->shop?->status()->signInMessage()) {
+            return $this->fail('login', $message);
+        }
+
         Auth::login($user);
         session()->regenerate();
 

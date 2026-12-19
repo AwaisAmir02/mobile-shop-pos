@@ -23,7 +23,11 @@ class ParcelReviewController extends Controller
     {
         abort_unless(strlen($token) === 40 && ctype_alnum($token), 404);
 
-        return Shipment::withoutGlobalScopes()->where('review_token', $token)->firstOrFail();
+        $shipment = Shipment::withoutGlobalScopes()->where('review_token', $token)->firstOrFail();
+
+        Shop::abortIfClosed($shipment->shop_id);
+
+        return $shipment;
     }
 
     public function show(string $token): View

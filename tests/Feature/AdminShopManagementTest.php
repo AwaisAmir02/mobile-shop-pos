@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BusinessGroup;
+use App\Models\Plan;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\Shop;
@@ -19,23 +21,29 @@ class AdminShopManagementTest extends TestCase
         $admin = User::factory()->create(['shop_id' => null, 'is_super_admin' => true]);
         $this->actingAs($admin);
 
+        $plan = Plan::create(['business_group' => BusinessGroup::Retail, 'name' => 'Shop Yearly', 'price' => 30000, 'billing_interval' => 'yearly', 'features' => [], 'limits' => [], 'feature_flags' => [], 'trial_days' => 15, 'is_active' => true]);
+
         Livewire::test('admin.shops.create')
+            ->set('businessGroup', 'retail')
+            ->set('businessCategory', 'kiryana')
+            ->set('planId', (string) $plan->id)
             ->set('shopName', 'New Client Shop')
-            ->set('shopPhone', '0311-1234567')
-            ->set('userName', 'Client Owner')
-            ->set('userEmail', 'client@example.com')
+            ->set('ownerName', 'Client Owner')
+            ->set('phone', '0311-1234567')
+            ->set('email', 'client@example.com')
             ->set('password', 'Password123!')
             ->set('password_confirmation', 'Password123!')
-            ->set('planType', 'yearly')
-            ->set('subscriptionStartDate', '2026-01-01')
-            ->set('productsAllowed', '50')
             ->call('save')
             ->assertHasNoErrors();
 
+        // On its plan, billed like a signup: the plan's own interval, a trial, automatic billing.
         $shop = Shop::where('name', 'New Client Shop')->firstOrFail();
+        $this->assertSame($plan->id, $shop->plan_id);
         $this->assertSame('yearly', $shop->plan_type->value);
-        $this->assertSame('active', $shop->subscription_status->value);
-        $this->assertSame(50, $shop->products_allowed);
+        $this->assertSame('inactive', $shop->subscription_status->value);
+        $this->assertTrue((bool) $shop->auto_billing);
+        $this->assertNotNull($shop->trial_ends_at);
+        $this->assertSame('+923111234567', $shop->phone);
 
         $user = User::where('email', 'client@example.com')->firstOrFail();
         $this->assertSame($shop->id, $user->shop_id);

@@ -17,7 +17,8 @@ class SyncMemberDevices extends Command
         $removed = 0;
         $restored = 0;
 
-        BiometricDevice::withoutGlobalScopes()->where('is_active', true)->where('remove_expired', true)->each(function (BiometricDevice $device) use (&$removed, &$restored) {
+        // A closed shop's devices are left as they are (App\Enums\ShopStatus).
+        BiometricDevice::withoutGlobalScopes()->where('is_active', true)->where('remove_expired', true)->whereNotIn('shop_id', \App\Models\Shop::closed()->select('id'))->each(function (BiometricDevice $device) use (&$removed, &$restored) {
             // A device its shop's plan no longer sells (fingerprint check-in or memberships) is left alone.
             $shop = \App\Models\Shop::find($device->shop_id);
 

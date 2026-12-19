@@ -41,6 +41,13 @@ class LoginForm extends Form
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        // The password was right, but HisabOKitab has paused or closed the business (App\Enums\ShopStatus).
+        if ($message = Auth::user()?->shop?->status()->signInMessage()) {
+            Auth::logout();
+
+            throw ValidationException::withMessages(['form.email' => $message]);
+        }
     }
 
     protected function credentials(): array

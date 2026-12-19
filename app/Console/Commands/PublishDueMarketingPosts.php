@@ -16,7 +16,7 @@ class PublishDueMarketingPosts extends Command
 
     public function handle(PostComposer $composer): int
     {
-        $socialShopIds = Shop::where('social_enabled', true)->pluck('id');
+        $socialShopIds = Shop::where('social_enabled', true)->open()->pluck('id');
 
         $posts = MarketingPost::withoutGlobalScopes()
             ->whereIn('shop_id', $socialShopIds)

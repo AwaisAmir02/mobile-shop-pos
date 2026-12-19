@@ -48,10 +48,11 @@ class StoreEvents
     }
 
     /**
-     * A plan lapsing or coming back. A connection the owner paused themselves is
-     * already paused and stays quiet until they resume it.
+     * A plan lapsing or coming back, or HisabOKitab closing or reopening the
+     * shop. A connection the owner paused themselves is already paused and
+     * stays quiet until they resume it.
      */
-    public static function featureSwitched(Shop $shop): void
+    public static function featureSwitched(Shop $shop, bool $closing = false): void
     {
         $connections = StoreConnection::withoutGlobalScopes()
             ->where('shop_id', $shop->id)
@@ -60,9 +61,11 @@ class StoreEvents
             ->get();
 
         foreach ($connections as $connection) {
-            self::record($connection, $shop->online_store_enabled ? 'connection.resumed' : 'connection.paused');
+            // Closing or reopening touches every kind of connection, each by its own rule (StoreConnection::featureOn).
+            $live = $closing ? $connection->isLive() : (bool) $shop->online_store_enabled;
+            self::record($connection, $live ? 'connection.resumed' : 'connection.paused');
 
-            if ($shop->online_store_enabled) {
+            if ($live) {
                 StoreChanges::current()->everything($connection);
             }
         }

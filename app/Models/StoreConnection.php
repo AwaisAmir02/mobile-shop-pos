@@ -143,6 +143,11 @@ class StoreConnection extends Model
     {
         $shop = Shop::find($this->shop_id);
 
+        // A closed shop sells nowhere: every connection of it is paused until it reopens.
+        if ($shop === null || $shop->isClosed()) {
+            return false;
+        }
+
         // A food shop's delivery platform (Food group P2): its own plan row, and food orders to take them in.
         if ($this->to_kitchen) {
             return (bool) $shop?->usesTool(\App\Enums\FoodTool::Platforms) && $shop->usesTool(\App\Enums\FoodTool::Orders);

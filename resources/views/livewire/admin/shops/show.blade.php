@@ -1,12 +1,12 @@
 <?php
 
-use App\Actions\DeleteShop;
 use App\Enums\BusinessCategory;
 use App\Enums\FeatureKey;
 use App\Enums\LimitKey;
 use App\Enums\PlanType;
 use App\Enums\ShopModule;
 use App\Enums\SubscriptionStatus;
+use App\Livewire\Concerns\ManagesShopStatus;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Plan;
 use App\Models\PlanMove;
@@ -27,6 +27,7 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
 {
+    use ManagesShopStatus;
     use Toasts;
 
     public Shop $shop;
@@ -55,8 +56,6 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
     public string $movePlanId = '';
     /** Ticked: renewals stay at what the shop pays now (custom_plan_price). */
     public bool $keepPrice = true;
-
-    public string $deleteConfirmName = '';
 
     public string $newPassword = '';
     public string $newPassword_confirmation = '';
@@ -266,25 +265,6 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
         $this->subscriptionStatus = $this->shop->subscription_status->value;
 
         $this->toastSuccess('Subscription renewed.');
-    }
-
-    /** Permanent; DeleteShop checks the typed name, the admin and that a backup has succeeded recently. */
-    public function deleteShop(): void
-    {
-        abort_unless(auth()->user()?->is_super_admin, 403);
-
-        $name = $this->shop->name;
-
-        try {
-            $result = DeleteShop::handle($this->shop, $this->deleteConfirmName, auth()->user());
-        } catch (\RuntimeException $e) {
-            $this->toastError($e->getMessage());
-
-            return;
-        }
-
-        $this->toastSuccess($name.' was deleted permanently ('.number_format(array_sum($result['tables'])).' records, '.$result['files'].' files).');
-        $this->redirectRoute('admin.dashboard', navigate: true);
     }
 
     public function resetPassword(): void
@@ -565,6 +545,9 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
     <x-slot name="header">
         <x-ui.page-header back="{{ route('admin.dashboard') }}" back-label="Shops">
             {{ $shop->name }}
+            @if ($shop->status() !== \App\Enums\ShopStatus::Active)
+                <x-ui.badge :variant="$shop->status()->badge()" class="ml-2 align-middle" data-shop-status>{{ $shop->status()->label() }}</x-ui.badge>
+            @endif
             <x-slot name="actions">
                 <x-ui.button variant="secondary" size="sm" href="{{ route('admin.support', ['shop' => $shop->id, 'status' => 'all']) }}" wire:navigate>Support tickets</x-ui.button>
             </x-slot>
@@ -702,20 +685,67 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             </div>
 
             @if (auth()->user()?->is_super_admin)
-                <div class="mt-6 rounded-xl border border-danger/20 bg-surface p-5" data-danger-zone>
-                    <h3 class="text-sm font-semibold text-danger">Danger zone: delete this shop</h3>
-                    <p class="mt-1 text-sm text-ink-muted">Permanently deletes {{ $shop->name }} and everything in it: every user and login, product, sale, customer, payment, invoice and uploaded file. This can't be undone; only a backup can bring it back.</p>
-                    @if ($backupStale)
-                        <p class="mt-3 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger" data-delete-blocked>No backup has succeeded in the last {{ config('backup.stale_after_hours') }} hours, so deleting is switched off. <a href="{{ route('admin.backups') }}" wire:navigate class="font-semibold underline">Fix backups first</a>.</p>
+                @php
+                    $status = $shop->status();
+                    $closedBy = $shop->closed_by ? \App\Models\User::find($shop->closed_by)?->name : null;
+                    $deactivatedBy = $shop->deactivated_by ? \App\Models\User::find($shop->deactivated_by)?->name : null;
+                @endphp
+                <div class="mt-6 rounded-xl border border-line bg-surface p-5" data-shop-status-card>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-sm font-semibold text-ink">Account status</h3>
+                        <x-ui.badge :variant="$status->badge()">{{ $status->label() }}</x-ui.badge>
+                    </div>
+                    <p class="mt-1 text-xs text-ink-faint">Separate from the subscription’s paid status on the Billing tab.</p>
+
+                    @if ($status === \App\Enums\ShopStatus::Closed)
+                        <p class="mt-3 text-sm text-ink-muted" data-closed-note>
+                            Closed {{ $shop->closed_at->timezone('Asia/Karachi')->format('d M Y, h:i A') }}@if ($closedBy) by {{ $closedBy }}@endif.
+                            @if ($shop->close_reason) Reason: {{ $shop->close_reason }}@endif
+                        </p>
+                        <p class="mt-1 text-sm text-ink-muted">Nobody can sign in, nothing runs for it, and its public pages, links, store and device connections are off. Its data is kept until you delete it.@if ($shop->deactivated_at) It was inactive before closing and comes back inactive.@endif</p>
+                        <div class="mt-4">
+                            <x-ui.button size="sm" wire:click="reopenShop" confirm="Reopen {{ $shop->name }}? Its users can sign in again (unless it was inactive) and everything it had switched on runs again." confirm-label="Reopen">Reopen shop</x-ui.button>
+                        </div>
                     @else
-                        <form wire:submit="deleteShop" class="mt-4 flex flex-wrap items-end gap-3">
-                            <x-ui.field label="Type the shop's name to confirm" name="deleteConfirmName" for="deleteConfirmName" class="min-w-0 flex-1">
-                                <x-ui.input wire:model="deleteConfirmName" id="deleteConfirmName" autocomplete="off" placeholder="{{ $shop->name }}" />
-                            </x-ui.field>
-                            <x-ui.button type="submit" variant="danger" size="sm" confirm="Permanently delete {{ $shop->name }} and all its data? This cannot be undone." wire:loading.attr="disabled" wire:target="deleteShop">Delete shop permanently</x-ui.button>
-                        </form>
+                        <div class="mt-4 grid gap-4 lg:grid-cols-2">
+                            <div class="rounded-lg border border-line p-4" data-active-toggle>
+                                <p class="text-sm font-medium text-ink">{{ $status === \App\Enums\ShopStatus::Inactive ? 'Inactive' : 'Make inactive' }}</p>
+                                @if ($status === \App\Enums\ShopStatus::Inactive)
+                                    <p class="mt-1 text-sm text-ink-muted">Since {{ $shop->deactivated_at->timezone('Asia/Karachi')->format('d M Y') }}@if ($deactivatedBy) ({{ $deactivatedBy }})@endif. Nobody there can sign in and no renewal reminders go out; its customers’ pages, store sync and reminders keep running.</p>
+                                    <x-ui.button size="sm" class="mt-3" wire:click="makeActive">Make active</x-ui.button>
+                                @else
+                                    <p class="mt-1 text-sm text-ink-muted">A pause you can undo with one click: signs everyone at {{ $shop->name }} out and stops them signing in, and stops renewal reminders. Nothing else changes, so its customers notice nothing.</p>
+                                    <x-ui.button size="sm" variant="secondary" class="mt-3" wire:click="makeInactive" confirm="Make {{ $shop->name }} inactive? Everyone there is signed out until you make it active again." confirm-label="Make inactive">Make inactive</x-ui.button>
+                                @endif
+                            </div>
+                            <form wire:submit="closeShop" class="rounded-lg border border-warning/30 p-4" data-close-shop>
+                                <p class="text-sm font-medium text-ink">Close shop</p>
+                                <p class="mt-1 text-sm text-ink-muted">Stops everything: sign-in, scheduled work (reminders, WhatsApp, store sync, retainer billing), public pages and links, store and device connections. Its unpaid bill is cancelled and it leaves the shops list. Nothing is deleted, and you can reopen it.</p>
+                                <x-ui.field label="Reason (optional)" name="closeReason" for="closeReason" class="mt-3">
+                                    <x-ui.input wire:model="closeReason" id="closeReason" maxlength="500" placeholder="e.g. Asked to stop" />
+                                </x-ui.field>
+                                <x-ui.button type="submit" size="sm" variant="secondary" class="mt-3" confirm="Close {{ $shop->name }}? Everything stops until you reopen it." confirm-label="Close shop" wire:loading.attr="disabled" wire:target="closeShop">Close shop</x-ui.button>
+                            </form>
+                        </div>
                     @endif
                 </div>
+
+                @if ($status === \App\Enums\ShopStatus::Closed)
+                    <div class="mt-6 rounded-xl border border-danger/20 bg-surface p-5" data-danger-zone>
+                        <h3 class="text-sm font-semibold text-danger">Danger zone: delete this shop for good</h3>
+                        <p class="mt-1 text-sm text-ink-muted">Permanently deletes {{ $shop->name }} and everything in it: every user and login, product, sale, customer and uploaded file. Its subscription bills and payments are kept, with its name, for HisabOKitab’s records. This can't be undone; only a backup can bring it back.</p>
+                        @if ($backupStale)
+                            <p class="mt-3 rounded-md bg-danger-soft px-3 py-2 text-sm text-danger" data-delete-blocked>No backup has succeeded in the last {{ config('backup.stale_after_hours') }} hours, so deleting is switched off. <a href="{{ route('admin.backups') }}" wire:navigate class="font-semibold underline">Fix backups first</a>.</p>
+                        @else
+                            <form wire:submit="deleteShop" class="mt-4 flex flex-wrap items-end gap-3">
+                                <x-ui.field label="Type the shop's name to confirm" name="deleteConfirmName" for="deleteConfirmName" class="min-w-0 flex-1">
+                                    <x-ui.input wire:model="deleteConfirmName" id="deleteConfirmName" autocomplete="off" placeholder="{{ $shop->name }}" />
+                                </x-ui.field>
+                                <x-ui.button type="submit" variant="danger" size="sm" confirm="Permanently delete {{ $shop->name }} and all its data? This cannot be undone." wire:loading.attr="disabled" wire:target="deleteShop">Delete shop permanently</x-ui.button>
+                            </form>
+                        @endif
+                    </div>
+                @endif
             @endif
         </div>
 

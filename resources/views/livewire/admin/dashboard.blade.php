@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\ShopLifecycle;
+use App\Livewire\Concerns\Toasts;
 use App\Models\Shop;
 use App\Services\Billing\BillingCycle;
 use Livewire\Attributes\Layout;
@@ -9,13 +11,39 @@ use Livewire\WithPagination;
 
 new #[Layout('layouts.app')] #[Title('Shops')] class extends Component
 {
+    use Toasts;
     use WithPagination;
 
     public string $search = '';
 
+    /** Which shops are listed (App\Enums\ShopStatus): open ones (active and inactive) unless asked; closed ones only on their own. */
+    public string $show = 'open';
+
     public function updatingSearch(): void
     {
         $this->resetPage();
+    }
+
+    public function updatingShow(): void
+    {
+        $this->resetPage();
+    }
+
+    /** The quick pause from the list; closing, reopening and deleting are on the shop's page. */
+    public function toggleActive(int $id): void
+    {
+        abort_unless(auth()->user()?->is_super_admin, 403);
+        $shop = Shop::findOrFail($id);
+
+        try {
+            $shop = $shop->deactivated_at ? ShopLifecycle::activate($shop, auth()->user()) : ShopLifecycle::deactivate($shop, auth()->user());
+        } catch (\RuntimeException $e) {
+            $this->toastError($e->getMessage());
+
+            return;
+        }
+
+        $this->toastSuccess($shop->deactivated_at ? $shop->name.' is now inactive. Nobody there can sign in.' : $shop->name.' is active again.');
     }
 
     public function with(): array
@@ -26,6 +54,10 @@ new #[Layout('layouts.app')] #[Title('Shops')] class extends Component
                 ->with('plan')
                 ->withCount(['products', 'users'])
                 ->when($this->search, fn ($query) => $query->where('name', 'like', "%{$this->search}%"))
+                ->when($this->show === 'open', fn ($query) => $query->open())
+                ->when($this->show === 'active', fn ($query) => $query->open()->whereNull('deactivated_at'))
+                ->when($this->show === 'inactive', fn ($query) => $query->open()->whereNotNull('deactivated_at'))
+                ->when($this->show === 'closed', fn ($query) => $query->closed())
                 ->latest()
                 ->paginate(10),
         ];
@@ -59,8 +91,14 @@ new #[Layout('layouts.app')] #[Title('Shops')] class extends Component
         <span class="font-semibold underline">View backups</span>
     </a>
 
-    <div class="mb-4">
+    <div class="mb-4 flex flex-wrap gap-3">
         <x-ui.input wire:model.live.debounce.400ms="search" type="search" placeholder="Search shops…" class="sm:max-w-xs" />
+        <x-ui.select wire:model.live="show" class="w-44" aria-label="Which shops">
+            <option value="open">Open shops</option>
+            <option value="active">Active only</option>
+            <option value="inactive">Inactive only</option>
+            <option value="closed">Closed</option>
+        </x-ui.select>
     </div>
 
     @if ($shops->isEmpty())
@@ -88,6 +126,9 @@ new #[Layout('layouts.app')] #[Title('Shops')] class extends Component
                         @endif
                     </x-ui.table-cell>
                     <x-ui.table-cell label="Status">
+                        @if ($shop->status() !== \App\Enums\ShopStatus::Active)
+                            <x-ui.badge :variant="$shop->status()->badge()" class="mb-1" data-account-status>{{ $shop->status() === \App\Enums\ShopStatus::Closed ? 'Closed' : 'Account inactive' }}</x-ui.badge>
+                        @endif
                         @php($shopPhase = $cycle->phase($shop))
                         @if ($shopPhase === \App\Enums\BillingPhase::Trial || $shopPhase === \App\Enums\BillingPhase::TrialEnded)
                             <x-ui.badge :variant="$shopPhase->badge()" data-trial-badge>{{ $shopPhase->label() }}</x-ui.badge>
@@ -106,7 +147,19 @@ new #[Layout('layouts.app')] #[Title('Shops')] class extends Component
                     <x-ui.table-cell label="Products">{{ $shop->products_count }}</x-ui.table-cell>
                     <x-ui.table-cell label="Users">{{ $shop->users_count }}</x-ui.table-cell>
                     <x-ui.table-cell actions align="right">
-                        <x-ui.button href="{{ route('admin.shops.show', $shop) }}" wire:navigate size="sm" variant="ghost">View</x-ui.button>
+                        <div class="flex justify-end gap-1">
+                            <x-ui.button href="{{ route('admin.shops.show', $shop) }}" wire:navigate size="sm" variant="ghost">View</x-ui.button>
+                            @unless ($shop->isClosed())
+                                <x-ui.row-actions label="Actions for {{ $shop->name }}">
+                                    @if ($shop->deactivated_at)
+                                        <x-ui.menu-item wire:click="toggleActive({{ $shop->id }})">Make active</x-ui.menu-item>
+                                    @else
+                                        <x-ui.menu-item wire:click="toggleActive({{ $shop->id }})" confirm="Make {{ $shop->name }} inactive? Everyone there is signed out until you make it active again." confirm-label="Make inactive">Make inactive</x-ui.menu-item>
+                                    @endif
+                                    <x-ui.menu-item href="{{ route('admin.shops.show', $shop) }}#overview">Close or delete…</x-ui.menu-item>
+                                </x-ui.row-actions>
+                            @endunless
+                        </div>
                     </x-ui.table-cell>
                 </x-ui.table-row>
             @endforeach

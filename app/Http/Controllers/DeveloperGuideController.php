@@ -52,6 +52,10 @@ class DeveloperGuideController extends Controller
 
     protected function connection(string $token): StoreConnection
     {
-        return StoreConnection::withoutGlobalScopes()->where('guide_token', $token)->ownWebsite()->first() ?? abort(404);
+        $connection = StoreConnection::withoutGlobalScopes()->where('guide_token', $token)->ownWebsite()->first() ?? abort(404);
+
+        Shop::abortIfClosed($connection->shop_id);
+
+        return $connection;
     }
 }

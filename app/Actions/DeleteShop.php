@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\BackupRun;
 use App\Models\Shop;
+use App\Models\SubscriptionPayment;
 use App\Models\User;
 use App\Services\Billing\Entitlements;
 use Illuminate\Database\QueryException;
@@ -13,8 +14,13 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * Permanently removes a shop and everything it owns. Super Admin only, from
- * the admin shop page.
+ * Permanently removes a closed shop and everything it owns. Super Admin only,
+ * from the admin shop page, and only once the shop has been closed
+ * (App\Actions\ShopLifecycle::close), so a purge is always the second step.
+ *
+ * HisabOKitab's own billing records stay (owner, 2026-12-19): the shop's
+ * subscription invoices and payments, and the payment proofs behind them,
+ * keep the shop's name and lose only the link to it (SET NULL).
  *
  * The tables are read from the database itself (every table with a shop_id
  * column), so a table added later is covered without touching this class.
@@ -45,6 +51,15 @@ class DeleteShop
             throw new RuntimeException('The name typed doesn’t match this shop’s name, so nothing was deleted.');
         }
 
+        if (! $shop->isClosed()) {
+            throw new RuntimeException('Close the shop first. Only a closed shop can be deleted for good, so nothing was deleted.');
+        }
+
+        // A payment someone sent and HisabOKitab hasn't checked yet needs a decision while the shop still exists.
+        if (SubscriptionPayment::where('shop_id', $shop->id)->open()->get()->contains(fn (SubscriptionPayment $payment) => $payment->isAwaitingReview())) {
+            throw new RuntimeException('A payment from this shop is waiting for review. Confirm or reject it on the Payments page first, so nothing was deleted.');
+        }
+
         if (BackupRun::isStale()) {
             throw new RuntimeException('No backup has succeeded in the last '.config('backup.stale_after_hours').' hours, so nothing was deleted. A deleted shop can only come back from a backup: fix backups first (Backups page), then try again.');
         }
@@ -54,7 +69,7 @@ class DeleteShop
         $users = User::where('shop_id', $shopId)->get(['id', 'email', 'avatar_path']);
         $files = self::filesFor($shop, $users->pluck('avatar_path')->filter()->all());
 
-        $counts = DB::transaction(function () use ($shopId, $users) {
+        $counts = DB::transaction(function () use ($shopId, $users, $name) {
             Shop::whereKey($shopId)->lockForUpdate()->firstOrFail();
 
             $tables = self::shopTables();
@@ -62,6 +77,11 @@ class DeleteShop
 
             foreach ($tables as $table) {
                 $counts[$table] = DB::table($table)->where('shop_id', $shopId)->count();
+            }
+
+            // Kept, with the shop's name: its shop_id goes NULL with the shop row.
+            foreach (self::KEPT_TABLES as $kept) {
+                DB::table($kept)->where('shop_id', $shopId)->update(['shop_name' => $name]);
             }
 
             self::deleteRows(self::ordered($tables), $shopId);
@@ -89,13 +109,16 @@ class DeleteShop
         return ['tables' => $counts, 'files' => $removed];
     }
 
-    /** @return array<int, string> every table with a shop_id column, other than shops itself */
+    /** HisabOKitab's billing records: kept on a purge, with the shop's name. */
+    public const KEPT_TABLES = ['subscription_invoices', 'subscription_payments'];
+
+    /** @return array<int, string> every table with a shop_id column whose rows go with the shop: not shops itself, nor the kept billing records */
     public static function shopTables(): array
     {
         return collect(DB::select(
             'SELECT TABLE_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND COLUMN_NAME = ? ORDER BY TABLE_NAME',
             ['shop_id'],
-        ))->pluck('name')->reject(fn (string $table) => $table === 'shops')->values()->all();
+        ))->pluck('name')->reject(fn (string $table) => $table === 'shops' || in_array($table, self::KEPT_TABLES, true))->values()->all();
     }
 
     /**
@@ -193,7 +216,6 @@ class DeleteShop
         $files = [
             ['disk' => 'public', 'path' => 'shop-'.$id, 'dir' => true],
             ['disk' => 'local', 'path' => 'support/'.$id, 'dir' => true],
-            ['disk' => 'local', 'path' => 'payment-proofs/'.$id, 'dir' => true],
             ['disk' => 'local', 'path' => 'whatsapp-slips/'.$id, 'dir' => true],
             ['disk' => 'local', 'path' => 'product-imports/'.$id, 'dir' => true],
             ['disk' => 'local', 'path' => 'prescriptions/'.$id, 'dir' => true],

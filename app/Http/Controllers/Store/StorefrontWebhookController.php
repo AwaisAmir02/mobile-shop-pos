@@ -115,6 +115,11 @@ class StorefrontWebhookController extends Controller
 
     protected function receive(StoreConnection $connection, \Closure $map, string $eventId): void
     {
+        // A closed shop takes no new orders; the platform still gets its OK so it doesn't keep resending (App\Enums\ShopStatus).
+        if (\App\Models\Shop::whereKey($connection->shop_id)->closed()->exists()) {
+            return;
+        }
+
         $data = $map();
 
         if ($data === null) {

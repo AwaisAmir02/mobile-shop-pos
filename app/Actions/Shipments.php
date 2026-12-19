@@ -442,7 +442,8 @@ class Shipments
         $done = 0;
         $failed = 0;
 
-        Shipment::withoutGlobalScopes()->open()->whereNotNull('tracking_number')
+        // A closed shop's courier accounts aren't called (App\Enums\ShopStatus).
+        Shipment::withoutGlobalScopes()->open()->whereNotNull('tracking_number')->whereNotIn('shop_id', \App\Models\Shop::closed()->select('id'))
             ->with('connection')
             ->orderBy('last_checked_at')
             ->limit($limit)

@@ -1,11 +1,11 @@
-@props(['group' => '', 'category' => '', 'addons' => []])
+@props(['group' => '', 'category' => '', 'addons' => [], 'ask' => 'What kind of business are you?', 'fit' => 'Which one fits you best?', 'also' => 'Do you also run…', 'hint' => 'We’ll set up the screens your kind of business needs. You can change this later.'])
 
 @php($chosenGroup = \App\Enums\BusinessGroup::tryFrom($group))
 
 {{-- Two steps: the kind of business, then the type inside it. Bound to businessGroup / businessCategory (see PicksBusinessType). --}}
 <div class="space-y-4">
     <fieldset>
-        <legend class="block text-sm font-medium text-ink-muted">What kind of business are you?</legend>
+        <legend class="block text-sm font-medium text-ink-muted">{{ $ask }}</legend>
         <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
             @foreach (\App\Enums\BusinessGroup::cases() as $option)
                 <label wire:key="group-{{ $option->value }}" data-business-group="{{ $option->value }}" @class([
@@ -23,7 +23,7 @@
 
     @if ($chosenGroup)
         <fieldset wire:key="types-{{ $chosenGroup->value }}">
-            <legend class="block text-sm font-medium text-ink-muted">Which one fits you best?</legend>
+            <legend class="block text-sm font-medium text-ink-muted">{{ $fit }}</legend>
             <div class="mt-2 flex flex-wrap gap-2">
                 @foreach ($chosenGroup->signupCases() as $option)
                     <label wire:key="type-{{ $option->value }}" data-business-type="{{ $option->value }}" @class([
@@ -42,7 +42,7 @@
     @php($partners = \App\Enums\BusinessCategory::tryFrom($category)?->combinesWith() ?? [])
     @if ($partners !== [])
         <fieldset wire:key="addons-{{ $category }}" data-business-addons>
-            <legend class="block text-sm font-medium text-ink-muted">Do you also run…</legend>
+            <legend class="block text-sm font-medium text-ink-muted">{{ $also }}</legend>
             <div class="mt-2 flex flex-wrap gap-3">
                 @foreach ($partners as $partner)
                     <x-ui.checkbox wire:model.live="businessAddons" :value="$partner->value" :label="$partner->label()" />
@@ -51,6 +51,6 @@
         </fieldset>
     @endif
 
-    <p class="text-xs text-ink-faint">We’ll set up the screens your kind of business needs. You can change this later.</p>
+    <p class="text-xs text-ink-faint">{{ $hint }}</p>
     <x-ui.error :messages="$errors->get('businessCategory')" />
 </div>

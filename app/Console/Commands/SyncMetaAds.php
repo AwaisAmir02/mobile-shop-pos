@@ -22,7 +22,7 @@ class SyncMetaAds extends Command
         $synced = 0;
 
         MetaAdCampaign::withoutGlobalScopes()
-            ->whereIn('shop_id', Shop::where('ads_enabled', true)->select('id'))
+            ->whereIn('shop_id', Shop::where('ads_enabled', true)->open()->select('id'))
             ->where(function ($query) {
                 $query->whereIn('status', [AdCampaignStatus::Active->value, AdCampaignStatus::Paused->value])
                     ->orWhere(fn ($q) => $q->whereIn('status', [AdCampaignStatus::Completed->value, AdCampaignStatus::Ended->value])

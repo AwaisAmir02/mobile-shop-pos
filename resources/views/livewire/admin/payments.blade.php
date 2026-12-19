@@ -102,6 +102,7 @@ new #[Layout('layouts.app')] #[Title('Payments')] class extends Component
                 <option value="pending">Pending ({{ $pendingCount }} to review)</option>
                 <option value="confirmed">Confirmed</option>
                 <option value="rejected">Rejected</option>
+                <option value="cancelled">Cancelled</option>
                 <option value="all">All</option>
             </x-ui.select>
         </x-slot>
@@ -113,15 +114,21 @@ new #[Layout('layouts.app')] #[Title('Payments')] class extends Component
                 @foreach ($payments as $payment)
                     <x-ui.table-row wire:key="payment-{{ $payment->id }}">
                         <x-ui.table-cell primary>
-                            <a href="{{ route('admin.shops.show', $payment->shop) }}" wire:navigate class="font-medium text-link hover:underline">{{ $payment->shop->name }}</a>
-                            <p class="text-xs text-ink-faint">{{ $payment->shop->email }} · {{ $payment->shop->phone }}</p>
+                            @if ($payment->shop)
+                                <a href="{{ route('admin.shops.show', $payment->shop) }}" wire:navigate class="font-medium text-link hover:underline">{{ $payment->shop->name }}</a>
+                                <p class="text-xs text-ink-faint">{{ $payment->shop->email }} · {{ $payment->shop->phone }}</p>
+                            @else
+                                {{-- A purged shop: its billing records stay, with its name (App\Actions\DeleteShop). --}}
+                                <span class="font-medium text-ink">{{ $payment->shop_name ?? 'Deleted shop' }}</span>
+                                <p class="text-xs text-ink-faint">Shop deleted</p>
+                            @endif
                         </x-ui.table-cell>
                         <x-ui.table-cell label="For">
                             @if ($payment->shopAddon)
                                 <span class="font-medium text-ink">{{ $payment->shopAddon->name }}</span>
                                 <p class="text-xs text-ink-faint">Add-on</p>
                             @else
-                                {{ $payment->shop->plan?->name ?? '—' }}
+                                {{ $payment->shop?->plan?->name ?? '—' }}
                                 <p class="text-xs text-ink-faint">Plan</p>
                             @endif
                         </x-ui.table-cell>
@@ -145,7 +152,7 @@ new #[Layout('layouts.app')] #[Title('Payments')] class extends Component
                             @endif
                         </x-ui.table-cell>
                         <x-ui.table-cell actions>
-                            @if ($payment->status === SubscriptionPaymentStatus::Pending)
+                            @if ($payment->status === SubscriptionPaymentStatus::Pending && $payment->shop)
                                 <div class="flex justify-end gap-1">
                                     <x-ui.button size="sm" wire:click="confirm({{ $payment->id }})" confirm="Confirm Rs {{ number_format((float) $payment->amount, 2) }} received from {{ $payment->shop->name }}? This marks the invoice paid and activates the shop.">Confirm</x-ui.button>
                                     <x-ui.button size="sm" variant="ghost" wire:click="openReject({{ $payment->id }})">Reject</x-ui.button>

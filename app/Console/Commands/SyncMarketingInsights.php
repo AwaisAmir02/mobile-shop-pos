@@ -18,7 +18,8 @@ class SyncMarketingInsights extends Command
 
     public function handle(MetaPublisher $publisher): int
     {
-        $query = MarketingPostTarget::withoutGlobalScopes()->where('status', 'published');
+        // Nothing is fetched from Meta for a closed shop (App\Enums\ShopStatus).
+        $query = MarketingPostTarget::withoutGlobalScopes()->where('status', 'published')->whereNotIn('shop_id', \App\Models\Shop::closed()->select('id'));
 
         if ($this->option('stories-only')) {
             $query->where('surface', PostSurface::InstagramStory->value)

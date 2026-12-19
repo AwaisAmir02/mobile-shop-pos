@@ -33,7 +33,12 @@ class CustomerLedgerController extends Controller
     {
         abort_unless(strlen($token) === 32 && ctype_alnum($token), 404);
 
-        return Customer::withoutGlobalScopes()->where('ledger_token', $token)->firstOrFail();
+        $customer = Customer::withoutGlobalScopes()->where('ledger_token', $token)->firstOrFail();
+
+        // A closed shop's ledger links go dark with it (App\Enums\ShopStatus).
+        Shop::abortIfClosed($customer->shop_id);
+
+        return $customer;
     }
 
     public function show(string $token): View
