@@ -8052,6 +8052,10 @@
                     "services": ""
                 },
                 "featureFlags": {
+                    "products": true,
+                    "staff_users": true,
+                    "sales_per_month": true,
+                    "branches": true,
                     "tool:returns": true,
                     "module:repairs": true,
                     "module:sim-sales": true,
@@ -8205,6 +8209,10 @@
                     "services": ""
                 },
                 "featureFlags": {
+                    "products": true,
+                    "staff_users": true,
+                    "sales_per_month": true,
+                    "branches": true,
                     "tool:returns": true,
                     "module:repairs": true,
                     "module:sim-sales": true,
@@ -8378,6 +8386,10 @@
                     "services": ""
                 },
                 "featureFlags": {
+                    "products": true,
+                    "staff_users": true,
+                    "sales_per_month": true,
+                    "branches": true,
                     "tool:returns": true,
                     "module:repairs": true,
                     "module:sim-sales": true,
@@ -8747,6 +8759,10 @@
             "services": ""
         },
         "featureFlags": {
+            "products": true,
+            "staff_users": true,
+            "sales_per_month": true,
+            "branches": true,
             "tool:returns": true,
             "module:repairs": true,
             "module:sim-sales": true,
@@ -8831,7 +8847,7 @@
                 "limits.branches"
             ],
             "messages": [
-                "The limit field must be at least 1."
+                "Allow at least 2 branches, main included, or untick Branches for the main branch only."
             ]
         },
         "products": {
@@ -8839,7 +8855,7 @@
                 "limits.products"
             ],
             "messages": [
-                "The limit field must be at least 0."
+                "The limit field must be at least 1."
             ]
         },
         "sales_per_month": {

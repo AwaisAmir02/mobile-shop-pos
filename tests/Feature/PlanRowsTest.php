@@ -198,7 +198,11 @@ class PlanRowsTest extends TestCase
 
         $lines = collect($plan->fresh()->pricingLines())->whereNotNull('key')->keyBy('key');
 
-        $this->assertCount(count(PlanCatalogue::rowsFor(BusinessGroup::Food)), $lines);
+        // Core limits are rows too (2026-12-18): a food plan lists products, staff and branches, never sales.
+        $this->assertCount(count(PlanCatalogue::listFor(BusinessGroup::Food)), $lines);
+        $this->assertSame(['products', 'staff_users', 'branches'], $lines->keys()->take(3)->all());
+        $this->assertSame('Unlimited products', $lines['products']['label']);
+        $this->assertArrayNotHasKey('sales_per_month', $lines->all());
         $this->assertFalse($lines['tool:tables']['included']);
         $this->assertSame('Tables & dine-in (for restaurants)', $lines['tool:tables']['label']);
         $this->assertSame('300 food orders a month', $lines['tool:food_orders']['detail']);

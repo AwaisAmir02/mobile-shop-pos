@@ -68,9 +68,12 @@ class PlanManagementTest extends TestCase
             ->set('tagline', 'For chains of shops')
             ->set('price', '60000')
             ->set('billingInterval', 'yearly')
+            ->set('limited.products', true)
             ->set('limits.products', '5000')
+            ->set('limited.staff_users', true)
             ->set('limits.staff_users', '25')
-            ->set('limits.branches', '1')
+            // Main branch only: the Branches row unticked (core limits are rows since 2026-12-18).
+            ->set('featureFlags.branches', false)
             ->set('featureFlags.whatsapp_ordering', true)
             ->set('limited.whatsapp_orders_per_month', true)
             ->set('limits.whatsapp_orders_per_month', '100')
@@ -83,9 +86,10 @@ class PlanManagementTest extends TestCase
         $this->assertSame(PlanType::Yearly, $plan->billing_interval);
         $this->assertSame([], $plan->features);
         $this->assertSame(4, $plan->sort_order);
+        $this->assertEqualsCanonicalizing(['products' => 5000, 'staff_users' => 25, 'sales_per_month' => null, 'branches' => 1], array_intersect_key($plan->limits, array_flip(['products', 'staff_users', 'sales_per_month', 'branches'])));
 
         auth()->logout();
-        $this->get('/pricing/retail')->assertSeeInOrder(['Commerce', 'Enterprise', 'Rs 60,000', '/ year', '5,000 products', '25 staff users', 'Unlimited sales', '1 branch', 'WhatsApp ordering', '100 orders a month']);
+        $this->get('/pricing/retail')->assertSeeInOrder(['Commerce', 'Enterprise', 'Rs 60,000', '/ year', '5,000 products', '25 staff users', 'Unlimited sales', 'WhatsApp ordering', '100 orders a month', 'Not included: </span>Branches'], false);
     }
 
     public function test_pricing_lines_show_limits_and_list_only_features_some_plan_sells(): void

@@ -15,9 +15,14 @@ use App\Enums\ShopModule;
 use App\Enums\WholesaleTool;
 
 /**
- * One row of a group's Plan editor and pricing card (PlanCatalogue): a plan
- * feature, a group tool or a Retail counter module. The admin ticks it per
- * plan and may give it a limit; a blank limit is unlimited.
+ * One row of a group's Plan editor and pricing card (PlanCatalogue): a core
+ * limit (products, staff, sales, branches), a plan feature, a group tool or
+ * a Retail counter module. The admin ticks it per plan and may give it a
+ * limit; a blank limit is unlimited.
+ *
+ * A core-limit row keeps no tick of its own: unticked is its LimitKey at
+ * its minimum (staff 0 is owner login only, branches 1 is the main branch
+ * only), and products and sales are on every plan (alwaysIncluded).
  *
  * $key is what plans.feature_flags, plans.limits and shops.feature_overrides
  * store: a FeatureKey's own value, "tool:<value>" or "module:<value>".
@@ -34,10 +39,22 @@ final class PlanRow
     public function __construct(
         public readonly string $key,
         public readonly string $label,
-        public readonly FeatureKey|WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|SharedTool|ShopModule $subject,
+        public readonly LimitKey|FeatureKey|WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|SharedTool|ShopModule $subject,
         public readonly array $audience = [],
         public readonly ?LimitKey $limitKey = null,
     ) {}
+
+    /** The core limit this row is, if it is one. */
+    public function core(): ?LimitKey
+    {
+        return $this->subject instanceof LimitKey ? $this->subject : null;
+    }
+
+    /** Products and sales: every plan has them, only their number changes (a shop can't run without products or sales). */
+    public function alwaysIncluded(): bool
+    {
+        return in_array($this->core(), [LimitKey::Products, LimitKey::SalesPerMonth], true);
+    }
 
     public function feature(): ?FeatureKey
     {
@@ -51,7 +68,7 @@ final class PlanRow
 
     public function isTool(): bool
     {
-        return $this->feature() === null && $this->module() === null;
+        return $this->core() === null && $this->feature() === null && $this->module() === null;
     }
 
     /** Whether a number can go with it: a feature's LimitKey, or a row PlanCounters counts. */
@@ -70,6 +87,12 @@ final class PlanRow
     public function displayLabel(): string
     {
         return $this->audience === [] ? $this->label : $this->label.' ('.PlanCatalogue::audienceLabel($this->audience).')';
+    }
+
+    /** The lowest number its limit can be while it's ticked: above a core limit's minimum, else 0. */
+    public function minimumLimit(): int
+    {
+        return $this->core() === null ? 0 : $this->core()->minimum() + 1;
     }
 
     /** "200 food orders a month" or "Unlimited food orders"; null for a row nothing counts. */

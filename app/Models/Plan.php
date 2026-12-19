@@ -139,10 +139,16 @@ class Plan extends Model
         return $value === null || $value === '' ? null : (int) $value;
     }
 
-    /** @return list<PlanRow> the rows this plan sells: its group's (none for a test fixture with no group) */
+    /** @return list<PlanRow> the rows this plan switches for its shops: its group's (none for a test fixture with no group) */
     public function rows(): array
     {
         return $this->business_group === null ? [] : PlanCatalogue::rowsFor($this->business_group);
+    }
+
+    /** @return list<PlanRow> every row the plan lists, core limits first (PlanCatalogue::listFor): the editor and pricing card */
+    public function listedRows(): array
+    {
+        return $this->business_group === null ? [] : PlanCatalogue::listFor($this->business_group);
     }
 
     /** The plan's limit on a row: its LimitKey's for a feature, else the number kept under the row's key; null is unlimited. */
@@ -164,6 +170,11 @@ class Plan extends Model
      */
     public function includesRow(PlanRow $row): bool
     {
+        // A core limit is unticked by sitting at its minimum: staff 0, branches 1.
+        if (($core = $row->core()) !== null) {
+            return $row->alwaysIncluded() || ($limit = $this->limitFor($core)) === null || $limit > $core->minimum();
+        }
+
         if (($feature = $row->feature()) !== null) {
             return $this->includes($feature);
         }
@@ -207,23 +218,24 @@ class Plan extends Model
     /**
      * The plan's lines on the pricing page, at signup and in the admin list,
      * built from its limits and rows so they can't drift from what the plan
-     * does: core limits first, then every row of its group it includes (with
-     * its limit when it has one), then every row it doesn't, shown struck
-     * through (owner, 2026-12-18).
+     * does: every row of its group it includes (a core limit as its amount,
+     * "500 products"; another row with its limit when it has one), then every
+     * row it doesn't, shown struck through (owner, 2026-12-18).
      *
      * @param  array<int, FeatureKey>|null  $offered  a plan with no group (tests only): features to show as "not included" when missing
      * @return array<int, array{key: ?string, label: string, detail: ?string, included: bool}>
      */
     public function pricingLines(?array $offered = null): array
     {
-        $limitCases = $this->limitCases();
-        $core = array_values(array_filter(LimitKey::core(), fn (LimitKey $key) => in_array($key, $limitCases, true)));
-        $lines = array_map(fn (LimitKey $key) => ['key' => null, 'label' => $key->amountLabel($this->limitFor($key)), 'detail' => null, 'included' => true], $core);
+        $lines = [];
         $missing = [];
 
         if ($this->business_group !== null) {
-            foreach ($this->rows() as $row) {
-                if ($this->includesRow($row)) {
+            foreach ($this->listedRows() as $row) {
+                if ($row->core() !== null && $this->includesRow($row)) {
+                    $audience = $row->audience === [] ? '' : ' ('.PlanCatalogue::audienceLabel($row->audience).')';
+                    $lines[] = ['key' => $row->key, 'label' => $row->core()->amountLabel($this->limitFor($row->core())).$audience, 'detail' => null, 'included' => true];
+                } elseif ($this->includesRow($row)) {
                     $lines[] = ['key' => $row->key, 'label' => $row->displayLabel(), 'detail' => $row->amountLabel($this->rowLimit($row)), 'included' => true];
                 } else {
                     $missing[] = ['key' => $row->key, 'label' => $row->displayLabel(), 'detail' => null, 'included' => false];
@@ -233,6 +245,10 @@ class Plan extends Model
             return [...$lines, ...$missing];
         }
 
+        // A plan with no group (tests' billing fixtures): every core limit, then its features.
+        $limitCases = $this->limitCases();
+        $core = array_values(array_filter(LimitKey::core(), fn (LimitKey $key) => in_array($key, $limitCases, true)));
+        $lines = array_map(fn (LimitKey $key) => ['key' => null, 'label' => $key->amountLabel($this->limitFor($key)), 'detail' => null, 'included' => true], $core);
         $features = $this->featureCases();
 
         foreach (array_filter(FeatureKey::pricingOrder(), fn (FeatureKey $feature) => in_array($feature, $features, true)) as $feature) {

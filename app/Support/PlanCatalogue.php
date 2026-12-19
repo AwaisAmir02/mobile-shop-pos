@@ -8,6 +8,7 @@ use App\Enums\CompanyTool;
 use App\Enums\EducationTool;
 use App\Enums\FeatureKey;
 use App\Enums\FoodTool;
+use App\Enums\LimitKey;
 use App\Enums\OnlineTool;
 use App\Enums\ServiceTradeTool;
 use App\Enums\SharedTool;
@@ -15,9 +16,11 @@ use App\Enums\ShopModule;
 use App\Enums\WholesaleTool;
 
 /**
- * What a group's plans can sell, row by row (owner, 2026-12-18): its plan
- * features (BusinessGroup::planFeatures), every tool any of its sub-types
- * uses, and for Retail the counter modules a mobile shop runs. Each plan
+ * What a group's plans can sell, row by row (owner, 2026-12-18): its core
+ * limits (BusinessGroup::coreLimits), its plan features
+ * (BusinessGroup::planFeatures), every tool any of its sub-types uses, and
+ * for Retail the counter modules a mobile shop runs. A row with no role in
+ * a group isn't listed for it at all, not even struck through. Each plan
  * ticks rows and may give a countable one a limit; a blank limit is
  * unlimited. Every sub-type of the group sees every row, labelled with who
  * has it when only some do ("Tables (for restaurants)").
@@ -38,12 +41,41 @@ final class PlanCatalogue
     /** The Retail counter modules sold as rows, in pricing order. */
     public const RETAIL_MODULES = [ShopModule::Repairs, ShopModule::SimSales, ShopModule::BalanceLoads, ShopModule::WalletLoads, ShopModule::Bills, ShopModule::NadraVerifications, ShopModule::Buybacks];
 
-    /** @return list<PlanRow> every row of $group's plans, in editor and pricing order: its tools, then features */
+    /**
+     * The rows a plan switches for its shops: tools, then modules, then
+     * features. What shops, the admin shop page and limits go by; the core
+     * limits have their own meters there.
+     *
+     * @return list<PlanRow>
+     */
     public static function rowsFor(BusinessGroup $group): array
     {
         static $cache = [];
 
         return $cache[$group->value] ??= [...self::toolRows($group), ...self::moduleRows($group), ...self::featureRows($group)];
+    }
+
+    /** @return list<PlanRow> every row of $group's plans, in editor and pricing order: its core limits first, then rowsFor */
+    public static function listFor(BusinessGroup $group): array
+    {
+        return [...self::coreRows($group), ...self::rowsFor($group)];
+    }
+
+    /** @return list<PlanRow> the core limits as rows, labelled with who keeps stock when only some sub-types do */
+    public static function coreRows(BusinessGroup $group): array
+    {
+        return array_map(
+            fn (LimitKey $key) => new PlanRow($key->value, $key->label(), $key, $key === LimitKey::Products ? self::stockAudience($group) : [], $key),
+            $group->coreLimits(),
+        );
+    }
+
+    /** @return list<BusinessCategory> the group's sub-types that keep stock, or none when all do */
+    protected static function stockAudience(BusinessGroup $group): array
+    {
+        $stock = $group->stockTypes();
+
+        return count($stock) === count($group->signupCases()) ? [] : $stock;
     }
 
     public static function row(BusinessGroup $group, string $key): ?PlanRow
@@ -87,7 +119,13 @@ final class PlanCatalogue
     {
         // A limit this group never counts (a food business's online orders: BusinessGroup::uncountedLimits) gets no number.
         return array_map(
-            fn (FeatureKey $feature) => new PlanRow($feature->value, $feature->label(), $feature, limitKey: in_array($feature->limit(), $group->planLimits(), true) ? $feature->limit() : null),
+            fn (FeatureKey $feature) => new PlanRow(
+                $feature->value,
+                $feature->label(),
+                $feature,
+                in_array($feature, BusinessGroup::PRODUCT_FEATURES, true) ? self::stockAudience($group) : [],
+                in_array($feature->limit(), $group->planLimits(), true) ? $feature->limit() : null,
+            ),
             array_values(array_filter(FeatureKey::pricingOrder(), fn (FeatureKey $feature) => in_array($feature, $group->planFeatures(), true))),
         );
     }

@@ -61,15 +61,17 @@ class LimitWordingAndSeverityTest extends TestCase
         $this->actingAs(User::factory()->create(['is_super_admin' => true, 'shop_id' => null]));
         $form = fn () => Livewire::test('admin.plans')->call('openCreate')->set('businessGroup', 'retail')->set('name', 'Basic')->set('price', '1000');
 
-        $form()->set('limits.branches', '0')->call('save')->assertHasErrors(['limits.branches']);
-        $form()->set('limits.branches', '1')->set('limits.marketing_posts_per_month', '0')->call('save')->assertHasNoErrors();
+        // Branches is a row (2026-12-18): ticked, a limit counts the main branch, so it starts at 2; one branch is the row unticked.
+        $form()->set('limited.branches', true)->set('limits.branches', '1')->call('save')
+            ->assertHasErrors(['limits.branches' => 'Allow at least 2 branches, main included, or untick Branches for the main branch only.']);
+        $form()->set('featureFlags.branches', false)->set('limited.marketing_posts_per_month', true)->set('limits.marketing_posts_per_month', '0')->call('save')->assertHasNoErrors();
 
         $plan = Plan::where('name', 'Basic')->sole();
         $this->assertSame(1, $plan->limits['branches']);
         $this->assertSame(0, $plan->limits['marketing_posts_per_month']);
 
         $form()->set('name', 'Open')->call('save')->assertHasNoErrors();
-        $this->assertNull(Plan::where('name', 'Open')->sole()->limits['branches'], 'Blank still means unlimited.');
+        $this->assertNull(Plan::where('name', 'Open')->sole()->limits['branches'], 'Ticked with no limit still means unlimited.');
     }
 
     public function test_filling_branches_or_staff_seats_is_amber_not_red(): void

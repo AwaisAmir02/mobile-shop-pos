@@ -60,11 +60,17 @@ class PlanBusinessGroupEditorTest extends TestCase
             ->assertSet('isActive', true)
             ->set('businessGroup', 'education')
             ->assertSet('isActive', false)
-            ->assertViewHas('formRows', PlanCatalogue::rowsFor(BusinessGroup::Education))
+            ->assertViewHas('formRows', PlanCatalogue::listFor(BusinessGroup::Education))
             ->assertSee(FeatureKey::ResultAlerts->label())
             ->assertDontSee(FeatureKey::Couriers->label())
+            // A school keeps no products and its fee vouchers aren't sales: no row for either (2026-12-18).
+            ->assertDontSee('data-plan-row="products"', false)
+            ->assertDontSee('data-plan-row="sales_per_month"', false)
+            ->assertDontSee(FeatureKey::Import->label())
             ->set('name', 'Business')
             ->set('price', '3500')
+            ->set('limited.staff_users', true)
+            ->set('limits.staff_users', '4')
             ->set('limits.products', '400')
             ->set('featureFlags.result_alerts', true)
             ->set('featureFlags.couriers', true)
@@ -77,7 +83,8 @@ class PlanBusinessGroupEditorTest extends TestCase
         $this->assertFalse($plan->is_active);
         $this->assertTrue($plan->feature_flags['result_alerts']);
         $this->assertArrayNotHasKey('couriers', $plan->feature_flags, 'A value forged for an outside feature is never stored.');
-        $this->assertSame(400, $plan->limits['products']);
+        $this->assertSame(4, $plan->limits['staff_users']);
+        $this->assertArrayNotHasKey('products', $plan->limits, 'A number forged for a row the group lacks is never stored.');
     }
 
     public function test_a_plan_needs_a_business_type(): void
@@ -101,9 +108,9 @@ class PlanBusinessGroupEditorTest extends TestCase
         Livewire::test('admin.plans')
             ->call('openCreate')
             ->set('businessGroup', 'food')
-            ->assertViewHas('formCoreLimits', fn (array $limits) => ! in_array(LimitKey::SalesPerMonth, $limits, true) && in_array(LimitKey::Products, $limits, true))
-            ->assertDontSee('id="limit-sales_per_month"', false)
-            ->assertSee('id="limit-products"', false);
+            ->assertViewHas('formRows', fn (array $rows) => ! in_array(LimitKey::SalesPerMonth->value, array_column($rows, 'key'), true) && in_array(LimitKey::Products->value, array_column($rows, 'key'), true))
+            ->assertDontSee('data-plan-row="sales_per_month"', false)
+            ->assertSee('data-plan-row="products"', false);
     }
 
     public function test_a_food_plans_online_store_row_offers_no_usage_limit_because_none_would_be_saved(): void
@@ -189,7 +196,7 @@ class PlanBusinessGroupEditorTest extends TestCase
         $this->assertDropdowns($form, '', 'monthly', $seen);
         $form->call('openEdit', $school->id);
         $this->assertDropdowns($form, 'education', 'yearly', $seen);
-        $form->assertViewHas('formRows', PlanCatalogue::rowsFor(BusinessGroup::Education));
+        $form->assertViewHas('formRows', PlanCatalogue::listFor(BusinessGroup::Education));
 
         $form->call('openCreate');
         $this->assertDropdowns($form, '', 'monthly', $seen);

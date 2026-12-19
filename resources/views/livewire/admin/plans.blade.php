@@ -44,10 +44,10 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
     public bool $isActive = true;
     public bool $isFeatured = false;
 
-    /** Numbers by where they're kept (PlanRow::limitStorageKey, or a core LimitKey); '' is unlimited. */
+    /** Numbers by where they're kept (PlanRow::limitStorageKey); '' is unlimited. */
     public array $limits = [];
 
-    /** Ticks by row key (PlanCatalogue): features, "tool:…" and "module:…". */
+    /** Ticks by row key (PlanCatalogue::listFor): core limits, features, "tool:…" and "module:…". A core limit's tick is saved as its number. */
     public array $featureFlags = [];
 
     /**
@@ -76,39 +76,28 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         return BusinessGroup::tryFrom($this->businessGroup);
     }
 
-    /** @return list<PlanRow> the chosen group's rows (none until one is picked) */
+    /** @return list<PlanRow> the chosen group's rows, core limits first (none until one is picked) */
     protected function formRows(): array
     {
-        return ($group = $this->chosenGroup()) === null ? [] : PlanCatalogue::rowsFor($group);
+        return ($group = $this->chosenGroup()) === null ? [] : PlanCatalogue::listFor($group);
     }
 
-    /** @return array<int, LimitKey> every limit the chosen group's plans set (none until one is picked) */
-    protected function formLimits(): array
+    /** @return array<string, PlanRow> the countable rows by where their number is kept */
+    protected function countableRows(): array
     {
-        return $this->chosenGroup()?->planLimits() ?? [];
+        return collect($this->formRows())->filter(fn (PlanRow $row) => $row->countable())->keyBy(fn (PlanRow $row) => $row->limitStorageKey())->all();
     }
 
-    /** @return array<int, LimitKey> the core-limit fields for the chosen group */
-    protected function formCoreLimits(): array
-    {
-        $limits = $this->formLimits();
-
-        return array_values(array_filter(LimitKey::core(), fn (LimitKey $key) => in_array($key, $limits, true)));
-    }
-
-    /** @return list<string> every number the form keeps: core limits, then countable rows */
+    /** @return list<string> every number the form keeps */
     protected function formLimitKeys(): array
     {
-        return [
-            ...array_column($this->formCoreLimits(), 'value'),
-            ...array_map(fn (PlanRow $row) => $row->limitStorageKey(), array_filter($this->formRows(), fn (PlanRow $row) => $row->countable())),
-        ];
+        return array_keys($this->countableRows());
     }
 
-    /** The lowest number a limit can take: a LimitKey's own minimum, else 0. */
-    protected function minimumFor(string $key): int
+    /** Whether a row is ticked on the form; products and sales always are. */
+    protected function ticked(PlanRow $row): bool
     {
-        return LimitKey::tryFrom($key)?->minimum() ?? 0;
+        return $row->alwaysIncluded() || (bool) ($this->featureFlags[$row->key] ?? false);
     }
 
     /**
@@ -184,33 +173,40 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
         $this->isFeatured = $plan->is_featured;
 
         foreach ($this->formRows() as $row) {
-            // A tool row the plan doesn't mention yet is given (Plan::includesRow); a feature isn't.
-            $this->featureFlags[$row->key] = (bool) (($plan->feature_flags ?? [])[$row->key] ?? $row->feature() === null);
+            // A tool row the plan doesn't mention yet is given (Plan::includesRow); a feature isn't; a core limit is unless at its minimum.
+            $this->featureFlags[$row->key] = $row->core() !== null ? $plan->includesRow($row) : (bool) (($plan->feature_flags ?? [])[$row->key] ?? $row->feature() === null);
         }
 
-        foreach ($this->formLimitKeys() as $key) {
+        foreach ($this->countableRows() as $key => $row) {
             $value = ($plan->limits ?? [])[$key] ?? null;
-            $this->limits[$key] = $value === null ? '' : (string) $value;
+            // An unticked core limit's number is its minimum, not a limit to show.
+            $this->limits[$key] = $value === null || ($row->core() !== null && ! $this->featureFlags[$row->key]) ? '' : (string) $value;
             $this->limited[$key] = $this->limits[$key] !== '';
         }
 
         $this->dispatch('open-modal', name: 'plan-form');
     }
 
-    /** The form's numbers as the plan keeps them: anything not a valid number yet is unlimited. */
+    /**
+     * The form's numbers as the plan keeps them: anything not a valid number
+     * yet is unlimited, and an unticked core limit is its minimum (staff 0,
+     * branches 1).
+     */
     protected function formLimitValues(bool $strict = false): array
     {
-        return collect($this->formLimitKeys())->mapWithKeys(fn (string $key) => [$key => match (true) {
+        return collect($this->countableRows())->map(fn (PlanRow $row, string $key) => match (true) {
+            $row->core() !== null && ! $this->ticked($row) => $row->core()->minimum(),
             ($this->limits[$key] ?? '') === '' => null,
             $strict => (int) $this->limits[$key],
-            default => is_numeric($this->limits[$key]) ? max(0, (int) $this->limits[$key]) : null,
-        }])->all();
+            default => is_numeric($this->limits[$key]) ? max($row->minimumLimit(), (int) $this->limits[$key]) : null,
+        })->all();
     }
 
-    /** @return array<string, bool> */
+    /** @return array<string, bool> the ticks the plan keeps: every row but the core limits, whose tick is their number */
     protected function formFlagValues(): array
     {
-        return collect($this->formRows())->mapWithKeys(fn (PlanRow $row) => [$row->key => (bool) ($this->featureFlags[$row->key] ?? false)])->all();
+        return collect($this->formRows())->reject(fn (PlanRow $row) => $row->core() !== null)
+            ->mapWithKeys(fn (PlanRow $row) => [$row->key => (bool) ($this->featureFlags[$row->key] ?? false)])->all();
     }
 
     /** The form as an unsaved plan, for the pricing preview. */
@@ -250,13 +246,17 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
             'billingInterval' => ['required', Rule::enum(PlanType::class)],
             'trialDays' => ['required', 'integer', 'min:0', 'max:365'],
             // Only the numbers on the form: one left over from another group isn't shown or saved, so it can't stop the save.
-            ...collect($this->formLimitKeys())->mapWithKeys(fn (string $key) => ['limits.'.$key => [
-                // Core limits are plain fields (blank is unlimited); a row's number is asked for once "Has a usage limit?" is on.
-                ! in_array(LimitKey::tryFrom($key), LimitKey::core(), true) && ($this->limited[$key] ?? false) ? 'required' : 'nullable',
-                'integer', 'min:'.$this->minimumFor($key), 'max:100000000',
+            ...collect($this->countableRows())->mapWithKeys(fn (PlanRow $row, string $key) => ['limits.'.$key => [
+                // A row's number is asked for once "Has a usage limit?" is on (a feature can keep a limit while off); an unticked core limit's is ignored.
+                ($row->core() === null || $this->ticked($row)) && ($this->limited[$key] ?? false) ? 'required' : 'nullable',
+                'integer', 'min:'.$row->minimumLimit(), 'max:100000000',
             ]])->all(),
             'featureFlags.*' => ['boolean'],
-        ], ['limits.*.required' => 'Enter a limit, or turn off “Has a usage limit?”.'], ['limits.*' => 'limit', 'trialDays' => 'free trial']);
+        ], [
+            'limits.*.required' => 'Enter a limit, or turn off “Has a usage limit?”.',
+            'limits.staff_users.min' => 'Allow at least 1 staff user, or untick Staff users for owner login only.',
+            'limits.branches.min' => 'Allow at least 2 branches, main included, or untick Branches for the main branch only.',
+        ], ['limits.*' => 'limit', 'trialDays' => 'free trial']);
 
         $data = [
             'business_group' => $this->chosenGroup(),
@@ -362,7 +362,6 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
             'plans' => $plans,
             'sections' => $sections,
             'formRows' => $this->formRows(),
-            'formCoreLimits' => $this->formCoreLimits(),
             'preview' => $this->previewLines(),
         ];
     }
@@ -512,20 +511,8 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                 </div>
 
                 <div class="rounded-lg border border-line p-4">
-                    <p class="text-sm font-medium text-ink-muted">Core limits</p>
-                    <p class="text-xs text-ink-faint">Leave blank for unlimited. Sales are never blocked — shops over the sales limit are only flagged.</p>
-                    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        @foreach ($formCoreLimits as $limitKey)
-                            <x-ui.field :label="$limitKey->label()" :name="'limits.'.$limitKey->value" :for="'limit-'.$limitKey->value">
-                                <x-ui.input wire:model.live.debounce.400ms="limits.{{ $limitKey->value }}" id="limit-{{ $limitKey->value }}" type="number" :min="$limitKey->minimum()" placeholder="Unlimited" />
-                            </x-ui.field>
-                        @endforeach
-                    </div>
-                </div>
-
-                <div class="rounded-lg border border-line p-4">
                     <p class="text-sm font-medium text-ink-muted">Features &amp; tools</p>
-                    <p class="text-xs text-ink-faint">Everything this kind of business can use. Ticked rows are on for every shop on the plan; an unticked one stays on the pricing page, struck through. Give a row a usage limit if you like: none is unlimited. You can still change a single shop from its page.</p>
+                    <p class="text-xs text-ink-faint">Everything this kind of business can use, and nothing it can’t. Ticked rows are on for every shop on the plan; an unticked one stays on the pricing page, struck through. Give a row a usage limit if you like: none is unlimited. You can still change a single shop from its page.</p>
                     @if ($formRows === [])
                         <p class="mt-3 text-sm text-ink-faint" data-rows-waiting>Choose who the plan is sold to first.</p>
                     @endif
@@ -537,13 +524,22 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                             @endphp
                             <div class="py-2.5" wire:key="plan-row-{{ $businessGroup }}-{{ $row->key }}" data-plan-row="{{ $row->key }}">
                                 <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                    <x-ui.checkbox wire:model.live="featureFlags.{{ $row->key }}" :label="$row->displayLabel()" />
-                                    @if ($storage)
+                                    @if ($row->alwaysIncluded())
+                                        <label class="flex items-center gap-2.5 text-sm text-ink-muted" data-always-included>
+                                            <input type="checkbox" checked disabled class="h-4 w-4 rounded border-line-strong bg-surface text-primary opacity-60">
+                                            {{ $row->displayLabel() }}
+                                        </label>
+                                    @else
+                                        <x-ui.checkbox wire:model.live="featureFlags.{{ $row->key }}" :label="$row->displayLabel()" />
+                                    @endif
+                                    @if ($row->core() !== null && ! $row->alwaysIncluded() && ! ($featureFlags[$row->key] ?? false))
+                                        <span class="text-xs text-ink-faint">{{ $row->core() === LimitKey::StaffUsers ? 'Owner login only' : 'Main branch only' }}</span>
+                                    @elseif ($storage)
                                         <div class="flex flex-wrap items-center gap-3">
                                             <x-ui.checkbox wire:model.live="limited.{{ $storage }}" label="Has a usage limit?" />
                                             @if ($limited[$storage] ?? false)
                                                 <div class="flex items-center gap-2">
-                                                    <x-ui.input wire:model.live.debounce.400ms="limits.{{ $storage }}" id="{{ $fieldId }}" type="number" min="0" class="w-28" aria-label="{{ $row->label }} limit" />
+                                                    <x-ui.input wire:model.live.debounce.400ms="limits.{{ $storage }}" id="{{ $fieldId }}" type="number" min="{{ $row->minimumLimit() }}" class="w-28" aria-label="{{ $row->label }} limit" />
                                                     <span class="text-xs text-ink-faint">{{ \Illuminate\Support\Str::after((string) $row->amountLabel(2), '2 ') }}</span>
                                                 </div>
                                             @else
@@ -552,6 +548,11 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
                                         </div>
                                     @endif
                                 </div>
+                                @if ($row->core() === LimitKey::SalesPerMonth)
+                                    <p class="mt-1 text-xs text-ink-faint">Sales are never blocked: shops over the limit are only flagged.</p>
+                                @elseif ($row->core() === LimitKey::Branches)
+                                    <p class="mt-1 text-xs text-ink-faint">The main branch counts as one.</p>
+                                @endif
                                 @if ($storage)
                                     <x-ui.error :messages="$errors->get('limits.'.$storage)" class="mt-1" />
                                 @endif
@@ -562,7 +563,7 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
 
                 <div class="rounded-lg border border-line bg-surface-sunken/60 p-4">
                     <p class="text-sm font-medium text-ink-muted">Pricing page preview</p>
-                    <p class="text-xs text-ink-faint">Built from the limits and rows above, so there's nothing else to keep in sync.</p>
+                    <p class="text-xs text-ink-faint">Built from the rows above, so there's nothing else to keep in sync.</p>
                     <ul class="mt-3 space-y-2 text-sm" data-plan-preview>
                         @foreach ($preview as $line)
                             <li @class(['flex gap-2.5', 'text-ink-faint' => ! $line['included'], 'text-ink' => $line['included']])>

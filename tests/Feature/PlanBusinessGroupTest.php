@@ -122,20 +122,22 @@ class PlanBusinessGroupTest extends TestCase
         $this->assertFalse(app(Entitlements::class)->governed($shops[3]->fresh()));
     }
 
-    /** @return array<string, array{BusinessGroup, list<string>}> owner's map, 2026-12-02 */
+    /** @return array<string, array{BusinessGroup, list<string>}> owner's map, 2026-12-02; stock features only where something keeps stock (2026-12-18) */
     public static function featureMap(): array
     {
-        $everyGroup = ['whatsapp_messaging', 'social', 'ads', 'import', 'branding', 'payroll'];
+        $everyGroup = ['whatsapp_messaging', 'social', 'ads', 'branding', 'payroll'];
+        $stock = ['barcode', 'import', 'purchase_orders'];
 
         return [
-            'retail' => [BusinessGroup::Retail, [...$everyGroup, 'barcode', 'purchase_orders', 'whatsapp_ordering', 'online_store', 'couriers', 'services']],
-            'wholesale' => [BusinessGroup::Wholesale, [...$everyGroup, 'barcode', 'purchase_orders', 'whatsapp_ordering']],
-            'online' => [BusinessGroup::Online, [...$everyGroup, 'barcode', 'purchase_orders', 'whatsapp_ordering', 'online_store', 'couriers']],
-            // Services split in two on 2026-12-18, each with the old group's features.
-            'salon-gym' => [BusinessGroup::SalonFitness, [...$everyGroup, 'barcode', 'purchase_orders']],
-            'repair' => [BusinessGroup::RepairCentres, [...$everyGroup, 'barcode', 'purchase_orders']],
+            'retail' => [BusinessGroup::Retail, [...$everyGroup, ...$stock, 'whatsapp_ordering', 'online_store', 'couriers', 'services']],
+            'wholesale' => [BusinessGroup::Wholesale, [...$everyGroup, ...$stock, 'whatsapp_ordering']],
+            'online' => [BusinessGroup::Online, [...$everyGroup, ...$stock, 'whatsapp_ordering', 'online_store', 'couriers']],
+            // Services split in two on 2026-12-18; salons, spas, gyms and trainers keep no stock (BusinessCategory::keepsStock).
+            'salon-gym' => [BusinessGroup::SalonFitness, $everyGroup],
+            'repair' => [BusinessGroup::RepairCentres, [...$everyGroup, ...$stock]],
             'education' => [BusinessGroup::Education, [...$everyGroup, 'result_alerts']],
-            'food' => [BusinessGroup::Food, [...$everyGroup, 'barcode', 'purchase_orders', 'whatsapp_ordering', 'online_store', 'couriers']],
+            'food' => [BusinessGroup::Food, [...$everyGroup, ...$stock, 'whatsapp_ordering', 'online_store', 'couriers']],
+            'company' => [BusinessGroup::Company, [...$everyGroup, ...$stock, 'whatsapp_ordering']],
         ];
     }
 
@@ -178,12 +180,21 @@ class PlanBusinessGroupTest extends TestCase
         $this->assertContains(LimitKey::Products, $food);
         $this->assertContains(LimitKey::WhatsAppOrdersPerMonth, $food);
 
+        // A school's fee vouchers aren't counted as sales, and it keeps no products: neither limit has a role there.
         $education = BusinessGroup::Education->planLimits();
-        $this->assertContains(LimitKey::SalesPerMonth, $education);
+        $this->assertNotContains(LimitKey::SalesPerMonth, $education);
+        $this->assertNotContains(LimitKey::Products, $education);
+        $this->assertContains(LimitKey::StaffUsers, $education);
+        $this->assertContains(LimitKey::Branches, $education);
         $this->assertContains(LimitKey::WhatsAppMessagesPerMonth, $education);
         $this->assertContains(LimitKey::MarketingPostsPerMonth, $education);
         $this->assertNotContains(LimitKey::WhatsAppOrdersPerMonth, $education);
         $this->assertNotContains(LimitKey::OnlineOrdersPerMonth, $education);
+
+        // A salon or gym sells from its service menu, not products; a company has products for its manufacturers and importers.
+        $this->assertNotContains(LimitKey::Products, BusinessGroup::SalonFitness->planLimits());
+        $this->assertContains(LimitKey::SalesPerMonth, BusinessGroup::SalonFitness->planLimits());
+        $this->assertContains(LimitKey::Products, BusinessGroup::Company->planLimits());
 
         $this->assertSame(LimitKey::cases(), BusinessGroup::Retail->planLimits());
     }

@@ -84,31 +84,77 @@ enum BusinessGroup: string
      * list is never switched by the plan: a shop moved onto it keeps its own
      * switch for that feature.
      *
+     * Only features with a role in the group (owner, 2026-12-18): the stock
+     * features go only to groups with a sub-type that keeps stock, so not to
+     * salons, gyms or schools, whose catalogue is a service menu or fees.
+     *
      * @return list<FeatureKey> in FeatureKey::planCases() order
      */
     public function planFeatures(): array
     {
         $own = match ($this) {
-            self::Retail => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers, FeatureKey::Services],
-            self::Wholesale => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering],
-            self::Online, self::Food => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers],
-            self::SalonFitness, self::RepairCentres => [FeatureKey::Barcode, FeatureKey::PurchaseOrders],
+            self::Retail => [FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers, FeatureKey::Services],
+            self::Wholesale, self::Company => [FeatureKey::WhatsAppOrdering],
+            self::Online, self::Food => [FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers],
+            self::SalonFitness, self::RepairCentres => [],
             self::Education => [FeatureKey::ResultAlerts],
-            self::Company => [FeatureKey::Barcode, FeatureKey::PurchaseOrders, FeatureKey::WhatsAppOrdering],
         };
 
-        $features = [...self::EVERY_GROUP_PLAN_FEATURES, ...$own];
+        $features = [...self::EVERY_GROUP_PLAN_FEATURES, ...($this->stockTypes() === [] ? [] : self::STOCK_FEATURES), ...$own];
 
         return array_values(array_filter(FeatureKey::planCases(), fn (FeatureKey $feature) => in_array($feature, $features, true)));
     }
 
-    /** Plan features every group's plans can include. */
-    public const EVERY_GROUP_PLAN_FEATURES = [FeatureKey::WhatsAppMessaging, FeatureKey::Social, FeatureKey::Ads, FeatureKey::Import, FeatureKey::Branding, FeatureKey::Payroll];
+    /** Plan features every group's plans can include. Posting and ads also run on customer-review posts, so they need no products. */
+    public const EVERY_GROUP_PLAN_FEATURES = [FeatureKey::WhatsAppMessaging, FeatureKey::Social, FeatureKey::Ads, FeatureKey::Branding, FeatureKey::Payroll];
+
+    /** Plan features that work on products and stock: only for groups with a sub-type that keeps stock (stockTypes). */
+    public const STOCK_FEATURES = [FeatureKey::Barcode, FeatureKey::Import, FeatureKey::PurchaseOrders];
 
     /**
-     * The limits a plan sold to this group sets: the core limits, less any
-     * this group's usage never counts (a food business's bills aren't counted
-     * as sales: Entitlements::usage), plus those paired with its features.
+     * Features that sell or ship products, labelled on a plan with the
+     * sub-types that keep stock when only some do ("(for manufacturers and
+     * importers)": an agency has no products).
+     */
+    public const PRODUCT_FEATURES = [...self::STOCK_FEATURES, FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers];
+
+    /** @return list<BusinessCategory> the group's sub-types that keep products and stock (BusinessCategory::keepsStock) */
+    public function stockTypes(): array
+    {
+        return array_values(array_filter($this->signupCases(), fn (BusinessCategory $type) => $type->keepsStock()));
+    }
+
+    /**
+     * Whether "Sales this month" means anything here: not for food (its bills
+     * aren't counted) or schools (fee vouchers aren't counted, and a school's
+     * other sales are a sideline).
+     */
+    public function countsSales(): bool
+    {
+        return ! in_array($this, [self::Food, self::Education], true);
+    }
+
+    /**
+     * The four basic limits, as the Plan editor's first rows, only where they
+     * have a role (owner, 2026-12-18): products where something keeps stock,
+     * sales where they're counted; staff and branches everywhere.
+     *
+     * @return list<LimitKey>
+     */
+    public function coreLimits(): array
+    {
+        return array_values(array_filter([
+            $this->stockTypes() === [] ? null : LimitKey::Products,
+            LimitKey::StaffUsers,
+            $this->countsSales() ? LimitKey::SalesPerMonth : null,
+            LimitKey::Branches,
+        ]));
+    }
+
+    /**
+     * The limits a plan sold to this group sets: its core limits (coreLimits),
+     * plus those paired with its features, less any this group's usage never
+     * counts (a food business's platform orders: Entitlements::usage).
      *
      * @return list<LimitKey> in LimitKey::cases() order
      */
@@ -116,7 +162,7 @@ enum BusinessGroup: string
     {
         $paired = array_filter(array_map(fn (FeatureKey $feature) => $feature->limit(), $this->planFeatures()));
 
-        return array_values(array_filter(LimitKey::cases(), fn (LimitKey $key) => ($key->feature() === null || in_array($key, $paired, true))
+        return array_values(array_filter(LimitKey::cases(), fn (LimitKey $key) => (in_array($key, $this->coreLimits(), true) || in_array($key, $paired, true))
             && ! in_array($key, $this->uncountedLimits(), true)));
     }
 

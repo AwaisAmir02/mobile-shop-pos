@@ -140,15 +140,17 @@ class FeatureCatalogueTest extends TestCase
         // Nothing to fill until the plan's kind of business is picked; then one toggle per row with a count.
         $editor = Livewire::test('admin.plans')->call('openCreate')->assertDontSee('Has a usage limit?')
             ->set('businessGroup', 'retail')
-            ->assertSee('Core limits')
+            ->assertDontSee('Core limits')
             ->assertSee('Has a usage limit?');
 
+        // The core limits are rows of the list like the rest (2026-12-18), each with its own toggle.
         $html = $editor->html();
-        $countable = array_filter(\App\Support\PlanCatalogue::rowsFor(\App\Enums\BusinessGroup::Retail), fn ($row) => $row->countable());
+        $countable = array_filter(\App\Support\PlanCatalogue::listFor(\App\Enums\BusinessGroup::Retail), fn ($row) => $row->countable());
         $this->assertSame(count($countable), substr_count($html, 'Has a usage limit?'));
 
         foreach (LimitKey::core() as $key) {
-            $this->assertStringContainsString('id="limit-'.$key->value.'"', $html);
+            $this->assertStringContainsString('data-plan-row="'.$key->value.'"', $html);
+            $this->assertStringNotContainsString('id="limit-'.$key->value.'"', $html);
         }
 
         // Paired limits are hidden until their toggle is on.
