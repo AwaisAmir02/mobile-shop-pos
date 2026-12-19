@@ -33,6 +33,17 @@ class AppServiceProvider extends ServiceProvider
             config(['app.debug' => false]);
         }
 
+        // The password reset link goes out in the same branded email as every other mail,
+        // not Laravel's stock template. Same notification class and link; only the look changes.
+        \Illuminate\Auth\Notifications\ResetPassword::toMailUsing(function ($notifiable, string $token) {
+            return (new \Illuminate\Notifications\Messages\MailMessage)
+                ->subject('Reset your '.config('branding.name').' password')
+                ->view('emails.password-reset', [
+                    'url' => url(route('password.reset', ['token' => $token, 'email' => $notifiable->getEmailForPasswordReset()], false)),
+                    'minutes' => config('auth.passwords.'.config('auth.defaults.passwords').'.expire'),
+                ]);
+        });
+
         // Behind a CDN or proxy every visitor shares its address unless it's trusted, and per-IP limits collapse.
         if (filled($proxies = config('app.trusted_proxies'))) {
             TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));

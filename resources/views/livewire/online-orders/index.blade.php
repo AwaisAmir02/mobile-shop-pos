@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Integration;
 use App\Enums\StoreOrderStatus;
 use App\Models\StoreConnection;
 use App\Models\StoreOrder;
@@ -49,6 +50,8 @@ new #[Layout('layouts.app')] #[Title('Online Store Orders')] class extends Compo
             'pendingCount' => StoreOrder::where('status', StoreOrderStatus::Pending->value)->count(),
             'flaggedCount' => StoreOrder::whereNotNull('cancel_flagged_at')->count(),
             'stoppedCount' => StoreConnection::notRemoved()->whereNotNull('delivery_paused_at')->count(),
+            'connected' => Integration::OnlineStore->isConnected(Auth::user()->shop),
+            'hasHistory' => StoreOrder::query()->exists(),
         ];
     }
 }; ?>
@@ -59,6 +62,24 @@ new #[Layout('layouts.app')] #[Title('Online Store Orders')] class extends Compo
     </x-slot>
 
     <x-billing.limit-notice limit="online_orders_per_month" />
+
+    <x-ui.connect-first
+        :integration="Integration::OnlineStore"
+        :connected="$connected"
+        :history="$hasHistory"
+        title="Bring in orders from your online store"
+        description="Orders from your own website, Shopify or WooCommerce store land here first. You accept each one, and only then does it become a sale and leave your stock."
+        :points="['One stock count for the shop and the website', 'Accept or reject each order before it reaches Sales', 'Book the courier straight from an accepted order']"
+        :tabs="array_values($tabs)"
+        :headers="['Order', 'Store', 'Customer', 'Payment', 'Goods total', 'Placed', 'Status']"
+        :rows="[
+            ['ON-2207', 'Website', 'Usman Raza', 'Cash on delivery', 'Rs 3,450.00', 'Today, 3:31 PM', ['badge' => 'Pending', 'variant' => 'warning']],
+            ['ON-2206', 'Website', 'Fatima Noor', 'Paid online', 'Rs 7,980.00', 'Today, 12:47 PM', ['badge' => 'Pending', 'variant' => 'warning']],
+            ['ON-2205', 'Website', 'Ali Hassan', 'Cash on delivery', 'Rs 1,650.00', 'Yesterday, 9:15 PM', ['badge' => 'Pending', 'variant' => 'warning']],
+            ['ON-2204', 'Website', 'Zainab Malik', 'Paid online', 'Rs 5,200.00', 'Yesterday, 6:02 PM', ['badge' => 'Pending', 'variant' => 'warning']],
+            ['ON-2203', 'Website', 'Omar Farooq', 'Cash on delivery', 'Rs 2,300.00', 'Yesterday, 10:40 AM', ['badge' => 'Pending', 'variant' => 'warning']],
+        ]"
+    >
 
     @if ($stoppedCount > 0)
         <x-ui.alert variant="danger" class="mb-4">Updates to your online store have stopped because it couldn't be reached, so its stock may be out of date. See Settings, Integrations, Online Store.</x-ui.alert>
@@ -126,4 +147,5 @@ new #[Layout('layouts.app')] #[Title('Online Store Orders')] class extends Compo
 
         <div class="mt-4">{{ $orders->links() }}</div>
     @endif
+    </x-ui.connect-first>
 </div>

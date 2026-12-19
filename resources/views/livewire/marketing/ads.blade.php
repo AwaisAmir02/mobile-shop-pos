@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Integration;
 use App\Enums\PostKind;
 use App\Models\MarketingPost;
 use App\Models\MetaAdCampaign;
@@ -36,6 +37,7 @@ new #[Layout('layouts.app')] #[Title('Ads')] class extends Component
 
         return [
             'adAccount' => MetaAdsManager::adAccount(Auth::user()->shop_id),
+            'hasHistory' => MetaAdCampaign::query()->exists(),
             'campaigns' => $campaigns,
             'results' => $campaigns->getCollection()->mapWithKeys(fn (MetaAdCampaign $c) => [$c->id => MarketingStats::adResults($c)]),
             'totals' => (new MarketingStats(now()->subDays(29), now()))->adTotals(),
@@ -51,11 +53,21 @@ new #[Layout('layouts.app')] #[Title('Ads')] class extends Component
 
     <x-marketing.nav active="marketing.ads" />
 
-    @if (! $adAccount)
-        <div class="mb-4 rounded-lg bg-warning-soft p-3 text-sm text-warning">
-            Connect your Meta ad account in Settings → Integrations to run ads. Meta charges your own ad account — HisabOKitab never charges for ad spend.
-        </div>
-    @endif
+    <x-ui.connect-first
+        :integration="Integration::MetaAds"
+        :connected="$adAccount !== null"
+        :history="$hasHistory"
+        title="Run Facebook and Instagram ads"
+        description="Turn any of your posts into an ad and see which ads bring real orders and sales. Meta charges your own ad account: HisabOKitab never charges for ad spend."
+        :points="['Start an ad from a post you already made', 'Send people straight into your WhatsApp chat', 'See spend, orders and return on every ad']"
+        :headers="['Campaign', 'Goal', 'Status', 'Budget', 'Spent', 'Orders', 'Sales']"
+        :rows="[
+            ['Eid collection', 'WhatsApp chats', ['badge' => 'Running', 'variant' => 'success'], 'Rs 1,500/day', 'Rs 8,250', '14', 'Rs 61,400'],
+            ['New arrivals', 'Reach', ['badge' => 'Running', 'variant' => 'success'], 'Rs 800/day', 'Rs 4,000', '6', 'Rs 22,900'],
+            ['Weekend offer', 'WhatsApp chats', ['badge' => 'Ended', 'variant' => 'neutral'], 'Rs 1,000/day', 'Rs 3,000', '9', 'Rs 31,750'],
+            ['Store visit', 'Reach', ['badge' => 'Paused', 'variant' => 'warning'], 'Rs 600/day', 'Rs 1,800', '2', 'Rs 5,600'],
+        ]"
+    >
 
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ([
@@ -117,4 +129,5 @@ new #[Layout('layouts.app')] #[Title('Ads')] class extends Component
             <div class="mt-4">{{ $campaigns->links() }}</div>
         @endif
     </div>
+    </x-ui.connect-first>
 </div>

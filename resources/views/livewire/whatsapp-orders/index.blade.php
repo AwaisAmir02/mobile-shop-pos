@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Integration;
 use App\Enums\WhatsAppOrderStatus;
 use App\Models\WhatsAppOrder;
 use Illuminate\Support\Facades\Auth;
@@ -47,6 +48,8 @@ new #[Layout('layouts.app')] #[Title('WhatsApp Orders')] class extends Component
                 ->orderByDesc($statusForTab === WhatsAppOrderStatus::Pending ? 'submitted_at' : 'decided_at')
                 ->paginate(20),
             'pendingCount' => WhatsAppOrder::where('status', WhatsAppOrderStatus::Pending->value)->count(),
+            'connected' => Integration::WhatsApp->isConnected(Auth::user()->shop),
+            'hasHistory' => WhatsAppOrder::query()->exists(),
         ];
     }
 }; ?>
@@ -58,6 +61,23 @@ new #[Layout('layouts.app')] #[Title('WhatsApp Orders')] class extends Component
 
     <x-billing.limit-notice limit="whatsapp_orders_per_month" />
 
+    <x-ui.connect-first
+        :integration="Integration::WhatsApp"
+        :connected="$connected"
+        :history="$hasHistory"
+        title="Take orders on WhatsApp"
+        description="Customers browse your products and place orders in a WhatsApp chat. Each order waits here for you to accept or reject, and nothing reaches Sales until you accept it."
+        :points="['Customers order any time, without calling you', 'You check the stock and price, then accept in one tap', 'Customers get the update on WhatsApp automatically']"
+        :tabs="['Pending', 'Accepted', 'Rejected']"
+        :headers="['Order', 'Customer', 'Items', 'Quoted total', 'Received', 'Status']"
+        :rows="[
+            ['WA-1042', 'Ayesha Khan', '3', 'Rs 4,850.00', 'Today, 2:14 PM', ['badge' => 'Pending', 'variant' => 'warning']],
+            ['WA-1041', 'Hamza Iqbal', '1', 'Rs 1,200.00', 'Today, 11:02 AM', ['badge' => 'Pending', 'variant' => 'warning']],
+            ['WA-1040', 'Sana Tariq', '5', 'Rs 9,375.00', 'Yesterday, 7:48 PM', ['badge' => 'Pending', 'variant' => 'warning']],
+            ['WA-1039', 'Bilal Ahmed', '2', 'Rs 2,640.00', 'Yesterday, 4:20 PM', ['badge' => 'Pending', 'variant' => 'warning']],
+            ['WA-1038', 'Mariam Shah', '4', 'Rs 6,100.00', 'Yesterday, 1:05 PM', ['badge' => 'Pending', 'variant' => 'warning']],
+        ]"
+    >
     {{-- A view of this page, not another page, so a segmented switch (docs/design-system.md). --}}
     <div class="mb-5 flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface-sunken/60 p-1 sm:inline-flex" role="group" aria-label="Order status">
         @foreach (['pending' => 'Pending', 'accepted' => 'Accepted', 'rejected' => 'Rejected'] as $key => $label)
@@ -118,4 +138,5 @@ new #[Layout('layouts.app')] #[Title('WhatsApp Orders')] class extends Component
 
         <div class="mt-4">{{ $orders->links() }}</div>
     @endif
+    </x-ui.connect-first>
 </div>

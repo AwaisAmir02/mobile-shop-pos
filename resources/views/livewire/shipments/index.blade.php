@@ -2,6 +2,7 @@
 
 use App\Actions\Shipments;
 use App\Couriers\CourierException;
+use App\Enums\Integration;
 use App\Enums\OnlineTool;
 use App\Enums\ShipmentStatus;
 use App\Livewire\Concerns\Toasts;
@@ -142,6 +143,9 @@ new #[Layout('layouts.app')] #[Title('Shipments')] class extends Component
             'openCount' => Shipment::query()->open()->count(),
             'recordsReturns' => $this->recordsReturns(),
             'asksReviews' => \App\Actions\ParcelReviews::enabled(Auth::user()->shop),
+            // A shop that types its parcels in by hand (the Online Delivery tool) needs no courier account.
+            'connected' => Integration::Couriers->isConnected(Auth::user()->shop) || Auth::user()->shop->usesTool(OnlineTool::Delivery),
+            'hasHistory' => Shipment::query()->exists(),
             'receivingItems' => $this->receivingId && $this->recordsReturns()
                 ? \App\Models\SaleItem::query()->where('sale_id', Shipment::find($this->receivingId)?->sale_id)->whereNotNull('product_id')->get()->groupBy('product_id')
                     ->map(fn ($rows) => ['name' => $rows->first()->product_name, 'quantity' => \App\Support\Quantity::sum($rows->pluck('quantity'))])
@@ -156,6 +160,24 @@ new #[Layout('layouts.app')] #[Title('Shipments')] class extends Component
             Shipments
         </x-ui.page-header>
     </x-slot>
+
+    <x-ui.connect-first
+        :integration="Integration::Couriers"
+        :connected="$connected"
+        :history="$hasHistory"
+        title="Book parcels with your courier"
+        description="Connect your own Leopards or PostEx account once. Then book a parcel from any sale or accepted order, print its label, and follow it here until it's delivered or comes back."
+        :points="['Book from the sale, no courier portal to retype into', 'Live status for every parcel, refreshed through the day', 'See the cash on delivery each courier still owes you']"
+        :tabs="['On the way', 'Returns', 'Delivered', 'All']"
+        :headers="['Parcel', 'Order', 'Deliver to', 'COD', 'Status']"
+        :rows="[
+            ['LE-75321904', 'INV-3318', 'Lahore, Johar Town', 'Rs 4,850.00', ['badge' => 'In transit', 'variant' => 'info']],
+            ['PX-11809342', 'INV-3316', 'Karachi, Gulshan', 'Rs 2,100.00', ['badge' => 'Out for delivery', 'variant' => 'warning']],
+            ['LE-75321871', 'INV-3311', 'Islamabad, G-11', 'Rs 6,400.00', ['badge' => 'Booked', 'variant' => 'neutral']],
+            ['PX-11809127', 'INV-3307', 'Multan, Cantt', 'Rs 1,750.00', ['badge' => 'Delivered', 'variant' => 'success']],
+            ['LE-75321655', 'INV-3302', 'Faisalabad, D Ground', 'Rs 3,200.00', ['badge' => 'In transit', 'variant' => 'info']],
+        ]"
+    >
 
     @if (session('label_error'))
         <div class="mb-4 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{{ session('label_error') }}</div>
@@ -242,6 +264,7 @@ new #[Layout('layouts.app')] #[Title('Shipments')] class extends Component
 
         <div class="mt-4">{{ $shipments->links() }}</div>
     @endif
+    </x-ui.connect-first>
 
     <x-ui.modal name="receive-return" max-width="sm">
         <form wire:submit="receive" class="p-6">

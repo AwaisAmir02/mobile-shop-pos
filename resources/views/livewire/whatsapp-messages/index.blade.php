@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Integration;
 use App\Enums\NotificationType;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Customer;
@@ -102,7 +103,10 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
     public function with(): array
     {
         $notifications = app(CustomerNotifications::class);
-        $data = ['connected' => CustomerMessenger::whatsappConnection(Auth::user()->shop_id) !== null];
+        $data = [
+            'connected' => CustomerMessenger::whatsappConnection(Auth::user()->shop_id) !== null,
+            'hasHistory' => CustomerNotification::query()->exists(),
+        ];
 
         if ($this->tab === 'reminders') {
             $rows = (new UdhaarReport)->rows()->filter(fn (array $row) => $row['balance'] > 0)->values();
@@ -155,6 +159,24 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
 
     <x-billing.limit-notice limit="whatsapp_messages_per_month" />
 
+    <x-ui.connect-first
+        :integration="Integration::WhatsApp"
+        :connected="$connected"
+        :history="$hasHistory"
+        title="Message customers on WhatsApp"
+        description="Send payment reminders that list what each customer owes, tell customers their repair is ready, and keep a record of every message sent. All of it goes out from your own WhatsApp Business number."
+        :points="['Payment reminders with every item and amount spelled out', 'A ready-for-pickup message in one tap', 'A log of every message and whether it was delivered']"
+        :tabs="['Payment reminders', 'Repairs ready', 'Sent messages']"
+        :headers="['Customer', 'Phone', 'Balance', 'Last reminder', 'Status']"
+        :rows="[
+            ['Imran Qureshi', '+92 300 1234567', 'Rs 12,450.00', '3 days ago', ['badge' => 'Sent', 'variant' => 'success']],
+            ['Nadia Hussain', '+92 321 7654321', 'Rs 4,800.00', 'Never', ['badge' => 'Due', 'variant' => 'warning']],
+            ['Kashif Mehmood', '+92 333 1112222', 'Rs 2,150.00', '1 week ago', ['badge' => 'Sent', 'variant' => 'success']],
+            ['Rabia Anwar', '+92 345 9876543', 'Rs 9,000.00', 'Never', ['badge' => 'Due', 'variant' => 'warning']],
+            ['Tariq Javed', '+92 312 4567890', 'Rs 1,300.00', '2 days ago', ['badge' => 'Sent', 'variant' => 'success']],
+        ]"
+    >
+
 @if (auth()->user()->shop->isServiceTrade())
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 text-sm" data-service-reminders>
         <span class="text-ink">Automatic reminders for bookings, membership renewals and service due are <strong>{{ auth()->user()->shop->service_reminders_enabled ? 'on' : 'off' }}</strong>. Each one counts towards your monthly messages.</span>
@@ -167,12 +189,6 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
         <x-ui.button size="sm" variant="secondary" wire:click="toggleSchoolAlerts">{{ auth()->user()->shop->school_alerts_enabled ? 'Turn off' : 'Turn on' }}</x-ui.button>
     </div>
 @endif
-
-    @if (! $connected)
-        <div class="mb-4 rounded-lg bg-warning-soft p-3 text-sm text-warning">
-            WhatsApp is not connected yet. Connect it in Settings → Integrations to send messages.
-        </div>
-    @endif
 
     <div class="mb-4 flex gap-1 overflow-x-auto border-b border-line">
         @foreach (['reminders' => 'Payment reminders', 'repairs' => 'Repairs ready', 'log' => 'Sent messages'] as $key => $label)
@@ -280,4 +296,5 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
             <div class="mt-4">{{ $notifications->links() }}</div>
         @endif
     @endif
+    </x-ui.connect-first>
 </div>

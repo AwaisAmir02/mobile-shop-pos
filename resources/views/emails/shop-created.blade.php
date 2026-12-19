@@ -1,20 +1,23 @@
 @extends('emails.layout')
 
+@section('eyebrow', 'Welcome')
 @section('heading', 'Your shop is ready')
+@section('preheader', 'Your login for '.$shop->name.' is inside.')
 
 @section('body')
-    <p style="margin:0 0 12px;">Hi {{ $owner->name }}, {{ config('branding.name') }} has set up <strong>{{ $shop->name }}</strong> for you. Sign in with:</p>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;line-height:21px;border-collapse:collapse;margin:0 0 12px;">
-        <tr><td style="padding:2px 12px 2px 0;color:#64748b;width:90px;">Login</td><td><strong>{{ $loginWith }}</strong></td></tr>
-        <tr><td style="padding:2px 12px 2px 0;color:#64748b;">Password</td><td><strong style="font-family:monospace;">{{ $password }}</strong></td></tr>
+    <p style="margin:0 0 16px;">Hi {{ $owner->name }}, {{ config('branding.name') }} has set up <strong style="color:#0f172a;">{{ $shop->name }}</strong> for you. Sign in with:</p>
+    <x-email.details>
+        <x-email.row label="Login">{{ $loginWith }}</x-email.row>
+        <x-email.row label="Password"><span style="font-family:Consolas,Menlo,monospace;font-size:15px;letter-spacing:0.02em;">{{ $password }}</span></x-email.row>
         @if ($plan)
-            <tr><td style="padding:2px 12px 2px 0;color:#64748b;">Plan</td><td>{{ $plan->name }}</td></tr>
+            <x-email.row label="Plan">{{ $plan->name }}</x-email.row>
         @endif
         @if ($shop->trial_ends_at && $shop->trial_ends_at->isFuture())
-            <tr><td style="padding:2px 12px 2px 0;color:#64748b;">Free until</td><td>{{ $shop->trial_ends_at->timezone('Asia/Karachi')->format('d M Y') }}</td></tr>
+            <x-email.row label="Free until">{{ $shop->trial_ends_at->timezone('Asia/Karachi')->format('d M Y') }}</x-email.row>
         @endif
-    </table>
-    <p style="margin:0;">Please change this password after you sign in (your name, top right, then Profile). If you didn’t expect this email, you can ignore it.</p>
+    </x-email.details>
+    <x-email.note>Please change this password after you sign in: your name, top right, then Profile.</x-email.note>
+    <p style="margin:0;color:#64748b;font-size:14px;">If you didn’t expect this email, you can ignore it.</p>
 @endsection
 
 @section('action', 'Sign in')

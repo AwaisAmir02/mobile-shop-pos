@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Models\Payslip;
 use App\Services\PayslipPdfService;
+use App\Support\EmailBrand;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -14,10 +15,10 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * A shop's payslip to its own employee: the first mail that goes from a shop
- * rather than from HisabOKitab to an owner. So it carries the shop's name
- * (and logo when the shop has Branding on) and its own layout, never the
- * system layout the HisabOKitab-to-owner mails share. The address stays
+ * A shop's payslip to its own employee: the one mail that goes from a shop
+ * rather than from HisabOKitab. So it carries the shop's name (and logo when
+ * the shop has Branding on) and the shop layout, never the system layout the
+ * HisabOKitab-to-owner mails share. The address stays
  * HisabOKitab's own, so no shop needs its own mail setup; replies go to
  * the owner.
  */
@@ -49,7 +50,7 @@ class PayslipMail extends Mailable implements ShouldQueue
             'payslip' => $this->payslip,
             'shop' => $shop,
             'shopName' => $shop->invoiceDisplayName(),
-            'logo' => $this->logo(),
+            'logo' => EmailBrand::shopLogo($shop),
             'canReply' => $this->ownerEmail !== null,
         ]);
     }
@@ -61,24 +62,5 @@ class PayslipMail extends Mailable implements ShouldQueue
             Attachment::fromData(fn () => app(PayslipPdfService::class)->render($this->payslip), $this->payslip->number().'.pdf')
                 ->withMime('application/pdf'),
         ];
-    }
-
-    /**
-     * The shop's logo as bytes for an inline (cid:) image, which mail apps
-     * show without "load remote images". Only while Branding is on, like
-     * every other place the logo appears.
-     *
-     * @return array{data: string, mime: string, uri: string}|null
-     */
-    protected function logo(): ?array
-    {
-        $shop = $this->payslip->shop;
-        $uri = $shop->branding_enabled ? $shop->logoDataUri() : null;
-
-        if ($uri === null || ! preg_match('/^data:([^;]+);base64,(.+)$/s', $uri, $m)) {
-            return null;
-        }
-
-        return ['data' => (string) base64_decode($m[2]), 'mime' => $m[1], 'uri' => $uri];
     }
 }
