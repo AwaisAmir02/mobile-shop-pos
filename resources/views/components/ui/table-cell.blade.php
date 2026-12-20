@@ -20,7 +20,7 @@
 @endphp
 
 <td
-    @if ($label) data-label="{{ $label }}" @endif
+    @if ($label) data-label="{{ is_string($label) ? \App\Enums\ShopTerm::heading($label) : $label }}" @endif
     {{ $attributes->class(["px-4 py-3 text-sm tabular-nums text-ink-muted {$alignment}", 'whitespace-nowrap' => ! $wraps, 'ui-cell-primary' => $primary, 'ui-cell-actions' => $actions]) }}
 >
     {{ $slot }}

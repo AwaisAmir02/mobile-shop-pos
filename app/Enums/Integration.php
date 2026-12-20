@@ -2,6 +2,7 @@
 
 namespace App\Enums;
 
+use App\Actions\DarazImports;
 use App\Models\CourierConnection;
 use App\Models\Shop;
 use App\Models\ShopChannelConnection;
@@ -20,6 +21,8 @@ enum Integration: string
     case OnlineStore = 'online-store';
     case Couriers = 'couriers';
     case MetaAds = 'ads';
+    /** By Seller Center file (App\Actions\DarazImports): connecting it is switching it on. */
+    case Daraz = 'daraz';
 
     /** The thing to connect, as it reads mid-sentence. */
     public function label(): string
@@ -29,6 +32,7 @@ enum Integration: string
             self::OnlineStore => 'your online store',
             self::Couriers => 'a courier account',
             self::MetaAds => 'your Meta ad account',
+            self::Daraz => 'Daraz',
         };
     }
 
@@ -39,6 +43,7 @@ enum Integration: string
             self::OnlineStore => 'Connect your store',
             self::Couriers => 'Connect a courier',
             self::MetaAds => 'Connect ad account',
+            self::Daraz => 'Connect Daraz',
         };
     }
 
@@ -56,6 +61,7 @@ enum Integration: string
             self::OnlineStore => 'Online Store',
             self::Couriers => 'Couriers',
             self::MetaAds => 'Meta Ad Account',
+            self::Daraz => 'Daraz',
         };
     }
 
@@ -70,6 +76,7 @@ enum Integration: string
             self::OnlineStore => (bool) $shop->online_store_enabled,
             self::Couriers => (bool) $shop->couriers_enabled,
             self::MetaAds => (bool) $shop->ads_enabled,
+            self::Daraz => $shop->usesTool(OnlineTool::Marketplace),
         };
     }
 
@@ -86,13 +93,14 @@ enum Integration: string
         return match ($this) {
             self::WhatsApp => ShopChannelConnection::activeFor($shop->id, ChannelProvider::WhatsApp) !== null,
             self::MetaAds => ShopChannelConnection::activeFor($shop->id, ChannelProvider::MetaAds) !== null,
+            self::Daraz => DarazImports::existing($shop)?->connected_at !== null,
             self::Couriers => CourierConnection::withoutGlobalScopes()
                 ->where('shop_id', $shop->id)
                 ->where('status', ConnectionStatus::Connected->value)
                 ->exists(),
             // The shop's own website or app (an API connection), or a Shopify or WooCommerce
             // store once its connect step finished. Not a delivery app's kitchen connection
-            // (Platform Orders) and not a Daraz import (the Daraz screen): neither feeds this one.
+            // (Platform Orders) and not Daraz's files (the Daraz screen): neither feeds this one.
             self::OnlineStore => StoreConnection::withoutGlobalScopes()
                 ->where('shop_id', $shop->id)
                 ->whereNull('removed_at')

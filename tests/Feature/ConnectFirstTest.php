@@ -2,14 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Actions\DarazImports;
 use App\Actions\StoreConnections;
 use App\Enums\ChannelProvider;
 use App\Enums\ConnectionStatus;
 use App\Enums\CourierKey;
 use App\Enums\Integration;
+use App\Enums\MarketplaceImportKind;
 use App\Enums\StoreDriver;
 use App\Enums\WhatsAppOrderStatus;
 use App\Models\CourierConnection;
+use App\Models\MarketplaceImport;
 use App\Models\Role;
 use App\Models\Shop;
 use App\Models\ShopChannelConnection;
@@ -18,6 +21,8 @@ use App\Models\User;
 use App\Models\WhatsAppContact;
 use App\Models\WhatsAppOrder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -171,7 +176,7 @@ class ConnectFirstTest extends TestCase
 
     public function test_every_connect_button_lands_on_its_own_integrations_sub_tab(): void
     {
-        $shop = Shop::create(['name' => 'All In', 'whatsapp_ordering_enabled' => true, 'social_enabled' => true, 'ads_enabled' => true, 'online_store_enabled' => true, 'couriers_enabled' => true]);
+        $shop = Shop::create(['name' => 'All In', 'business_category' => 'online_brand', 'whatsapp_ordering_enabled' => true, 'social_enabled' => true, 'ads_enabled' => true, 'online_store_enabled' => true, 'couriers_enabled' => true]);
         $owner = $this->owner($shop);
 
         $opens = [
@@ -179,6 +184,7 @@ class ConnectFirstTest extends TestCase
             'online-store' => 'Connect your own online store.',
             'couriers' => 'Book parcels with your own courier accounts.',
             'ads' => 'Needed to run paid ads.',
+            'daraz' => 'Bring in your Daraz orders and payouts from the files Seller Center gives you.',
         ];
 
         foreach (Integration::cases() as $integration) {
@@ -189,5 +195,69 @@ class ConnectFirstTest extends TestCase
                 $page->assertDontSee($other);
             }
         }
+    }
+
+    public function test_daraz_is_out_of_the_menu_until_its_owner_connects_it(): void
+    {
+        foreach (['social_seller', 'daraz_seller', 'online_brand'] as $type) {
+            $shop = Shop::create(['name' => $type, 'business_category' => $type]);
+            $this->owner($shop);
+            $link = 'href="'.route('daraz.index').'"';
+
+            $this->get(route('dashboard'))->assertOk()->assertDontSee($link, false);
+            $this->get(route('daraz.index'))->assertOk()->assertSee('data-connect-first="daraz"', false)->assertSee(Integration::Daraz->connectUrl());
+            // Opening the page connects nothing.
+            $this->assertNull(DarazImports::existing($shop));
+
+            Livewire::test('settings.daraz')->call('connect')->assertRedirect(route('daraz.index'));
+            $connection = DarazImports::existing($shop);
+            $this->get(route('dashboard'))->assertSee($link, false);
+            $this->get(route('daraz.index'))->assertOk()->assertDontSee('data-connect-first', false);
+
+            Livewire::test('settings.daraz')->assertSee('Connected')->call('disconnect');
+            $this->get(route('dashboard'))->assertDontSee($link, false);
+
+            // The same row comes back, so a file imported before is still recognised.
+            $this->assertSame($connection->id, DarazImports::connect($shop)->id);
+        }
+    }
+
+    public function test_daraz_files_are_refused_until_it_is_connected(): void
+    {
+        $shop = Shop::create(['name' => 'Not Yet', 'business_category' => 'daraz_seller']);
+        $this->owner($shop);
+
+        $this->expectException(ValidationException::class);
+        DarazImports::connection($shop);
+    }
+
+    public function test_a_shop_already_using_daraz_keeps_it(): void
+    {
+        $shop = Shop::create(['name' => 'Used It', 'business_category' => 'daraz_seller']);
+        $opened = Shop::create(['name' => 'Only Looked', 'business_category' => 'daraz_seller']);
+        $this->owner($shop);
+
+        foreach ([$shop, $opened] as $s) {
+            DarazImports::connect($s);
+            DarazImports::disconnect($s);
+        }
+        MarketplaceImport::create(['shop_id' => $shop->id, 'store_connection_id' => DarazImports::existing($shop)->id, 'kind' => MarketplaceImportKind::Orders, 'file_name' => 'orders.csv', 'summary' => []]);
+
+        // Disconnected, it still reads what it has, with a note to connect again.
+        $this->get(route('dashboard'))->assertSee('href="'.route('daraz.index').'"', false);
+        $this->get(route('daraz.index'))->assertOk()->assertDontSee('data-connect-first', false)->assertSee(Integration::Daraz->connectUrl());
+
+        // On deploy the shop that used it counts as connected; the one that only opened the page doesn't.
+        (require database_path('migrations/2027_01_03_090100_connect_daraz_for_shops_already_using_it.php'))->up();
+        $this->assertNotNull(DarazImports::existing($shop)->connected_at);
+        $this->assertNull(DarazImports::existing($opened)->connected_at);
+    }
+
+    public function test_only_online_sellers_can_connect_daraz(): void
+    {
+        $owner = $this->owner(Shop::create(['name' => 'Kapra', 'business_category' => 'clothing']));
+
+        $this->assertFalse(Integration::Daraz->connectableBy($owner));
+        Livewire::test('settings.daraz')->assertForbidden();
     }
 }

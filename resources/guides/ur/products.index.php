@@ -13,7 +13,7 @@ return [
             'items' => [
                 ['label' => 'Search', 'text' => 'Naam ya model se product dhoondein.'],
                 ['label' => 'Search by barcode', 'text' => 'Isi box mein barcode scan karein ya likhein.', 'feature' => 'barcode'],
-                ['label' => 'Category', 'text' => 'Sirf ek category dekhein, jaise Mobile ya Accessory.'],
+                ['label' => 'Category', 'text' => 'Sirf ek category dekhein.'],
                 ['label' => 'Stock', 'text' => 'Hara: stock mein hai. Peela: Low, kam reh gaya. Laal: Out of stock. Archived products chhupe rehte hain (neeche Archive dekhein).'],
                 ['label' => 'Export', 'text' => 'List PDF ya Excel file mein download karein.'],
             ],

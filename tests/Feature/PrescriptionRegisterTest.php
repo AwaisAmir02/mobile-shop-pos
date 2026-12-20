@@ -6,6 +6,7 @@ use App\Actions\CancelSale;
 use App\Actions\CreateSale;
 use App\Actions\CreateStockIn;
 use App\Actions\DeleteShop;
+use App\Actions\ShopLifecycle;
 use App\Actions\UpdateSale;
 use App\Enums\SaleSource;
 use App\Models\BackupRun;
@@ -48,7 +49,6 @@ class PrescriptionRegisterTest extends TestCase
         $this->owner = User::factory()->create(['shop_id' => $this->shop->id, 'is_owner' => true]);
         $this->actingAs($this->owner);
         MainCategory::ensureDefaultsExist($this->shop->id);
-        MainCategory::create(['shop_id' => $this->shop->id, 'name' => 'Medicines', 'slug' => 'medicines']);
     }
 
     protected function medicine(string $name, ?string $control, float $price = 50): Product
@@ -290,7 +290,8 @@ class PrescriptionRegisterTest extends TestCase
         $photo = SalePrescription::sole()->photo_path;
 
         BackupRun::create(['status' => BackupRun::STATUS_SUCCESS, 'trigger' => 'schedule', 'started_at' => now()->subHour(), 'finished_at' => now()->subHour()]);
-        DeleteShop::handle($this->shop, 'Shifa Medical', User::factory()->create(['is_super_admin' => true, 'shop_id' => null]));
+        $admin = User::factory()->create(['is_super_admin' => true, 'shop_id' => null]);
+        DeleteShop::handle(ShopLifecycle::close($this->shop, $admin)->fresh(), 'Shifa Medical', $admin);
 
         Storage::disk('local')->assertMissing($photo);
         $this->assertSame(0, SalePrescription::withoutGlobalScopes()->count());

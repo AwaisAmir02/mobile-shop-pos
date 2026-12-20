@@ -4,7 +4,7 @@
 
 return [
     'title' => 'Daraz',
-    'summary' => 'Seller Center ki files se apne Daraz orders aur payouts layein. Daraz ke orders ki raqam payout tak Daraz par baqi hoti hai, is liye yeh kisi customer ka udhaar nahin banti.',
+    'summary' => 'Pehle Settings, Integrations mein Daraz connect karein. Phir Seller Center ki files se apne Daraz orders aur payouts layein. Daraz ke orders ki raqam payout tak Daraz par baqi hoti hai, is liye yeh kisi customer ka udhaar nahin banti.',
     'sections' => [
         [
             'id' => 'orders',

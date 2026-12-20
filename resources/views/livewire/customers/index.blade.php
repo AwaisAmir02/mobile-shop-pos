@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CreateCustomer;
 use App\Enums\WholesaleTool;
 use App\Livewire\Concerns\Toasts;
@@ -68,6 +69,11 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
     protected function isWholesale(): bool
     {
         return (bool) Auth::user()->shop?->isWholesale();
+    }
+
+    public function rendering($view): void
+    {
+        $view->title(ShopTerm::Customers->here());
     }
 
     public function with(): array
@@ -147,7 +153,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
             CreateCustomer::handle($this->name, $this->phone, $this->address, $business);
         }
 
-        $this->toastSuccess($this->editingId ? 'Customer updated.' : 'Customer added.');
+        $this->toastSuccess($this->editingId ? ShopTerm::say('Customer updated.') : ShopTerm::say('Customer added.'));
         $this->dispatch('close-modal', name: 'customer-form');
         $this->resetForm();
     }
@@ -183,7 +189,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
         }
 
         $customer->delete();
-        $this->toastSuccess('Customer deleted.');
+        $this->toastSuccess(ShopTerm::say('Customer deleted.'));
     }
 
     public function closeForm(): void
@@ -201,7 +207,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header>Customers</x-ui.page-header>
+        <x-ui.page-header>{{ ShopTerm::Customers->here() }}</x-ui.page-header>
     </x-slot>
 
     <x-ui.filter-bar :active="($search !== '' ? 1 : 0) + ($areaFilter !== '' ? 1 : 0)">
@@ -227,18 +233,18 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                 </svg>
-                Add Customer
+                {{ ShopTerm::say('Add Customer') }}
             </x-ui.button>
         </x-slot:actions>
     </x-ui.filter-bar>
 
     @if ($customers->isEmpty())
         <x-ui.empty-state
-            :title="$search !== '' || $areaFilter !== '' ? 'No customers match' : 'No customers yet'"
-            :description="$search !== '' || $areaFilter !== '' ? 'Try another name or phone number.' : 'Add your first customer to start tracking their sales and history.'"
+            :title="$search !== '' || $areaFilter !== '' ? ShopTerm::say('No customers match') : ShopTerm::say('No customers yet')"
+            :description="$search !== '' || $areaFilter !== '' ? 'Try another name or phone number.' : ShopTerm::say('Add your first customer to start tracking their sales and history.')"
         />
     @elseif ($wholesale)
-        <x-ui.table stack :headers="['Customer', 'Phone', 'Area', 'Credit', 'Balance', '']">
+        <x-ui.table stack :headers="[ShopTerm::Customer->here(), 'Phone', 'Area', 'Credit', 'Balance', '']">
             @foreach ($customers as $customer)
                 @php
                     $balance = $balances->get($customer->id)['balance'] ?? 0.0;
@@ -326,7 +332,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
     <x-ui.modal name="customer-form" :max-width="$wholesale || $company ? '2xl' : 'md'">
         <form wire:submit="save" class="p-6">
             <h2 class="text-lg font-bold text-ink">
-                {{ $editingId ? 'Edit Customer' : 'Add Customer' }}
+                {{ ShopTerm::say($editingId ? 'Edit Customer' : 'Add Customer') }}
             </h2>
 
             <div class="mt-5 space-y-5">
@@ -442,7 +448,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
                 </x-ui.button>
 
                 <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="save">
-                    {{ $editingId ? 'Save Changes' : 'Add Customer' }}
+                    {{ $editingId ? 'Save Changes' : ShopTerm::say('Add Customer') }}
                 </x-ui.button>
             </div>
         </form>

@@ -94,6 +94,9 @@
                         @case(\App\Enums\Integration::OnlineStore)
                             <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 9.5L5 4.5h14l1.5 5" /><path d="M3.5 9.5a2.8 2.8 0 005.5 0 2.8 2.8 0 006 0 2.8 2.8 0 005.5 0" /><path d="M5 12v7.5h14V12" /><path d="M10 19.5v-4.5h4v4.5" /></svg>
                             @break
+                        @case(\App\Enums\Integration::Daraz)
+                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 8.5h13l1 11.5h-15z" /><path d="M8.5 8.5V7a3.5 3.5 0 017 0v1.5" /><path d="M12 12v4.5m-2-2l2 2 2-2" /></svg>
+                            @break
                         @case(\App\Enums\Integration::Couriers)
                             <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5h11v9h-11z" /><path d="M13.5 9.5h4l3 3v3h-7" /><circle cx="6.5" cy="17.5" r="1.8" /><circle cx="17" cy="17.5" r="1.8" /></svg>
                             @break

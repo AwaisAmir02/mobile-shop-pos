@@ -107,6 +107,8 @@ class PartyBalanceDisplayTest extends TestCase
             return $queries;
         };
 
+        // What the signed-in user's own checks load once (role, shop) is out of the way first.
+        $count(1);
         $this->assertSame($count(2), $count(6));
     }
 

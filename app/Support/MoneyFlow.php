@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\ShopTerm;
 use App\Enums\WalletLoadDirection;
 use App\Models\Branch;
 use App\Models\MoneyEntry;
@@ -390,9 +391,9 @@ class MoneyFlow
                 // Given and a reversed repayment send money out; a repayment and a reversed given bring it in.
                 $sign = in_array($row->type, ['given', 'repayment_reversal'], true) ? -1 : 1;
                 $what = match ($row->type) {
-                    'given' => 'Udhaar given',
-                    'repayment' => 'Udhaar repaid',
-                    default => 'Udhaar correction',
+                    'given' => ShopTerm::say('Udhaar given'),
+                    'repayment' => ShopTerm::say('Udhaar repaid'),
+                    default => ShopTerm::say('Udhaar correction'),
                 };
 
                 return $this->row(

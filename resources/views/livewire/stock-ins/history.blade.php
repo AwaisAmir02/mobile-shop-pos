@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CancelStockIn;
 use App\Actions\RecordStockInPayment;
 use App\Actions\UpdateStockIn;
@@ -327,9 +328,9 @@ new #[Layout('layouts.app')] #[Title('Stock In History')] class extends Componen
         </x-ui.field>
 
         @if (auth()->user()->hasAccessTo('vendors'))
-            <x-ui.field label="Vendor" name="vendorFilter" for="vendorFilter" class="w-full sm:w-44">
+            <x-ui.field :label="ShopTerm::Vendor->here()" name="vendorFilter" for="vendorFilter" class="w-full sm:w-44">
                 <x-ui.select wire:model.live="vendorFilter" id="vendorFilter">
-                    <option value="">All Vendors</option>
+                    <option value="">{{ ShopTerm::say('All Vendors') }}</option>
                     @foreach ($vendors as $vendor)
                         <option value="{{ $vendor->id }}">{{ $vendor->name }}</option>
                     @endforeach
@@ -494,11 +495,11 @@ new #[Layout('layouts.app')] #[Title('Stock In History')] class extends Componen
                 @endif
 
                 @if ($editFromGrn && auth()->user()->hasAccessTo('vendors'))
-                    <x-ui.field label="Vendor" name="editVendorId" for="editVendorId">
+                    <x-ui.field :label="ShopTerm::Vendor->here()" name="editVendorId" for="editVendorId">
                         <x-ui.input id="editVendorId" :value="$vendors->firstWhere('id', (int) $editVendorId)?->name ?? 'No vendor'" disabled />
                     </x-ui.field>
                 @elseif (auth()->user()->hasAccessTo('vendors'))
-                    <x-ui.field label="Vendor" name="editVendorId" for="editVendorId" help="Optional">
+                    <x-ui.field :label="ShopTerm::Vendor->here()" name="editVendorId" for="editVendorId" help="Optional">
                         <x-ui.select wire:model="editVendorId" id="editVendorId">
                             <option value="">No vendor</option>
                             @foreach ($vendors as $vendor)

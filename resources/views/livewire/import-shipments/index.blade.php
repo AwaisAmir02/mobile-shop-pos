@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Models\ImportShipment;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
@@ -12,7 +13,7 @@ use Livewire\Volt\Component;
  * where each one is, from its LC to clearance, with what landing it cost.
  * A shipment is added from its purchase order.
  */
-new #[Layout('layouts.app')] #[Title('Shipments')] class extends Component
+new #[Layout('layouts.app')] #[Title('Import Shipments')] class extends Component
 {
     #[Url(as: 'show', except: 'open')]
     public string $show = 'open';
@@ -33,7 +34,7 @@ new #[Layout('layouts.app')] #[Title('Shipments')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header subtitle="Imports on their way, and what landing them cost">Shipments</x-ui.page-header>
+        <x-ui.page-header subtitle="Imports on their way, and what landing them cost">Import Shipments</x-ui.page-header>
     </x-slot>
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2" data-page-actions>

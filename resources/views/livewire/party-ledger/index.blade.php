@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Enums\PartyLedgerDirection;
 use App\Enums\PartyLedgerEntryKind;
 use App\Enums\PaymentStatus;
@@ -582,7 +583,7 @@ new #[Layout('layouts.app')] #[Title('Party Ledger')] class extends Component
 
         return [
             'sales' => ['title' => 'Sales', 'description' => 'Sales on credit and the payments received against them.'],
-            'udhaar' => ['title' => 'Udhaar', 'description' => 'Udhaar given and repaid. Recorded on the Udhaar screen.'],
+            'udhaar' => ['title' => ShopTerm::Udhaar->here() === ShopTerm::Udhaar->default() ? 'Udhaar' : 'Loans', 'description' => ShopTerm::say('Udhaar given and repaid. Recorded on the Udhaar screen.')],
             'manual' => ['title' => 'Opening & adjustments', 'description' => 'Entered by hand on this screen. Kept separate from Sales and Udhaar.'],
             ...($this->hasStoreCredit($this->party() instanceof Customer ? $this->party() : null) ? ['store_credit' => ['title' => 'Store credit', 'description' => 'Given on returns (credit) and spent, paid out or expired (debit). What the shop holds for this customer, kept apart from the rest.']] : []),
         ];
@@ -835,7 +836,7 @@ new #[Layout('layouts.app')] #[Title('Party Ledger')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header subtitle="A customer's or vendor's statement, with each balance kept apart">Party Ledger</x-ui.page-header>
+        <x-ui.page-header :subtitle="ShopTerm::say('A customer\'s or vendor\'s statement, with each balance kept apart')">Party Ledger</x-ui.page-header>
     </x-slot>
 
     @if ($party)
@@ -845,7 +846,7 @@ new #[Layout('layouts.app')] #[Title('Party Ledger')] class extends Component
     <div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3">
         @if ($vendorsAvailable)
             <div class="inline-flex gap-1 rounded-full border border-line bg-surface-sunken/60 p-1" role="group" aria-label="Party type">
-                @foreach (['customer' => 'Customers', 'vendor' => 'Vendors'] as $type => $label)
+                @foreach (['customer' => ShopTerm::Customers->here(), 'vendor' => ShopTerm::Vendors->here()] as $type => $label)
                     <button
                         type="button"
                         wire:click="setPartyType('{{ $type }}')"
@@ -871,7 +872,7 @@ new #[Layout('layouts.app')] #[Title('Party Ledger')] class extends Component
                  selection, so rebuild the picker and let it read the chosen party again. --}}
             <div class="w-full sm:w-72" wire:key="picker-{{ $partyType }}-{{ $withBalanceOnly ? 'with-balance' : 'all' }}">
                 @if ($vendorSide)
-                    <x-ui.field label="Vendor" name="vendorId" for="vendorId">
+                    <x-ui.field :label="ShopTerm::Vendor->here()" name="vendorId" for="vendorId">
                         <x-ui.select wire:model.live="vendorId" id="vendorId">
                             <option value="">Choose a vendor…</option>
                             @foreach ($vendors as $option)
@@ -880,7 +881,7 @@ new #[Layout('layouts.app')] #[Title('Party Ledger')] class extends Component
                         </x-ui.select>
                     </x-ui.field>
                 @else
-                    <x-ui.field label="Customer" name="customerId" for="customerId">
+                    <x-ui.field :label="ShopTerm::Customer->here()" name="customerId" for="customerId">
                         <x-ui.select wire:model.live="customerId" id="customerId">
                             <option value="">Choose a customer…</option>
                             @foreach ($customers as $option)
@@ -1109,7 +1110,7 @@ new #[Layout('layouts.app')] #[Title('Party Ledger')] class extends Component
                         <p class="text-xs text-ink-faint">Unsettled Wallet Loads, Balance Loads, Bills, Repairs, NADRA, SIM Sales and Services. For reference only: not part of any balance above.</p>
                     </div>
                     @if ($udhaarUrl)
-                        <a href="{{ $udhaarUrl }}" wire:navigate class="text-sm font-medium text-link hover:underline">Record payments on the Udhaar screen →</a>
+                        <a href="{{ $udhaarUrl }}" wire:navigate class="text-sm font-medium text-link hover:underline">Record payments on the {{ ShopTerm::Udhaar->here() }} screen →</a>
                     @endif
                 </div>
                 <x-ui.table stack :headers="['Description', 'Date', 'Source', 'Amount due']">

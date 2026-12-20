@@ -47,7 +47,7 @@ class StockAdjustmentTest extends TestCase
         $this->shop = Shop::create(['name' => 'Karim Store', 'business_category' => 'kiryana']);
         $this->owner = User::factory()->create(['shop_id' => $this->shop->id, 'is_owner' => true]);
         $this->actingAs($this->owner);
-        $this->soap = Product::create(['shop_id' => $this->shop->id, 'type' => 'accessory', 'name' => 'Soap', 'price' => 120, 'cost_price' => 70, 'stock_quantity' => 0, 'details' => ['category' => null]]);
+        $this->soap = Product::create(['shop_id' => $this->shop->id, 'type' => 'grocery', 'name' => 'Soap', 'price' => 120, 'cost_price' => 70, 'stock_quantity' => 0, 'details' => ['category' => null]]);
         CreateStockIn::handle([['product_id' => $this->soap->id, 'quantity' => 10, 'cost_price' => 80, 'selling_price' => 120]], null, 'paid', null, '2026-11-01', null, $this->owner->id);
     }
 
@@ -160,7 +160,7 @@ class StockAdjustmentTest extends TestCase
         $form->assertSee('data-stock-readonly', false)->assertSee('Adjust stock')->assertDontSeeHtml('wire:model="stock_quantity"');
 
         // A stock figure forced into the form is ignored; the rest saves as before.
-        $form->set('stock_quantity', '99')->set('name', 'Soap Bar')->set('category', \App\Models\AccessoryCategoryOption::query()->value('name'))->call('save')->assertHasNoErrors();
+        $form->set('stock_quantity', '99')->set('name', 'Soap Bar')->call('save')->assertHasNoErrors();
         $this->assertSame(10, $this->soap->fresh()->stock_quantity);
         $this->assertSame('Soap Bar', $this->soap->fresh()->name);
     }

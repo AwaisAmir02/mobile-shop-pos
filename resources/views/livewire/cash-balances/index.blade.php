@@ -223,7 +223,7 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
     $money = fn ($value) => 'Rs '.number_format((float) $value, 2);
     $signed = fn ($value) => ((float) $value < 0 ? '− ' : '').'Rs '.number_format(abs((float) $value), 2);
     $bucketLabel = fn ($key) => $key === 'unrecorded' ? 'Not recorded' : ($buckets[$key]['label'] ?? 'Removed account');
-    $sourceLabels = \App\Support\MoneyFlow::SOURCES;
+    $sourceLabels = array_map(fn (string $label) => \App\Enums\ShopTerm::say($label), \App\Support\MoneyFlow::SOURCES);
 @endphp
 
 <div>

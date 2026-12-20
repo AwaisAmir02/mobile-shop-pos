@@ -99,23 +99,21 @@ class CompanyGroupTest extends TestCase
     }
 
     #[DataProvider('stockCompanies')]
-    public function test_a_new_factory_or_importer_starts_with_material_categories_and_weighed_quantities(string $category): void
+    public function test_a_new_factory_or_importer_starts_with_its_own_categories_and_weighed_quantities(string $category, array $expected): void
     {
         $shop = Shop::create(['name' => 'New '.$category, 'business_category' => $category]);
         app(BusinessCategories::class)->applyDefaults($shop);
         $shop->refresh();
 
         $names = MainCategory::withoutGlobalScope(ShopScope::class)->where('shop_id', $shop->id)->pluck('name')->all();
-        foreach (['Raw material', 'Packing', 'Finished goods'] as $name) {
-            $this->assertContains($name, $names);
-        }
+        $this->assertEqualsCanonicalizing($expected, $names);
         $this->assertTrue($shop->measured_units_enabled, 'Materials go by the kg, litre and metre.');
         $this->assertTrue($shop->isCompany());
     }
 
     public static function stockCompanies(): array
     {
-        return ['manufacturer' => ['manufacturer'], 'importer' => ['trading_company']];
+        return ['manufacturer' => ['manufacturer', ['Raw material', 'Packing', 'Finished goods']], 'importer' => ['trading_company', ['General']]];
     }
 
     public function test_a_new_agency_starts_with_service_categories_and_no_stock_categories(): void

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Enums\WholesaleTool;
 use App\Livewire\Concerns\GuardsExportSize;
 use App\Models\Customer;
@@ -106,7 +107,7 @@ new #[Layout('layouts.app')] #[Title('Dues Aging')] class extends Component
 
     protected function title(): string
     {
-        return $this->part === 'bills' ? 'Dues aging - bills' : 'Dues aging - udhaar';
+        return $this->part === 'bills' ? 'Dues aging - bills' : ShopTerm::say('Dues aging - udhaar loans');
     }
 
     protected function summary(): string
@@ -140,7 +141,7 @@ new #[Layout('layouts.app')] #[Title('Dues Aging')] class extends Component
     <x-ui.stat-row>
         <x-ui.stat label="Bills owed" value="Rs {{ number_format($all['bills']['total'], 2) }}" sub="Unpaid sales and services" />
         <x-ui.stat label="Overdue bills" value="Rs {{ number_format($all['bills']['overdue'], 2) }}" :sub="$overdueCustomers.' '.\Illuminate\Support\Str::plural('customer', $overdueCustomers).' past their due date'" />
-        <x-ui.stat label="Udhaar owed" value="Rs {{ number_format($all['udhaar']['total'], 2) }}" sub="Loans given, not yet repaid" />
+        <x-ui.stat :label="ShopTerm::say('Udhaar owed')" value="Rs {{ number_format($all['udhaar']['total'], 2) }}" sub="Loans given, not yet repaid" />
         @if ($chequesInHand !== null)
             <x-ui.stat label="Cheques in hand" value="Rs {{ number_format($chequesInHand, 2) }}" sub="Received, not cleared yet" />
         @endif
@@ -149,7 +150,7 @@ new #[Layout('layouts.app')] #[Title('Dues Aging')] class extends Component
 
     <x-ui.filter-bar :active="($search !== '' ? 1 : 0) + ($area !== '' ? 1 : 0) + ($overdueOnly ? 1 : 0)">
         <x-ui.field label="Show" for="aging-part" class="w-full sm:w-auto">
-            <x-ui.segmented name="aging-part" wire:model.live="part" :options="['bills' => 'Bills', 'udhaar' => 'Udhaar loans']" label="Show" />
+            <x-ui.segmented name="aging-part" wire:model.live="part" :options="['bills' => 'Bills', 'udhaar' => ShopTerm::say('Udhaar loans')]" label="Show" />
         </x-ui.field>
         <x-ui.field label="Search" for="aging-search" class="w-full sm:w-60">
             <x-ui.input wire:model.live.debounce.400ms="search" id="aging-search" type="search" placeholder="Name, business or phone…" />
@@ -177,7 +178,7 @@ new #[Layout('layouts.app')] #[Title('Dues Aging')] class extends Component
 
     @if ($rows->isEmpty())
         <x-ui.empty-state
-            :title="$part === 'bills' ? 'No unpaid bills' : 'No udhaar owed'"
+            :title="$part === 'bills' ? 'No unpaid bills' : ShopTerm::say('No udhaar owed')"
             :description="$search !== '' || $area !== '' || $overdueOnly ? 'Nothing matches these filters.' : 'Nobody owes the shop anything here right now.'"
         />
     @else

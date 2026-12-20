@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ShopTerm;
 use App\Exceptions\ExportTooLargeException;
 use App\Exports\MultiTableExport;
 use App\Exports\TableExport;
@@ -51,13 +52,24 @@ class TableExportService
             'shop' => $shop,
             'filtersSummary' => $filtersSummary,
             'generatedAt' => now(),
-            'headers' => $headers,
+            'headers' => $this->headings($headers, $shop),
             'rows' => $rows,
         ])->setPaper('a4', $orientation);
 
         $filename = $this->filename($title, 'pdf');
 
         return response()->streamDownload(fn () => print ($pdf->output()), $filename);
+    }
+
+    /**
+     * Column names in the shop's own words (Family for a school's Customer).
+     *
+     * @param  array<int, string>  $headers
+     * @return array<int, string>
+     */
+    protected function headings(array $headers, Shop $shop): array
+    {
+        return array_map(fn (string $header) => ShopTerm::heading($header, $shop), $headers);
     }
 
     /**
@@ -79,7 +91,7 @@ class TableExportService
         $filename = $this->filename($title, 'xlsx');
 
         return Excel::download(
-            new TableExport($title, $shop->invoiceDisplayName(), $filtersSummary, $headers, $rows, $columnTypes),
+            new TableExport($title, $shop->invoiceDisplayName(), $filtersSummary, $this->headings($headers, $shop), $rows, $columnTypes),
             $filename
         );
     }

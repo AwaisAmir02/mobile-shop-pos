@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CancelSale;
 use App\Actions\RecordSalePayment;
 use App\Livewire\Concerns\GuardsExportSize;
@@ -214,7 +215,9 @@ new #[Layout('layouts.app')] #[Title('Sales History')] class extends Component
         <x-ui.page-header>
             Sales History
             <x-slot:actions>
-                <x-ui.button href="{{ route('sales.index') }}" wire:navigate variant="accent" size="sm">New Sale</x-ui.button>
+                @if (auth()->user()->shop?->showsModule(\App\Enums\TypeModule::Sales))
+                    <x-ui.button href="{{ route('sales.index') }}" wire:navigate variant="accent" size="sm">New Sale</x-ui.button>
+                @endif
             </x-slot:actions>
         </x-ui.page-header>
     </x-slot>
@@ -254,11 +257,13 @@ new #[Layout('layouts.app')] #[Title('Sales History')] class extends Component
             description="Completed sales will show up here."
         >
             <x-slot name="action">
-                <x-ui.button href="{{ route('sales.index') }}" wire:navigate>New Sale</x-ui.button>
+                @if (auth()->user()->shop?->showsModule(\App\Enums\TypeModule::Sales))
+                    <x-ui.button href="{{ route('sales.index') }}" wire:navigate>New Sale</x-ui.button>
+                @endif
             </x-slot>
         </x-ui.empty-state>
     @else
-        <x-ui.table stack :headers="['Invoice', 'Date', 'Customer', 'Items', 'Total', 'Paid', 'Status', '']">
+        <x-ui.table stack :headers="['Invoice', 'Date', ShopTerm::Customer->here(), 'Items', 'Total', 'Paid', 'Status', '']">
             @foreach ($sales as $sale)
                 <x-ui.table-row wire:key="sale-{{ $sale->id }}" @class(['opacity-50' => $sale->isCancelled()])>
                     <x-ui.table-cell primary class="font-semibold text-ink">
@@ -267,7 +272,7 @@ new #[Layout('layouts.app')] #[Title('Sales History')] class extends Component
                         </a>
                     </x-ui.table-cell>
                     <x-ui.table-cell label="Date">{{ $sale->created_at->format('d M Y, h:i A') }}</x-ui.table-cell>
-                    <x-ui.table-cell label="Customer">{{ $sale->customer?->name ?? 'Walk-in' }}</x-ui.table-cell>
+                    <x-ui.table-cell :label="ShopTerm::Customer->here()">{{ $sale->customer?->name ?? 'Walk-in' }}</x-ui.table-cell>
                     <x-ui.table-cell label="Items">{{ $sale->items_count }}</x-ui.table-cell>
                     <x-ui.table-cell label="Total" class="font-semibold text-ink">Rs {{ number_format($sale->total, 2) }}</x-ui.table-cell>
                     <x-ui.table-cell label="Paid">Rs {{ number_format($sale->amountPaid(), 2) }}</x-ui.table-cell>

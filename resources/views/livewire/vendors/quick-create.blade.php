@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CreateVendor;
 use App\Livewire\Concerns\Toasts;
 use Livewire\Volt\Component;
@@ -22,7 +23,7 @@ new class extends Component
 
         $vendor = CreateVendor::handle($this->name, $this->phone);
 
-        $this->toastSuccess('Vendor added.');
+        $this->toastSuccess(ShopTerm::say('Vendor added.'));
         $this->dispatch('close-modal', name: 'quick-create-vendor');
         $this->dispatch('vendor-created', vendorId: $vendor->id, vendorName: $vendor->name);
         $this->reset(['name', 'phone']);
@@ -39,7 +40,7 @@ new class extends Component
 <div>
     <x-ui.modal name="quick-create-vendor" max-width="sm">
         <form wire:submit="save" class="p-6">
-            <h2 class="text-lg font-semibold text-ink">New Vendor</h2>
+            <h2 class="text-lg font-semibold text-ink">{{ ShopTerm::say('New Vendor') }}</h2>
 
             <div class="mt-5 space-y-5">
                 <x-ui.field label="Name" name="name" for="quickVendorName">
@@ -57,7 +58,7 @@ new class extends Component
                 </x-ui.button>
 
                 <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="save">
-                    Add Vendor
+                    {{ ShopTerm::say('Add Vendor') }}
                 </x-ui.button>
             </div>
         </form>

@@ -23,7 +23,7 @@ new #[Layout('layouts.app')] #[Title('Repairs')] class extends Component
 
     public string $customerId = '';
     public string $repairDate = '';
-    public string $mainCategorySlug = 'mobile';
+    public string $mainCategorySlug = '';
     public string $subCategoryName = '';
     public string $description = '';
     public string $serviceCharges = '';
@@ -39,6 +39,7 @@ new #[Layout('layouts.app')] #[Title('Repairs')] class extends Component
     public function mount(): void
     {
         MainCategory::ensureDefaultsExist();
+        $this->mainCategorySlug = MainCategory::defaultSlug(Auth::user()->shop);
         $this->amountPaid = '0';
         $this->repairDate = \Carbon\Carbon::now('Asia/Karachi')->toDateString();
     }
@@ -53,7 +54,7 @@ new #[Layout('layouts.app')] #[Title('Repairs')] class extends Component
     public function updatedMainCategorySlug(): void
     {
         if ($this->mainCategorySlug === '__create__') {
-            $this->mainCategorySlug = $this->mainCategorySlugBeforeCreate !== '' ? $this->mainCategorySlugBeforeCreate : 'mobile';
+            $this->mainCategorySlug = $this->mainCategorySlugBeforeCreate !== '' ? $this->mainCategorySlugBeforeCreate : MainCategory::defaultSlug(Auth::user()->shop);
             $this->dispatch('open-modal', name: 'quick-create-main-category');
 
             return;
@@ -228,7 +229,7 @@ new #[Layout('layouts.app')] #[Title('Repairs')] class extends Component
         $this->lastRepairId = $repair->id;
         $this->reset(['customerId', 'subCategoryName', 'description', 'serviceCharges', 'productsCharges', 'discount', 'amountPaid']);
         $this->repairDate = \Carbon\Carbon::now('Asia/Karachi')->toDateString();
-        $this->mainCategorySlug = 'mobile';
+        $this->mainCategorySlug = MainCategory::defaultSlug(Auth::user()->shop);
         $this->paymentStatus = 'paid';
         $this->amountPaid = '0';
     }

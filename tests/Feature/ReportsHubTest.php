@@ -41,6 +41,8 @@ class ReportsHubTest extends TestCase
     {
         $stock = self::STOCK;
         $retail = [...$stock, 'purchase-returns.index'];
+        // Promotions run on the sales register and the shop's own price list: not for a kitchen with the register off, nor a factory or importer (TypeProfile).
+        $noPromotions = fn (array $cards) => array_values(array_diff($cards, ['reports.promotions']));
 
         return [
             'shop from before categories (mobile)' => [null, [...$retail, ...self::DEVICES]],
@@ -63,13 +65,13 @@ class ReportsHubTest extends TestCase
             'school' => ['school', self::SCHOOL],
             'college' => ['college', self::SCHOOL],
             'academy / tuition' => ['academy', [...self::SCHOOL, 'batches.index']],
-            'restaurant' => ['restaurant', [...$stock, 'food-reports.index', 'staff-attendance.index']],
-            'home kitchen' => ['home_kitchen', [...$stock, 'food-reports.index', 'staff-attendance.index']],
+            'restaurant' => ['restaurant', [...$noPromotions($stock), 'food-reports.index', 'staff-attendance.index']],
+            'home kitchen' => ['home_kitchen', [...$noPromotions($stock), 'food-reports.index', 'staff-attendance.index']],
             'bakery' => ['bakery', [...$stock, 'food-reports.index', 'staff-attendance.index', 'reports.production']],
-            'catering' => ['catering', [...$stock, 'food-reports.index', 'staff-attendance.index', 'reports.catering']],
+            'catering' => ['catering', [...$noPromotions($stock), 'food-reports.index', 'staff-attendance.index', 'reports.catering']],
             // Companies bill businesses on credit, so they age their dues too.
-            'manufacturer' => ['manufacturer', [...$retail, 'cheques.index', 'dues-aging.index', 'staff-attendance.index', 'reports.production', 'reports.manufacturing']],
-            'importer / trading house' => ['trading_company', [...$retail, 'cheques.index', 'dues-aging.index', 'staff-attendance.index']],
+            'manufacturer' => ['manufacturer', [...$noPromotions($retail), 'cheques.index', 'dues-aging.index', 'staff-attendance.index', 'reports.production', 'reports.manufacturing']],
+            'importer / trading house' => ['trading_company', [...$noPromotions($retail), 'cheques.index', 'dues-aging.index', 'staff-attendance.index']],
             'agency' => ['agency', ['dues-aging.index', 'staff-attendance.index', 'reports.client-visits', 'reports.project-profit']],
         ];
     }

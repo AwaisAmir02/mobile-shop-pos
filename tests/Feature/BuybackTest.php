@@ -272,7 +272,7 @@ class BuybackTest extends TestCase
 
         $clothing = Shop::create(['name' => 'Kapra', 'business_category' => 'clothing']);
         $this->actingAs(User::factory()->create(['shop_id' => $clothing->id, 'is_owner' => true]));
-        $this->get(route('buybacks.index'))->assertNotFound();
+        $this->get(route('buybacks.index'))->assertForbidden();
         $this->get(route('dashboard'))->assertDontSee('Used Phone Buyback');
 
         $this->expectException(ValidationException::class);
@@ -295,7 +295,7 @@ class BuybackTest extends TestCase
         $this->actingAs($staff->fresh())->get(route('buybacks.index'))->assertForbidden();
     }
 
-    public function test_admin_module_row_is_unavailable_for_a_shop_that_does_not_sell_devices(): void
+    public function test_the_admin_module_row_is_left_out_for_a_shop_that_does_not_sell_devices(): void
     {
         $admin = User::factory()->create(['is_super_admin' => true, 'shop_id' => null]);
         $clothing = Shop::create(['name' => 'Kapra', 'business_category' => 'clothing']);
@@ -303,11 +303,13 @@ class BuybackTest extends TestCase
         $this->actingAs($admin);
 
         Livewire::test('admin.shops.show', ['shop' => $clothing])
-            ->assertSeeHtml('data-module-unavailable="buybacks"')
-            ->assertSee('Only for Mobile & Electronics shops');
+            ->assertDontSeeHtml("toggleModule('buybacks')")
+            ->assertDontSeeHtml("toggleModule('sim-sales')")
+            ->call('toggleModule', 'buybacks');
+        $this->assertNull($clothing->fresh()->disabled_screens);
 
         Livewire::test('admin.shops.show', ['shop' => $this->shop])
-            ->assertDontSeeHtml('data-module-unavailable="buybacks"')
+            ->assertSeeHtml("toggleModule('buybacks')")
             ->call('toggleModule', 'buybacks');
 
         $this->assertContains('buybacks', $this->shop->fresh()->disabled_screens);

@@ -42,6 +42,7 @@ class DarazImportsTest extends TestCase
         parent::setUp();
         $this->openOnlineShop('daraz_seller');
         $this->suit->update(['barcode' => 'LS-001']);
+        DarazImports::connect($this->shop, $this->owner->id);
     }
 
     protected function orderRow(string $order, string $item, string $sku, string $status, float $paid = 3300): array

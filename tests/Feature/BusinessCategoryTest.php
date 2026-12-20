@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\BusinessCategory;
+use App\Enums\TypeModule;
 use App\Mail\VerificationCodeMail;
 use App\Models\MainCategory;
 use App\Models\Plan;
@@ -42,14 +43,15 @@ class BusinessCategoryTest extends TestCase
         return MainCategory::withoutGlobalScope(ShopScope::class)->where('shop_id', $shop->id)->orderBy('id')->pluck('name')->all();
     }
 
-    public function test_a_kiryana_signup_hides_mobile_modules_and_gets_starter_categories(): void
+    public function test_a_kiryana_signup_gets_no_mobile_screens_or_categories(): void
     {
         $owner = $this->signUp('kiryana');
         $shop = $owner->shop;
 
         $this->assertSame(BusinessCategory::Kiryana, $shop->business_category);
-        $this->assertEqualsCanonicalizing(array_keys(BusinessCategories::modules()), BusinessCategories::hiddenModules($shop));
-        $this->assertSame(['Mobile Phone', 'Accessory', 'Grocery', 'Household'], $this->categoryNames($shop));
+        $this->assertNull($shop->hidden_screens);
+        $this->assertSame([TypeModule::BalanceLoads, TypeModule::WalletLoads, TypeModule::Bills], $shop->switchableModules());
+        $this->assertSame(['Grocery', 'Household'], $this->categoryNames($shop));
         $this->assertTrue($shop->isScreenHidden('settings-percentage'));
 
         $this->actingAs($owner->fresh());
@@ -65,7 +67,6 @@ class BusinessCategoryTest extends TestCase
     {
         $owner = $this->signUp('mobile_electronics');
 
-        $this->assertSame([], BusinessCategories::hiddenModules($owner->shop));
         $this->assertNull($owner->shop->hidden_screens);
         $this->assertSame([], array_diff($this->categoryNames($owner->shop), ['Mobile Phone', 'Accessory']));
 
@@ -87,34 +88,47 @@ class BusinessCategoryTest extends TestCase
         Mail::assertNothingSent();
     }
 
-    public function test_the_owner_can_turn_a_hidden_module_back_on_and_off_again(): void
+    public function test_a_kiryana_owner_can_turn_bills_on_and_off_again_but_never_repairs(): void
     {
-        $owner = $this->signUp('pharmacy');
+        $owner = $this->signUp('kiryana');
         $this->actingAs($owner->fresh());
 
-        Livewire::test('settings.modules')->assertSee('Pharmacy / medical store')->call('toggle', 'repairs');
-        $this->get(route('repairs.index'))->assertOk();
-        $this->get(route('dashboard'))->assertSee('Repairs Revenue')->assertDontSee('Balance Loaded');
-
-        Livewire::test('settings.modules')->call('toggle', 'sim-sales');
+        Livewire::test('settings.modules')->assertSee('Kiryana')->assertDontSee('SIM sales')->assertDontSee('NADRA')->assertDontSee('Repairs')->call('toggle', 'bills');
+        $this->get(route('bills.index'))->assertOk();
+        $this->get(route('dashboard'))->assertSee('Bills Collected')->assertDontSee('Balance Loaded');
         $this->assertFalse($owner->shop->fresh()->isScreenHidden('settings-percentage'));
 
+        foreach (['sim-sales', 'nadra', 'repairs', 'stock', 'sales', 'nonsense'] as $module) {
+            Livewire::test('settings.modules')->call('toggle', $module)->assertNotFound();
+        }
+
+        Livewire::test('settings.modules')->call('toggle', 'bills');
+        $this->actingAs($owner->fresh())->get(route('bills.index'))->assertForbidden();
+    }
+
+    public function test_a_mobile_shop_hides_and_shows_its_own_counter_modules(): void
+    {
+        $owner = $this->signUp('mobile_electronics');
+        $this->actingAs($owner->fresh());
+
         Livewire::test('settings.modules')->call('toggle', 'repairs');
-        $this->get(route('repairs.index'))->assertForbidden();
+        $this->actingAs($owner->fresh())->get(route('repairs.index'))->assertForbidden();
+        Livewire::test('settings.modules')->call('toggle', 'repairs');
+        $this->actingAs($owner->fresh())->get(route('repairs.index'))->assertOk();
     }
 
     public function test_an_admin_hard_disable_cannot_be_undone_by_the_owner(): void
     {
         $owner = $this->signUp('kiryana');
         $shop = $owner->shop;
-        $shop->update(['disabled_screens' => ['repairs', 'repairs-edit-cancel']]);
+        $shop->update(['disabled_screens' => ['bills', 'bills-edit-cancel']]);
         $this->actingAs($owner->fresh());
 
         Livewire::test('settings.modules')->assertSee('Turned off for your shop by HisabOKitab');
-        Livewire::test('settings.modules')->call('toggle', 'repairs');
+        Livewire::test('settings.modules')->call('toggle', 'bills');
 
-        $this->assertFalse($shop->fresh()->isScreenHidden('repairs'));
-        $this->get(route('repairs.index'))->assertForbidden();
+        $this->assertFalse($shop->fresh()->isScreenHidden('bills'));
+        $this->get(route('bills.index'))->assertForbidden();
     }
 
     public function test_only_the_owner_manages_modules(): void
@@ -144,7 +158,7 @@ class BusinessCategoryTest extends TestCase
         $this->actingAs($staff)->get(route('dashboard'))->assertSee('Balance Loaded')->assertSee('NADRA Verifications');
     }
 
-    public function test_the_super_admin_sets_a_category_and_applies_its_defaults_explicitly(): void
+    public function test_changing_a_shops_category_moves_its_screens_and_categories_at_once(): void
     {
         $admin = User::factory()->create(['is_super_admin' => true, 'shop_id' => null]);
         $this->actingAs($admin);
@@ -160,17 +174,20 @@ class BusinessCategoryTest extends TestCase
         $shop = Shop::where('name', 'Style Hub')->sole();
         $this->assertSame(BusinessCategory::Clothing, $shop->business_category);
         $this->assertContains('Kids', $this->categoryNames($shop));
-        $this->assertNotEmpty(BusinessCategories::hiddenModules($shop));
+        $this->assertSame(['Men', 'Women', 'Kids'], $this->categoryNames($shop));
+        $this->assertTrue($shop->isScreenHidden('repairs'));
 
         Livewire::test('admin.shops.show', ['shop' => $shop])->set('businessCategory', 'mobile_electronics')->call('saveInfo')->assertHasNoErrors();
         $shop->refresh();
         $this->assertSame(BusinessCategory::MobileElectronics, $shop->business_category);
-        $this->assertNotEmpty(BusinessCategories::hiddenModules($shop));
+        $this->assertFalse($shop->isScreenHidden('repairs'));
 
-        Livewire::test('admin.shops.show', ['shop' => $shop])->call('applyCategoryDefaults');
-        $this->assertSame([], BusinessCategories::hiddenModules($shop->fresh()));
+        // Back again: the mobile categories it never used go with the type.
+        MainCategory::ensureDefaultsExist($shop->id);
+        $this->assertContains('Mobile Phone', $this->categoryNames($shop));
+        Livewire::test('admin.shops.show', ['shop' => $shop])->set('businessCategory', 'clothing')->call('saveInfo')->assertHasNoErrors();
+        $this->assertSame(['Men', 'Women', 'Kids'], $this->categoryNames($shop));
 
-        $shop->update(['business_category' => 'clothing']);
         Livewire::test('admin.shops.show', ['shop' => $shop->fresh()])->call('applyCategoryDefaults')->call('applyCategoryDefaults');
         $this->assertSame(1, collect($this->categoryNames($shop))->filter(fn ($name) => $name === 'Kids')->count());
     }

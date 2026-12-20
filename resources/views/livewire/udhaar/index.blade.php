@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CreateUdhaarTransaction;
 use App\Livewire\Concerns\GuardsExportSize;
 use App\Livewire\Concerns\Toasts;
@@ -48,12 +49,18 @@ new #[Layout('layouts.app')] #[Title('Udhaar')] class extends Component
         return new UdhaarReport;
     }
 
+    public function rendering($view): void
+    {
+        $view->title(ShopTerm::Udhaar->here());
+    }
+
     public function with(): array
     {
         $report = $this->report();
 
         return [
             'rows' => $report->rows(),
+            'countersShown' => collect(\App\Enums\TypeModule::COMMISSION)->contains(fn ($module) => Auth::user()->shop->showsModule($module)),
             'totalDue' => $report->totalDue(),
             'customers' => Customer::query()->orderBy('name')->get(),
         ];
@@ -109,7 +116,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar')] class extends Component
         $report = $this->report();
 
         return $this->guardExportSize(fn () => $exportService->toPdf(
-            'Udhaar',
+            ShopTerm::Udhaar->here(),
             Auth::user()->shop,
             $report->filtersSummary(),
             $report->tableHeaders(),
@@ -122,7 +129,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar')] class extends Component
         $report = $this->report();
 
         return $this->guardExportSize(fn () => $exportService->toExcel(
-            'Udhaar',
+            ShopTerm::Udhaar->here(),
             Auth::user()->shop,
             $report->filtersSummary(),
             $report->tableHeaders(),
@@ -134,12 +141,12 @@ new #[Layout('layouts.app')] #[Title('Udhaar')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header subtitle="What each customer owes: udhaar loans plus unpaid sales and counter services">Udhaar</x-ui.page-header>
+        <x-ui.page-header :subtitle="$countersShown ? ShopTerm::say('What each customer owes: udhaar loans plus unpaid sales and counter services') : ShopTerm::say('What each customer owes: unpaid bills plus udhaar loans')">{{ ShopTerm::Udhaar->here() }}</x-ui.page-header>
     </x-slot>
 
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div class="min-w-[14rem] flex-1 sm:max-w-sm">
-            <x-ui.stat label="Total Outstanding" value="Rs {{ number_format($totalDue, 2) }}" sub="Across all customers who currently owe money" />
+            <x-ui.stat label="Total Outstanding" value="Rs {{ number_format($totalDue, 2) }}" :sub="ShopTerm::say('Across all customers who currently owe money')" />
         </div>
 
         <div class="flex items-center gap-2">
@@ -155,11 +162,11 @@ new #[Layout('layouts.app')] #[Title('Udhaar')] class extends Component
 
     @if ($rows->isEmpty())
         <x-ui.empty-state
-            title="No udhaar activity yet"
-            description="Record udhaar given or a repayment to start a customer's history."
+            :title="ShopTerm::say('No udhaar activity yet')"
+            :description="ShopTerm::say('Record udhaar given or a repayment to start a customer\'s history.')"
         />
     @else
-        <x-ui.table stack :headers="['Customer', 'Phone', 'Balance', '']">
+        <x-ui.table stack :headers="[ShopTerm::Customer->here(), 'Phone', 'Balance', '']">
             @foreach ($rows as $row)
                 <x-ui.table-row wire:key="udhaar-customer-{{ $row['customer']->id }}">
                     <x-ui.table-cell primary class="font-semibold text-ink">
@@ -194,10 +201,10 @@ new #[Layout('layouts.app')] #[Title('Udhaar')] class extends Component
             <h2 class="text-lg font-bold text-ink">Add Transaction</h2>
 
             <div class="mt-5 space-y-5">
-                <x-ui.field label="Customer" name="customerId" for="customerId" required>
+                <x-ui.field :label="ShopTerm::Customer->here()" name="customerId" for="customerId" required>
                     <x-ui.select wire:model.live="customerId" id="customerId">
-                        <option value="">Select a customer</option>
-                        <option value="__create__">+ New Customer</option>
+                        <option value="">{{ ShopTerm::say('Select a customer') }}</option>
+                        <option value="__create__">{{ ShopTerm::say('+ New Customer') }}</option>
                         @foreach ($customers as $customer)
                             <option value="{{ $customer->id }}">{{ $customer->name }}</option>
                         @endforeach
@@ -207,7 +214,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar')] class extends Component
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <x-ui.field label="Type" name="type" for="type" required>
                         <x-ui.select wire:model="type" id="type">
-                            <option value="given">Udhaar Given</option>
+                            <option value="given">{{ ShopTerm::say('Udhaar Given') }}</option>
                             <option value="repayment">Repayment</option>
                         </x-ui.select>
                     </x-ui.field>

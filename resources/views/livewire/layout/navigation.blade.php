@@ -25,23 +25,25 @@ new class extends Component
 
 @php
     $user = auth()->user();
-    $showNewSale = ! $user->is_super_admin
-        && $user->hasAccessTo('sales')
-        && Route::has('sales.index')
-        && ! request()->routeIs('sales.*');
+    $shop = $user->shop;
+    // A food business takes its orders on Food Orders, not the register: the button opens where it bills.
+    $newOrder = ! $user->is_super_admin && $shop?->isFood() && $shop->usesTool(\App\Enums\FoodTool::Orders) && $user->hasAccessTo('food-orders');
+    $newSale = ! $newOrder && ! $user->is_super_admin && $shop?->showsModule(\App\Enums\TypeModule::Sales) && $user->hasAccessTo('sales');
+    $showNewSale = ($newOrder && ! request()->routeIs('food-orders.*')) || ($newSale && ! request()->routeIs('sales.*'));
 @endphp
 
 <div class="flex shrink-0 items-center gap-2">
     @if ($showNewSale)
         <a
-            href="{{ route('sales.index') }}"
+            href="{{ route($newOrder ? 'food-orders.index' : 'sales.index') }}"
             wire:navigate
+            data-new-sale
             class="hidden items-center gap-1.5 rounded-full bg-sale px-4 py-2 text-sm font-bold text-sale-ink shadow-soft transition-colors hover:bg-sale-hover focus-visible:ring-2 focus-visible:ring-link focus-visible:ring-offset-2 sm:inline-flex"
         >
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
             </svg>
-            New Sale
+            {{ $newOrder ? 'New Order' : 'New Sale' }}
         </a>
 
         <span class="mx-1 hidden h-6 w-px bg-line sm:block"></span>

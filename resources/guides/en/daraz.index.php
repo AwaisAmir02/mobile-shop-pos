@@ -4,7 +4,7 @@
 
 return [
     'title' => 'Daraz',
-    'summary' => 'Bring your Daraz orders and payouts in from Seller Center files. Daraz owes you for its orders until it pays out, so they never show as a customer\'s udhaar.',
+    'summary' => 'Connect Daraz in Settings, Integrations first. Then bring your Daraz orders and payouts in from Seller Center files. Daraz owes you for its orders until it pays out, so they never show as a customer\'s udhaar.',
     'sections' => [
         [
             'id' => 'orders',

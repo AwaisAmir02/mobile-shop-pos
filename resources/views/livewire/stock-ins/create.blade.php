@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CreateStockIn;
 use App\Enums\PaymentStatus;
 use App\Enums\PurchaseOrderStatus;
@@ -917,13 +918,13 @@ new #[Layout('layouts.app')] #[Title('Stock In')] class extends Component
         </div>
 
         <div class="space-y-6 lg:sticky lg:top-24 lg:self-start">
-            <x-ui.card title="Vendor & Payment" description="Applies to every product on this receipt.">
+            <x-ui.card :title="ShopTerm::say('Vendor & Payment')" description="Applies to every product on this receipt.">
                 <div class="space-y-4">
                     @if (auth()->user()->hasAccessTo('vendors'))
-                        <x-ui.field label="Vendor" name="vendorId" for="vendorId">
+                        <x-ui.field :label="ShopTerm::Vendor->here()" name="vendorId" for="vendorId">
                             <x-ui.select wire:model="vendorId" id="vendorId">
                                 <option value="">No vendor</option>
-                                <option value="__create__">+ New Vendor</option>
+                                <option value="__create__">{{ ShopTerm::say('+ New Vendor') }}</option>
                                 @foreach ($vendors as $vendor)
                                     <option value="{{ $vendor->id }}">{{ $vendor->name }}</option>
                                 @endforeach

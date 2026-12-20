@@ -51,7 +51,14 @@ new class extends Component
         return ['whatsapp' => 'WhatsApp', 'facebook' => 'Facebook & Instagram']
             + (Auth::user()->shop?->ads_enabled ? ['ads' => 'Meta Ad Account'] : [])
             + (Auth::user()->shop?->online_store_enabled ? ['online-store' => 'Online Store'] : [])
-            + (Auth::user()->shop?->couriers_enabled ? ['couriers' => 'Couriers'] : []);
+            + (Auth::user()->shop?->couriers_enabled ? ['couriers' => 'Couriers'] : [])
+            + ($this->offersDaraz() ? ['daraz' => 'Daraz'] : []);
+    }
+
+    /** An online seller (OnlineTool::Marketplace), as the Daraz screen itself. */
+    protected function offersDaraz(): bool
+    {
+        return Auth::user()->shop !== null && \App\Enums\Integration::Daraz->availableTo(Auth::user()->shop);
     }
 
     protected function defaultSection(): string
@@ -64,6 +71,7 @@ new class extends Component
             (bool) $shop?->ads_enabled => 'ads',
             (bool) $shop?->online_store_enabled => 'online-store',
             (bool) $shop?->couriers_enabled => 'couriers',
+            $this->offersDaraz() => 'daraz',
             default => 'whatsapp',
         };
     }
@@ -309,6 +317,8 @@ new class extends Component
 
     @if ($section === 'couriers')
         <livewire:settings.couriers key="couriers" />
+    @elseif ($section === 'daraz')
+        <livewire:settings.daraz key="daraz" />
     @elseif ($section === 'online-store')
         <livewire:settings.online-store key="online-store" />
         @if (\App\Actions\StorefrontConnections::allowed(auth()->user()->shop))

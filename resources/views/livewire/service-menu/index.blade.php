@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Enums\MembershipKind;
 use App\Enums\ServiceTradeTool;
 use App\Livewire\Concerns\Toasts;
@@ -127,6 +128,11 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
         $this->toastSuccess('Saved.');
     }
 
+    public function rendering($view): void
+    {
+        $view->title(ShopTerm::ServiceMenu->here());
+    }
+
     public function with(): array
     {
         return [
@@ -140,7 +146,7 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header subtitle="Your services with their prices and times, and the memberships and packages you sell">Service Menu</x-ui.page-header>
+        <x-ui.page-header :subtitle="auth()->user()->shop?->usesTool(\App\Enums\ServiceTradeTool::Memberships) ? 'Your services with their prices and times, and the memberships and packages you sell' : 'Your services with their prices and times'">{{ ShopTerm::ServiceMenu->here() }}</x-ui.page-header>
     </x-slot>
 
     <div class="space-y-6">

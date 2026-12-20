@@ -136,16 +136,21 @@ enum ShopModule: string
         };
     }
 
-    /** Only phone and electronics shops (Shop::sellsDevices()) can use it, whatever its switch says. */
-    public function devicesOnly(): bool
+    /** Whether this kind of business can have it at all (TypeProfile), whatever its switch says. */
+    public function offeredTo(\App\Models\Shop $shop): bool
     {
-        return $this === self::Buybacks;
+        if ($this === self::SettingsPercentage) {
+            return collect(TypeModule::COMMISSION)->contains(fn (TypeModule $module) => $shop->offersModule($module));
+        }
+
+        $module = TypeModule::forScreen($this->mainScreen());
+
+        return $module === null || $shop->offersModule($module);
     }
 
     public function needsLabel(): ?string
     {
         return match ($this) {
-            self::Buybacks => 'Only for Mobile & Electronics shops',
             self::Marketing => 'Needs WhatsApp or Social posting',
             self::SettingsIntegrations => 'Needs WhatsApp, Social posting, Meta ads, Online store or Courier booking',
             default => null,
@@ -202,8 +207,8 @@ enum ShopModule: string
     }
 
     /**
-     * Given a shop, a group only its kind of business uses (School) is left out
-     * for every other shop, so their page stays as it was. Without one, all.
+     * Given a shop, only what its kind of business can have (offeredTo), and
+     * no group only another kind uses (School). Without one, all.
      *
      * @return array<string, array<int, self>>
      */
@@ -231,6 +236,10 @@ enum ShopModule: string
         // A factory's Production screen is the bakery's, listed under its own group (Company group P1).
         if ($shop !== null && $shop->usesTool(\App\Enums\CompanyTool::Manufacturing)) {
             $groups['Company'] = [self::Production];
+        }
+
+        if ($shop !== null) {
+            $groups = array_filter(array_map(fn (array $modules) => array_values(array_filter($modules, fn (self $module) => $module->offeredTo($shop))), $groups));
         }
 
         return $groups;

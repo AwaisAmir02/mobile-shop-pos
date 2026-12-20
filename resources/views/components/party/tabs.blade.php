@@ -24,7 +24,7 @@
         ]
         : [
             ['key' => 'profile', 'label' => 'Profile', 'href' => route('customers.show', $party), 'show' => $user->hasAccessTo('customers')],
-            ['key' => 'udhaar', 'label' => 'Udhaar', 'href' => route('udhaar.show', $party), 'show' => $user->hasAccessTo('udhaar')],
+            ['key' => 'udhaar', 'label' => \App\Enums\ShopTerm::Udhaar->here(), 'href' => route('udhaar.show', $party), 'show' => $user->hasAccessTo('udhaar')],
             ['key' => 'statement', 'label' => 'Statement', 'href' => route('party-ledger.index', ['party' => 'customer', 'customer' => $party->id]), 'show' => $user->hasAccessTo('party-ledger')],
         ];
 

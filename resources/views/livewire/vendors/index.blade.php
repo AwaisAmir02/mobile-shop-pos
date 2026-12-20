@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CreateVendor;
 use App\Livewire\Concerns\Toasts;
 use App\Models\PartyLedgerEntry;
@@ -39,6 +40,11 @@ new #[Layout('layouts.app')] #[Title('Vendors')] class extends Component
     public function updatingSearch(): void
     {
         $this->resetPage();
+    }
+
+    public function rendering($view): void
+    {
+        $view->title(ShopTerm::Vendors->here());
     }
 
     public function with(): array
@@ -95,7 +101,7 @@ new #[Layout('layouts.app')] #[Title('Vendors')] class extends Component
             CreateVendor::handle($this->name, $this->phone, $this->company_name, $this->address, $this->notes);
         }
 
-        $this->toastSuccess($this->editingId ? 'Vendor updated.' : 'Vendor added.');
+        $this->toastSuccess($this->editingId ? ShopTerm::say('Vendor updated.') : ShopTerm::say('Vendor added.'));
         $this->dispatch('close-modal', name: 'vendor-form');
         $this->resetForm();
     }
@@ -124,7 +130,7 @@ new #[Layout('layouts.app')] #[Title('Vendors')] class extends Component
         }
 
         $vendor->delete();
-        $this->toastSuccess('Vendor deleted.');
+        $this->toastSuccess(ShopTerm::say('Vendor deleted.'));
     }
 
     public function closeForm(): void
@@ -142,7 +148,7 @@ new #[Layout('layouts.app')] #[Title('Vendors')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header>Vendors</x-ui.page-header>
+        <x-ui.page-header>{{ ShopTerm::Vendors->here() }}</x-ui.page-header>
     </x-slot>
 
     <x-ui.filter-bar :active="$search !== '' ? 1 : 0">
@@ -155,15 +161,15 @@ new #[Layout('layouts.app')] #[Title('Vendors')] class extends Component
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                 </svg>
-                Add Vendor
+                {{ ShopTerm::say('Add Vendor') }}
             </x-ui.button>
         </x-slot:actions>
     </x-ui.filter-bar>
 
     @if ($vendors->isEmpty())
         <x-ui.empty-state
-            :title="$search !== '' ? 'No vendors match' : 'No vendors yet'"
-            :description="$search !== '' ? 'Try another name or phone number.' : 'Add your first vendor to start tracking which stock comes from where.'"
+            :title="$search !== '' ? ShopTerm::say('No vendors match') : ShopTerm::say('No vendors yet')"
+            :description="$search !== '' ? 'Try another name or phone number.' : ShopTerm::say('Add your first vendor to start tracking which stock comes from where.')"
         />
     @else
         <x-ui.table stack :headers="['Name', 'Phone', 'Company', 'Owed', '']">
@@ -202,7 +208,7 @@ new #[Layout('layouts.app')] #[Title('Vendors')] class extends Component
     <x-ui.modal name="vendor-form" max-width="md">
         <form wire:submit="save" class="p-6">
             <h2 class="text-lg font-bold text-ink">
-                {{ $editingId ? 'Edit Vendor' : 'Add Vendor' }}
+                {{ ShopTerm::say($editingId ? 'Edit Vendor' : 'Add Vendor') }}
             </h2>
 
             <div class="mt-5 space-y-5">
@@ -237,7 +243,7 @@ new #[Layout('layouts.app')] #[Title('Vendors')] class extends Component
                 </x-ui.button>
 
                 <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="save">
-                    {{ $editingId ? 'Save Changes' : 'Add Vendor' }}
+                    {{ $editingId ? 'Save Changes' : ShopTerm::say('Add Vendor') }}
                 </x-ui.button>
             </div>
         </form>

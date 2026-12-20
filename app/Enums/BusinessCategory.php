@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Support\TypeProfile;
+
 /**
  * The specific kind of business, chosen at signup under a BusinessGroup.
  *
@@ -101,18 +103,12 @@ enum BusinessCategory: string
     /**
      * Whether this trade keeps stock, so stock, purchase and returns reports
      * apply to it. Schools, colleges, academies, salons, spas, gyms,
-     * trainers and agencies sell services; Shop::keepsStock() also counts
-     * any of them that has received stock anyway.
+     * trainers and agencies sell services and switch stock on themselves
+     * if they sell items too (TypeProfile, Shop::keepsStock()).
      */
     public function keepsStock(): bool
     {
-        return $this->group() !== BusinessGroup::Education
-            && ! in_array($this, [self::Salon, self::Spa, self::Gym, self::PersonalTraining, self::Agency], true);
-    }
-
-    public function showsMobileModules(): bool
-    {
-        return $this === self::MobileElectronics;
+        return in_array(TypeModule::Stock, TypeProfile::for($this)->has, true);
     }
 
     /**
@@ -378,22 +374,9 @@ enum BusinessCategory: string
         return $this === self::Pharmacy;
     }
 
+    /** @return list<string> product categories a new shop starts with (TypeProfile) */
     public function starterCategories(): array
     {
-        return match ($this) {
-            self::Kiryana => ['Grocery', 'Household'],
-            self::Bakery => ['Bakery', 'Sweets'],
-            self::Clothing => ['Men', 'Women', 'Kids'],
-            self::Pharmacy => ['Medicines', 'Personal care'],
-            self::RepairWorkshop => ['Spare parts'],
-            self::Salon, self::Spa => ['Retail products'],
-            self::Gym, self::PersonalTraining => ['Supplements', 'Accessories'],
-            self::School, self::College, self::Academy => ['Books', 'Uniforms', 'Stationery'],
-            // Stock in a kitchen is what recipes take (ingredients) and what is sold as it is (drinks).
-            self::Restaurant, self::HomeKitchen, self::Catering => ['Ingredients', 'Drinks'],
-            // What a factory buys, what it packs in and what it makes; an importer keeps the same three.
-            self::Manufacturer, self::TradingCompany => ['Raw material', 'Packing', 'Finished goods'],
-            default => [],
-        };
+        return TypeProfile::for($this)->categories;
     }
 }

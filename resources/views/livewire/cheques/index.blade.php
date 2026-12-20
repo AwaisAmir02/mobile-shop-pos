@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\Cheques;
 use App\Enums\ChequeDirection;
 use App\Enums\ChequeStatus;
@@ -305,7 +306,7 @@ new #[Layout('layouts.app')] #[Title('Cheques')] class extends Component
                             </x-ui.select>
                         </x-ui.field>
                         @if ($action === 'clear')
-                            <p class="text-sm text-ink-muted">{{ $acting->isReceived() ? 'It pays their udhaar loan first, then their oldest unpaid bills. Anything more is kept as advance.' : 'It pays this vendor\'s oldest unpaid stock. Anything more stays as credit with them.' }}</p>
+                            <p class="text-sm text-ink-muted">{{ $acting->isReceived() ? ShopTerm::say('It pays their udhaar loan first, then their oldest unpaid bills. Anything more is kept as advance.') : 'It pays this vendor\'s oldest unpaid stock. Anything more stays as credit with them.' }}</p>
                         @endif
                     @elseif ($action === 'bounce')
                         <x-ui.field label="Why it bounced" name="bounceReason" for="bounceReason" help="As the bank wrote it">

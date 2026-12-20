@@ -31,7 +31,7 @@ class ModuleNav
 
         $tabs = match ($module) {
             'sales' => [
-                ['label' => 'Register', 'route' => 'sales.index', 'show' => true],
+                ['label' => 'Register', 'route' => 'sales.index', 'show' => (bool) $shop?->showsModule(\App\Enums\TypeModule::Sales)],
                 ['label' => 'History', 'route' => 'sales.history', 'show' => true],
                 ['label' => 'Instalments', 'route' => 'sales.installments', 'show' => (bool) $shop?->sellsDevices()],
                 ['label' => 'Warranty Check', 'route' => 'sales.warranty', 'show' => (bool) $shop?->sellsDevices()],

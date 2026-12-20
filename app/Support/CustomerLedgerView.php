@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\ShopTerm;
 use App\Models\Customer;
 use App\Models\Sale;
 use App\Models\UdhaarTransaction;
@@ -66,7 +67,7 @@ class CustomerLedgerView
         });
 
         $this->customer->udhaarTransactions->each(function (UdhaarTransaction $t) use ($rows) {
-            $rows->push($this->row($t->transaction_date, $t->type->sign() > 0 ? 'Udhaar given' : 'Udhaar paid back', $t->note, $t->type->sign() > 0 ? (float) $t->amount : 0, $t->type->sign() > 0 ? 0 : (float) $t->amount, 'c'.$t->id));
+            $rows->push($this->row($t->transaction_date, ShopTerm::say($t->type->sign() > 0 ? 'Udhaar given' : 'Udhaar paid back', $this->customer->shop), $t->note, $t->type->sign() > 0 ? (float) $t->amount : 0, $t->type->sign() > 0 ? 0 : (float) $t->amount, 'c'.$t->id));
         });
 
         $balance = 0.0;

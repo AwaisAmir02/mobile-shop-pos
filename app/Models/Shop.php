@@ -10,9 +10,11 @@ use App\Enums\ShopModule;
 use App\Enums\ShopScreen;
 use App\Enums\ShopStatus;
 use App\Enums\SubscriptionStatus;
+use App\Enums\TypeModule;
 use App\Enums\WholesaleTool;
 use App\Support\BranchContext;
 use App\Support\StoreEvents;
+use App\Support\TypeProfile;
 use Carbon\Carbon;
 use App\Ledger\LedgerGate;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,6 +71,7 @@ class Shop extends Model
         'feature_overrides',
         'disabled_screens',
         'hidden_screens',
+        'enabled_modules',
         'business_category',
         'business_addons',
         'service_reminders_enabled',
@@ -145,6 +148,7 @@ class Shop extends Model
             'closed_at' => 'datetime',
             'disabled_screens' => 'array',
             'hidden_screens' => 'array',
+            'enabled_modules' => 'array',
             'business_category' => BusinessCategory::class,
             'business_addons' => 'array',
             'service_reminders_enabled' => 'boolean',
@@ -589,34 +593,133 @@ class Shop extends Model
         return $this->business_category === null || $this->business_category === BusinessCategory::MobileElectronics;
     }
 
-    /** A counter module (SIM sales, repairs...) the shop has in its menu: not hidden in Settings › Modules, and a phone shop's for buybacks. */
+    /** A counter module (SIM sales, repairs...) the shop has in its menu. */
     public function showsCounterModule(ShopModule $module): bool
     {
-        if ($module->devicesOnly() && ! $this->sellsDevices()) {
-            return false;
-        }
-
-        return ! in_array($module->mainScreen()->value, $this->hidden_screens ?? [], true);
+        return ! $this->isScreenHidden($module->mainScreen());
     }
 
     /**
-     * Whether stock, purchasing and returns reports mean anything for this
-     * shop (Reports hub, App\Support\ReportCards). Schools, salons, spas,
-     * gyms and trainers sell services (BusinessCategory::keepsStock); one
-     * that has received stock anyway, say a salon selling hair products,
-     * keeps it too.
+     * Whether products, stock, purchasing and returns mean anything for this
+     * shop. Schools, salons, spas, gyms, trainers and agencies sell services
+     * and switch it on themselves (TypeProfile); one that has products, stock
+     * or suppliers recorded keeps it.
      */
     public function keepsStock(): bool
     {
-        return ($this->business_category?->keepsStock() ?? true)
-            || StockIn::withoutGlobalScopes()->where('shop_id', $this->id)->received()->exists();
+        return $this->showsModule(TypeModule::Stock);
     }
 
+    /**
+     * Not in this shop's menu: its kind of business doesn't use it
+     * (TypeProfile), or the owner hid it in Settings › Modules.
+     */
     public function isScreenHidden(ShopScreen|string $screen): bool
     {
         $value = $screen instanceof ShopScreen ? $screen->value : $screen;
 
-        return in_array($value, $this->hidden_screens ?? [], true);
+        if (in_array($value, $this->hidden_screens ?? [], true)) {
+            return true;
+        }
+
+        // Commission percentages are for the counter services: gone with the last of them.
+        if ($value === ShopScreen::SettingsPercentage->value) {
+            return ! collect(TypeModule::COMMISSION)->contains(fn (TypeModule $module) => $this->showsModule($module));
+        }
+
+        $module = TypeModule::forScreen($value);
+
+        return $module !== null && ! $this->showsModule($module);
+    }
+
+    /**
+     * How its kind of business has a module: 'has' (always), 'on' (until
+     * hidden), 'optional' (once switched on) or null (not offered). A related
+     * trade it also runs counts, whichever gives the most.
+     */
+    public function moduleMode(TypeModule $module): ?string
+    {
+        $modes = array_map(
+            fn (TypeProfile $profile) => $profile->mode($module),
+            [TypeProfile::forShop($this), ...array_map(fn (BusinessCategory $c) => TypeProfile::for($c), $this->businessAddons())],
+        );
+
+        return collect(['has', 'on', 'optional'])->first(fn (string $mode) => in_array($mode, $modes, true));
+    }
+
+    /**
+     * Whether the shop uses this part of the app. What its type says, its
+     * owner's own switch, and whether there is anything in it already: records
+     * are never put out of reach by a type, only by the owner.
+     */
+    public function showsModule(TypeModule $module): bool
+    {
+        $mode = $this->moduleMode($module);
+
+        // Never switched off, even by a choice left from when it was another kind of business.
+        if ($mode === 'has') {
+            return true;
+        }
+
+        if (array_intersect($module->hiddenKeys(), $this->hidden_screens ?? []) !== []) {
+            return false;
+        }
+
+        if ($mode === 'on') {
+            return true;
+        }
+
+        if ($mode === 'optional' && in_array($module->value, $this->enabled_modules ?? [], true)) {
+            return true;
+        }
+
+        $with = TypeProfile::forShop($this)->with[$module->value] ?? null;
+
+        return ($mode === null && $with !== null && $this->showsModule($with)) || $module->hasRecords($this);
+    }
+
+    /** Whether it can have the module at all, switched on or not: what HisabOKitab's own switches for the shop list. */
+    public function offersModule(TypeModule $module): bool
+    {
+        return $this->moduleMode($module) !== null
+            || isset(TypeProfile::forShop($this)->with[$module->value])
+            || $module->hasRecords($this);
+    }
+
+    /**
+     * What Settings › Modules lists: the modules its type lets it switch, and
+     * any other that already has records in it, so the owner can still hide it.
+     *
+     * @return list<TypeModule>
+     */
+    public function switchableModules(): array
+    {
+        return array_values(array_filter(
+            [TypeModule::Stock, TypeModule::Sales, TypeModule::BalanceLoads, TypeModule::WalletLoads, TypeModule::SimSales, TypeModule::Bills, TypeModule::Nadra, TypeModule::Repairs],
+            fn (TypeModule $module) => match ($this->moduleMode($module)) {
+                'has' => false,
+                'on', 'optional' => true,
+                default => $module->hasRecords($this),
+            },
+        ));
+    }
+
+    /** The owner's switch in Settings › Modules. */
+    public function setModule(TypeModule $module, bool $on): void
+    {
+        $enabled = array_values(array_diff($this->enabled_modules ?? [], [$module->value]));
+        $hidden = array_values(array_diff($this->hidden_screens ?? [], $module->hiddenKeys()));
+
+        if ($on && $this->moduleMode($module) === 'optional') {
+            $enabled[] = $module->value;
+        }
+
+        // An optional module with nothing in it is off once it isn't on; anything else has to be hidden.
+        if (! $on && ($this->moduleMode($module) !== 'optional' || $module->hasRecords($this))) {
+            $hidden = [...$hidden, ...$module->hiddenKeys()];
+        }
+
+        $this->update(['enabled_modules' => $enabled ?: null, 'hidden_screens' => $hidden ?: null]);
     }
 
     /**

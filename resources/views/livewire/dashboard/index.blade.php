@@ -280,37 +280,42 @@ new #[Layout('layouts.app')] #[Title('Dashboard')] class extends Component
              Rows with nothing this period fold behind "Show all"; they stay in the page. --}}
         @php
             $viewerShop = auth()->user()->shop;
+            // A counter service it uses, and that its plan and HisabOKitab leave on.
+            $showsCounter = fn (string $screen) => $viewerShop === null || (! $viewerShop->isScreenHidden($screen) && ! $viewerShop->isScreenDisabled($screen));
             $money = fn ($value) => 'Rs '.number_format($value, 2);
+            // What was sold, by the shop's own categories: the three biggest.
+            $itemsNote = $categories->filter(fn ($row) => $row['units'] > 0)->sortByDesc('units')->take(3)
+                ->map(fn ($row) => number_format($row['units']).' '.$row['label'])->implode(' · ') ?: null;
             $counterRows = [
                 ['label' => 'Items Sold', 'value' => number_format($totalItemsSold), 'zero' => (float) $totalItemsSold == 0,
-                    'note' => ($categories->firstWhere('slug', 'mobile')['units'] ?? 0).' mobile · '.($categories->firstWhere('slug', 'accessory')['units'] ?? 0).' accessory · '.($categories->firstWhere('slug', 'sim')['units'] ?? 0).' SIM',
+                    'note' => $itemsNote,
                     'valueNote' => $soldByUnit ? \App\Enums\QuantityUnit::summarize($soldByUnit) : null],
             ];
-            if (! $viewerShop?->isScreenHidden('balance-loads')) {
+            if ($showsCounter('balance-loads')) {
                 $counterRows[] = ['label' => 'Balance Loaded', 'value' => $money($totalBalanceLoaded), 'zero' => (float) $totalBalanceLoaded == 0];
                 $counterRows[] = ['label' => 'Balance Load Fees', 'note' => 'Net service revenue', 'value' => $money($totalBalanceLoadFees), 'zero' => (float) $totalBalanceLoadFees == 0];
             }
-            if (! $viewerShop?->isScreenHidden('wallet-loads')) {
+            if ($showsCounter('wallet-loads')) {
                 $counterRows[] = ['label' => 'Wallet Cash In', 'value' => $money($totalWalletCashInAmount), 'zero' => (float) $totalWalletCashInAmount == 0];
                 $counterRows[] = ['label' => 'Wallet Cash Out', 'value' => $money($totalWalletCashOutAmount), 'zero' => (float) $totalWalletCashOutAmount == 0];
                 $counterRows[] = ['label' => 'Wallet Load Fees', 'note' => 'Net service revenue, both directions', 'value' => $money($totalWalletLoadFees), 'zero' => (float) $totalWalletLoadFees == 0];
             }
-            if (! $viewerShop?->isScreenHidden('sim-sales')) {
+            if ($showsCounter('sim-sales')) {
                 $counterRows[] = ['label' => 'SIM Sales', 'note' => $money($totalSimSaleRevenue).' revenue', 'value' => number_format($totalSimSalesSold), 'zero' => (float) $totalSimSalesSold == 0];
             }
-            if (! $viewerShop?->isScreenHidden('bills')) {
+            if ($showsCounter('bills')) {
                 $counterRows[] = ['label' => 'Bills Collected', 'value' => $money($totalBillsCollected), 'zero' => (float) $totalBillsCollected == 0];
                 $counterRows[] = ['label' => 'Bills Fee Revenue', 'note' => 'Net service revenue', 'value' => $money($totalBillsFeeRevenue), 'zero' => (float) $totalBillsFeeRevenue == 0];
             }
-            if (! $viewerShop?->isScreenHidden('repairs')) {
+            if ($showsCounter('repairs')) {
                 $counterRows[] = ['label' => 'Repairs Revenue', 'value' => $money($totalRepairsRevenue), 'zero' => (float) $totalRepairsRevenue == 0];
             }
-            if (! $viewerShop?->isScreenHidden('nadra-verifications')) {
+            if ($showsCounter('nadra-verifications')) {
                 $counterRows[] = ['label' => 'NADRA Verifications', 'note' => $money($totalNadraRevenue).' revenue', 'value' => number_format($totalNadraVerifications), 'zero' => (float) $totalNadraVerifications == 0];
             }
             $quietRows = count(array_filter($counterRows, fn ($row) => $row['zero']));
         @endphp
-        <x-ui.card title="Services & counters" :description="$periodLabel" :padding="false">
+        <x-ui.card :title="count($counterRows) > 1 ? 'Services & counters' : 'At a glance'" :description="$periodLabel" :padding="false">
             <div x-data="{ showAll: false }">
                 <dl class="divide-y divide-line">
                     @foreach ($counterRows as $counterRow)

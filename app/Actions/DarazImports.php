@@ -42,11 +42,47 @@ use Throwable;
  */
 class DarazImports
 {
-    /** The shop's Daraz connection, made the first time. */
+    /** The shop's Daraz connection, on or off: one row for good, so a file imported twice is still recognised after a reconnect. */
+    public static function existing(Shop $shop): ?StoreConnection
+    {
+        return StoreConnection::withoutGlobalScopes()->where('shop_id', $shop->id)->where('driver', StoreDriver::Daraz->value)->whereNull('removed_at')->first();
+    }
+
+    /** Switched on in Settings › Integrations › Daraz. */
+    public static function connect(Shop $shop, ?int $userId = null): StoreConnection
+    {
+        $connection = self::existing($shop)
+            ?? StoreConnection::create(['shop_id' => $shop->id, 'public_id' => 'chn_'.Str::lower(Str::random(16)), 'driver' => StoreDriver::Daraz, 'name' => 'Daraz', 'signing_secret' => Str::random(40), 'created_by' => $userId]);
+        $connection->update(['connected_at' => $connection->connected_at ?? now()]);
+
+        return $connection;
+    }
+
+    /** No more files until it's connected again. Everything already brought in stays. */
+    public static function disconnect(Shop $shop): void
+    {
+        self::existing($shop)?->update(['connected_at' => null]);
+    }
+
+    /** Whether Daraz files have been used here: the Daraz screen then stays, connected or not. */
+    public static function hasHistory(Shop $shop): bool
+    {
+        $id = self::existing($shop)?->id;
+
+        return $id !== null && (StoreOrder::withoutGlobalScopes()->where('store_connection_id', $id)->exists()
+            || MarketplaceImport::withoutGlobalScopes()->where('store_connection_id', $id)->exists());
+    }
+
+    /** The connection a file goes into: refused until Daraz is connected. */
     public static function connection(Shop $shop): StoreConnection
     {
-        return StoreConnection::withoutGlobalScopes()->where('shop_id', $shop->id)->where('driver', StoreDriver::Daraz->value)->whereNull('removed_at')->first()
-            ?? StoreConnection::create(['shop_id' => $shop->id, 'public_id' => 'chn_'.Str::lower(Str::random(16)), 'driver' => StoreDriver::Daraz, 'name' => 'Daraz', 'signing_secret' => Str::random(40)]);
+        $connection = self::existing($shop);
+
+        if ($connection?->connected_at === null) {
+            throw ValidationException::withMessages(['daraz' => 'Connect Daraz in Settings, Integrations first.']);
+        }
+
+        return $connection;
     }
 
     /** Daraz itself, as the customer who owes for Daraz orders until it pays out. */

@@ -13,7 +13,7 @@ return [
             'items' => [
                 ['label' => 'Search', 'text' => 'Find a product by its name or model.'],
                 ['label' => 'Search by barcode', 'text' => 'Scan or type a barcode in the same box.', 'feature' => 'barcode'],
-                ['label' => 'Category', 'text' => 'Show one category only, for example Mobile or Accessory.'],
+                ['label' => 'Category', 'text' => 'Show one category only.'],
                 ['label' => 'Stock', 'text' => 'Green is in stock, amber is Low, red is Out of stock. Archived products are hidden away (see Archive below).'],
                 ['label' => 'Export', 'text' => 'Download the list as a PDF or an Excel file.'],
             ],

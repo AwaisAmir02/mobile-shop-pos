@@ -42,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'shop.user' => \App\Http\Middleware\EnsureShopUser::class,
             'shop.access' => \App\Http\Middleware\EnsureShopScreenAccess::class,
             'shop.tool' => \App\Http\Middleware\EnsureShopUsesTool::class,
+            'shop.module' => \App\Http\Middleware\EnsureShopShowsModule::class,
             'shop.paid' => \App\Http\Middleware\EnsureSubscriptionPaid::class,
             'store.token' => \App\Http\Middleware\AuthenticateStoreToken::class,
             'store.signature' => \App\Http\Middleware\VerifyStoreSignature::class,

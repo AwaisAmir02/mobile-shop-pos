@@ -96,6 +96,7 @@ class AppServiceProvider extends ServiceProvider
             \App\Http\Middleware\EnsureSubscriptionPaid::class,
             // A tool its plan stops selling stops working on pages already open, too.
             \App\Http\Middleware\EnsureShopUsesTool::class,
+            \App\Http\Middleware\EnsureShopShowsModule::class,
         ]);
 
         // The own website's public feed: each visitor, whatever site they're on.

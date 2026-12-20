@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\StoreCredit;
 use App\Enums\WholesaleTool;
 use App\Livewire\Concerns\ChoosesPaymentSource;
@@ -189,6 +190,11 @@ new #[Layout('layouts.app')] #[Title('Customer Profile')] class extends Componen
         ];
     }
 
+    public function rendering($view): void
+    {
+        $view->title($this->customer->name);
+    }
+
     public function with(): array
     {
         $this->customer->load(['sales', 'udhaarTransactions']);
@@ -217,7 +223,7 @@ new #[Layout('layouts.app')] #[Title('Customer Profile')] class extends Componen
     <x-slot name="header">
         <x-ui.page-header
             back="{{ route('customers.index') }}"
-            back-label="Customers"
+            :back-label="ShopTerm::Customers->here()"
             :subtitle="collect([$customer->phone, $customer->address])->filter()->implode(' · ') ?: null"
         >{{ $customer->name }}</x-ui.page-header>
     </x-slot>
@@ -234,14 +240,14 @@ new #[Layout('layouts.app')] #[Title('Customer Profile')] class extends Componen
 @endif
 
     <x-ui.stat-row>
-        <x-ui.stat label="Total Owed" value="Rs {{ number_format(abs($totalOwed), 2) }}" :sub="$totalOwed < 0 ? 'In advance · as on the Udhaar list' : 'Udhaar, sales and services · as on the Udhaar list'" />
+        <x-ui.stat label="Total Owed" value="Rs {{ number_format(abs($totalOwed), 2) }}" :sub="$totalOwed < 0 ? ShopTerm::say('In advance · as on the Udhaar list') : ShopTerm::say('Udhaar, sales and services · as on the Udhaar list')" />
         <x-ui.stat label="Sales Outstanding" value="Rs {{ number_format($salesOutstanding, 2) }}" sub="Unpaid part of their sales" />
-        <x-ui.stat label="Udhaar Loans" value="Rs {{ number_format(abs($udhaarBalance), 2) }}" :sub="match ($udhaarStatus) { 'due' => 'Due · given as udhaar', 'advance' => 'Advance · paid ahead', default => 'Settled' }" />
+        <x-ui.stat :label="ShopTerm::say('Udhaar Loans')" value="Rs {{ number_format(abs($udhaarBalance), 2) }}" :sub="match ($udhaarStatus) { 'due' => ShopTerm::say('Due · given as udhaar'), 'advance' => 'Advance · paid ahead', default => 'Settled' }" />
         <x-ui.stat label="Total Sales" value="Rs {{ number_format($totalSalesRevenue, 2) }}" :sub="$sales->count().' sale(s)'" />
     </x-ui.stat-row>
 
     @if ($creditEntries->isNotEmpty())
-        <x-ui.card title="Store Credit" description="Given on returns and spent on later sales. Kept apart from udhaar." class="mb-6" data-store-credit>
+        <x-ui.card title="Store Credit" :description="ShopTerm::say('Given on returns and spent on later sales. Kept apart from udhaar.')" class="mb-6" data-store-credit>
             <x-slot name="actions">
                 @if ($canCashOut && $creditSpendable > 0)
                     <x-ui.button type="button" variant="secondary" size="sm" wire:click="openCashOut">Pay Out as Money</x-ui.button>
@@ -303,7 +309,7 @@ new #[Layout('layouts.app')] #[Title('Customer Profile')] class extends Componen
             @if ($sales->isEmpty())
                 <x-ui.empty-state
                     title="No sales yet"
-                    description="Sales linked to this customer from the POS screen will show up here."
+                    :description="ShopTerm::say('Sales linked to this customer from the POS screen will show up here.')"
                 />
             @else
                 <div class="-mx-2 divide-y divide-line">
@@ -320,7 +326,7 @@ new #[Layout('layouts.app')] #[Title('Customer Profile')] class extends Componen
             @endif
         </x-ui.card>
 
-        <x-ui.card title="Udhaar Loans" description="Money given or received as udhaar, kept separate from sales.">
+        <x-ui.card :title="ShopTerm::say('Udhaar Loans')" :description="ShopTerm::say('Money given or received as udhaar, kept separate from sales.')">
             <div class="flex items-center justify-between rounded-xl border border-line px-4 py-4">
                 <div>
                     <p class="text-sm text-ink-faint">Loans balance</p>

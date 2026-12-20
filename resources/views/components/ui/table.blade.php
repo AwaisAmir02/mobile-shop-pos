@@ -11,7 +11,7 @@
                 <tr>
                     @foreach ($headers as $header)
                         <th scope="col" class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.08em] text-ink-faint">
-                            {{ $header }}
+                            {{ is_string($header) ? \App\Enums\ShopTerm::heading($header) : $header }}
                         </th>
                     @endforeach
                 </tr>

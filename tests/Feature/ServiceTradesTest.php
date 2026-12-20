@@ -104,12 +104,12 @@ class ServiceTradesTest extends TestCase
         $this->get(route('job-cards.index'))->assertNotFound();
     }
 
-    public function test_defaults_hide_the_mobile_modules_and_add_starter_categories(): void
+    public function test_a_gym_has_no_mobile_modules_and_starts_with_its_service_categories(): void
     {
         $this->openServiceShop('gym');
         app(BusinessCategories::class)->applyDefaults($this->shop);
 
-        $this->assertContains('repairs', BusinessCategories::hiddenModules($this->shop->fresh()));
+        $this->assertTrue($this->shop->fresh()->isScreenHidden('repairs'));
         $this->assertTrue(\App\Models\ServiceCategory::where('name', 'Memberships')->exists());
     }
 

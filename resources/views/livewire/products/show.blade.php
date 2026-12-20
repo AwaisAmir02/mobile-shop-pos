@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Enums\SaleStatus;
 use App\Models\Product;
 use App\Models\SaleItem;
@@ -110,7 +111,7 @@ new #[Layout('layouts.app')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header back="{{ route('products.index') }}" back-label="Products" :subtitle="$product->group ? 'Variant of '.$product->group->name : $product->typeLabel()">
+        <x-ui.page-header back="{{ route('products.index') }}" :back-label="ShopTerm::Products->here()" :subtitle="$product->group ? 'Variant of '.$product->group->name : $product->typeLabel()">
             {{ $product->name }}
             <x-slot:actions>
                 @if ($canAddStock)

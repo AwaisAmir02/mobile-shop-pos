@@ -37,7 +37,6 @@ class PharmacyClothingStage1Test extends TestCase
         $shop = Shop::create($attributes + ['name' => 'Shifa Medical', 'business_category' => 'pharmacy', 'expiry_tracking_enabled' => true, 'barcode_enabled' => true]);
         $this->actingAs(User::factory()->create(['shop_id' => $shop->id, 'is_owner' => true]));
         MainCategory::ensureDefaultsExist($shop->id);
-        MainCategory::create(['shop_id' => $shop->id, 'name' => 'Medicines', 'slug' => 'medicines']);
 
         return $shop;
     }

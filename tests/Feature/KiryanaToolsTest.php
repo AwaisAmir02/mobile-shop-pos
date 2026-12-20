@@ -74,7 +74,6 @@ class KiryanaToolsTest extends TestCase
     public function test_a_product_gets_a_pack_from_the_form_and_dozen_fills_twelve(): void
     {
         \App\Models\MainCategory::ensureDefaultsExist($this->shop->id);
-        \App\Models\MainCategory::create(['shop_id' => $this->shop->id, 'name' => 'Grocery', 'slug' => 'grocery', 'is_builtin' => false]);
         $product = Product::create(['shop_id' => $this->shop->id, 'type' => 'grocery', 'name' => 'Eggs', 'price' => 25, 'stock_quantity' => 0, 'details' => ['category' => null]]);
 
         Livewire::test('products.index')->call('openEdit', $product->id)->assertSee('Bought or sold by the carton?')

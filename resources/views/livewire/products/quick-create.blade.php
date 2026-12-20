@@ -26,7 +26,7 @@ new class extends Component
     #[Reactive]
     public string $defaultMainCategorySlug = '';
 
-    public string $type = 'mobile';
+    public string $type = '';
     public string $name = '';
     public $image = null;
     public string $price = '';
@@ -59,7 +59,7 @@ new class extends Component
     {
         $this->type = $this->defaultMainCategorySlug !== ''
             ? $this->defaultMainCategorySlug
-            : (MainCategory::query()->orderBy('name')->value('slug') ?? 'mobile');
+            : MainCategory::defaultSlug(Auth::user()->shop);
     }
 
     public function updatingType(string $value): void
@@ -72,7 +72,7 @@ new class extends Component
     public function updatedType(): void
     {
         if ($this->type === '__create__') {
-            $this->type = $this->typeBeforeCreate !== '' ? $this->typeBeforeCreate : 'mobile';
+            $this->type = $this->typeBeforeCreate !== '' ? $this->typeBeforeCreate : MainCategory::defaultSlug(Auth::user()->shop);
             $this->dispatch('open-modal', name: 'quick-create-main-category');
 
             return;

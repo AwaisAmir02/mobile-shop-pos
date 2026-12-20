@@ -6,6 +6,7 @@ use App\Enums\EducationTool;
 use App\Enums\FoodTool;
 use App\Enums\OnlineTool;
 use App\Enums\ServiceTradeTool;
+use App\Enums\ShopTerm;
 use App\Enums\WholesaleTool;
 use App\Models\PurchaseOrder;
 use App\Models\StoreCreditEntry;
@@ -41,7 +42,7 @@ final class ReportCards
 
         $groups = [
             'Sales & profit' => [
-                ['Screen reports', 'Filter, total and export the records of any screen: sales, stock in, loads, bills, repairs and more.', 'reports.screens', 'table', true],
+                ['Screen reports', 'Filter, total and export the records of any screen you use, all in one place.', 'reports.screens', 'table', true],
                 ['Sales report', 'Sales by day or month, customer, cashier, payment method, category or product.', 'reports.sales', 'cart', $can('sales')],
                 ['Gross profit', 'Revenue against the cost of goods sold, product by product.', 'profit.index', 'trend', $stock && $can('sales-view-cost-price')],
                 ['Sales history', 'Every sale with its payment status, customer and invoice.', 'sales.history', 'cart', $can('sales')],
@@ -75,12 +76,12 @@ final class ReportCards
             ],
             'Services' => [
                 ['Job cards', 'Units received, still in the workshop, overdue and delivered, with parts and labour.', 'reports.job-cards', 'table', $can('sales') && $uses(ServiceTradeTool::JobCards)],
-                ['Appointments', 'Bookings and walk-ins: served, no-shows and cancelled, by staff member.', 'reports.appointments', 'clock', $can('sales') && $uses(ServiceTradeTool::Appointments)],
+                [ShopTerm::Appointments->for($shop), $uses(ServiceTradeTool::WalkIns) ? 'Bookings and walk-ins: served, no-shows and cancelled, by staff member.' : 'Bookings: served, no-shows and cancelled, by staff member.', 'reports.appointments', 'clock', $can('sales') && $uses(ServiceTradeTool::Appointments)],
                 ['Client visits', 'How often each client came in, what they spent on services, and when they last came.', 'reports.client-visits', 'book', $can('customers') && $uses(ServiceTradeTool::ClientNotes)],
                 ['Members', 'Every membership: active, expiring, frozen and lapsed.', 'memberships.index', 'book', $can('customers') && $uses(ServiceTradeTool::Memberships)],
                 ['Staff earnings', 'Commission and earnings for each staff member, month by month.', 'staff-earnings.index', 'coins', $can('users') && $uses(ServiceTradeTool::StaffEarnings)],
             ],
-            'School' => [
+            ShopTerm::SchoolSection->for($shop) => [
                 ['Fee vouchers', 'Every voucher issued, collected and still due, month by month.', 'fee-vouchers.index', 'receipt', $can('fee-vouchers', 'fee-setup') && $uses(EducationTool::Fees)],
                 ['Fee defaulters', 'Families with overdue fees, since when, and what they owe in all.', 'fee-vouchers.index', 'coins', $can('fee-vouchers', 'fee-setup') && $uses(EducationTool::Fees), ['tab' => 'defaulters']],
                 ['Student attendance', 'Attendance by class, day by day or for the month.', 'student-attendance.index', 'clock', $can('student-attendance') && $uses(EducationTool::StudentAttendance)],
@@ -93,7 +94,7 @@ final class ReportCards
             ],
             'People' => [
                 ['Party ledger', 'A running statement for any customer or vendor.', 'party-ledger.index', 'book', $can('party-ledger')],
-                ['Udhaar', 'Who owes the shop, and how much.', 'udhaar.index', 'coins', $can('udhaar')],
+                [ShopTerm::Udhaar->for($shop), 'Who owes the shop, and how much.', 'udhaar.index', 'coins', $can('udhaar')],
                 // Wholesale businesses: who owes, for how long, by area.
                 ['Cheques', 'Post-dated cheques in hand and given out, and which have bounced.', 'cheques.index', 'wallet', $can('udhaar') && $uses(WholesaleTool::Cheques)],
                 ['Dues aging', 'Unpaid bills and udhaar by age: 0-30, 31-60, 61-90 and over 90 days.', 'dues-aging.index', 'clock', $can('udhaar') && (bool) $shop?->billsBusinesses()],
@@ -115,7 +116,7 @@ final class ReportCards
         return collect($groups)
             ->map(fn (array $cards) => collect($cards)
                 ->filter(fn (array $card) => (bool) $card[4])
-                ->map(fn (array $card) => ['title' => $card[0], 'text' => $card[1], 'route' => $card[2], 'icon' => $card[3], 'params' => $card[5] ?? []])
+                ->map(fn (array $card) => ['title' => ShopTerm::say($card[0], $shop), 'text' => ShopTerm::say($card[1], $shop), 'route' => $card[2], 'icon' => $card[3], 'params' => $card[5] ?? []])
                 ->values()
                 ->all())
             ->filter()

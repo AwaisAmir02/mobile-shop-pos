@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\ConsumeStockFifo;
 use App\Actions\CreateSale;
 use App\Actions\Promotions;
@@ -1375,7 +1376,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                     <div>
                         <p class="mb-1.5 text-sm font-medium text-ink-muted">Payment</p>
                         <div @class(['grid gap-1 rounded-full border border-line bg-surface-sunken/60 p-1', 'grid-cols-4' => $offersInstallments, 'grid-cols-3' => ! $offersInstallments]) role="group" aria-label="Payment">
-                            @foreach (['cash' => 'Cash', 'partial' => 'Partial', 'udhaar' => $takesDelivery ? 'COD' : 'Udhaar', ...($offersInstallments ? ['instalments' => 'Instalments'] : [])] as $value => $label)
+                            @foreach (['cash' => 'Cash', 'partial' => 'Partial', 'udhaar' => $takesDelivery ? 'COD' : (ShopTerm::Udhaar->here() === ShopTerm::Udhaar->default() ? 'Udhaar' : 'On credit'), ...($offersInstallments ? ['instalments' => 'Instalments'] : [])] as $value => $label)
                                 <button
                                     type="button"
                                     x-on:click="pick('{{ $value }}')"
@@ -1422,10 +1423,10 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
                     <x-sales.payment-method-picker :accounts="$paymentAccounts" :value="$paymentMethod" amount="amountPaidNow" />
 
-                    <x-ui.field label="Customer" name="customerId" for="customerId" :help="$onInstallments ? 'Required — the instalments are tracked against this customer' : ($amountPaidNow !== '' && (float) $amountPaidNow < $this->toPay() ? 'Required — this sale is not being paid in full' : 'Optional — leave blank for a walk-in sale')">
+                    <x-ui.field :label="ShopTerm::Customer->here()" name="customerId" for="customerId" :help="$onInstallments ? 'Required — the instalments are tracked against this customer' : ($amountPaidNow !== '' && (float) $amountPaidNow < $this->toPay() ? 'Required — this sale is not being paid in full' : 'Optional — leave blank for a walk-in sale')">
                         <x-ui.select wire:model.live="customerId" id="customerId">
-                            <option value="">Walk-in (no customer)</option>
-                            <option value="__create__">+ New Customer</option>
+                            <option value="">{{ ShopTerm::say('Walk-in (no customer)') }}</option>
+                            <option value="__create__">{{ ShopTerm::say('+ New Customer') }}</option>
                             @foreach ($customers as $customer)
                                 <option value="{{ $customer->id }}">{{ $wholesale ? $customer->displayName() : $customer->name }}</option>
                             @endforeach

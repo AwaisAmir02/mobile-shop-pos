@@ -2,6 +2,7 @@
 
 use App\Enums\PaymentStatus;
 use App\Enums\ShopScreen;
+use App\Enums\TypeModule;
 use App\Livewire\Concerns\GuardsExportSize;
 use App\Livewire\Concerns\Toasts;
 use App\Models\BillCategory;
@@ -129,9 +130,16 @@ new #[Layout('layouts.app')] #[Title('Reports')] class extends Component
     /** @return array<int, ShopScreen> */
     protected function accessibleScreens(): array
     {
+        $user = Auth::user();
+
         return array_values(array_filter(
             self::SCREEN_ORDER,
-            fn (ShopScreen $screen) => Auth::user()->hasAccessTo($screen)
+            fn (ShopScreen $screen) => $user->hasAccessTo($screen) && match ($screen) {
+                // The Products permission also opens a service menu, which has no stock to list.
+                ShopScreen::Products => (bool) $user->shop?->keepsStock(),
+                ShopScreen::Services => $user->shop?->services_enabled || \App\Models\ServicePayment::query()->exists(),
+                default => true,
+            }
         ));
     }
 
@@ -234,7 +242,7 @@ new #[Layout('layouts.app')] #[Title('Reports')] class extends Component
         abort_if($report === null, 403);
 
         return $this->guardExportSize(fn () => $exportService->toPdf(
-            ShopScreen::from($this->screen)->label(),
+            ShopScreen::from($this->screen)->labelFor(Auth::user()->shop),
             Auth::user()->shop,
             $report->filtersSummary(),
             $report->tableHeaders(),
@@ -248,7 +256,7 @@ new #[Layout('layouts.app')] #[Title('Reports')] class extends Component
         abort_if($report === null, 403);
 
         return $this->guardExportSize(fn () => $exportService->toExcel(
-            ShopScreen::from($this->screen)->label(),
+            ShopScreen::from($this->screen)->labelFor(Auth::user()->shop),
             Auth::user()->shop,
             $report->filtersSummary(),
             $report->tableHeaders(),
@@ -285,6 +293,13 @@ new #[Layout('layouts.app')] #[Title('Reports')] class extends Component
                     'Commission (loads, bills)' => fn ($s) => $s['totalBalanceLoadFees'] + $s['totalWalletLoadFees'] + $s['totalBillsFeeRevenue'],
                     'Stock-in units' => fn ($s) => $s['totalStockInUnits'],
                 ];
+                // Only what this shop uses.
+                $uses = fn (TypeModule $module) => auth()->user()->shop->showsModule($module);
+                $columns = array_diff_key($columns, array_flip([
+                    ...($uses(TypeModule::Repairs) ? [] : ['Repairs']),
+                    ...($uses(TypeModule::BalanceLoads) || $uses(TypeModule::WalletLoads) || $uses(TypeModule::Bills) ? [] : ['Commission (loads, bills)']),
+                    ...($uses(TypeModule::Stock) ? [] : ['Returns', 'Stock-in units']),
+                ]));
                 $counts = ['Items sold', 'Stock-in units'];
                 $measured = ['Items sold' => 'soldByUnit', 'Stock-in units' => 'stockInByUnit'];
                 $cell = fn (string $label, array $summary) => in_array($label, $counts, true)
@@ -321,7 +336,7 @@ new #[Layout('layouts.app')] #[Title('Reports')] class extends Component
             <x-ui.field label="Screen" name="screen" for="screen" class="sm:max-w-xs">
                 <x-ui.select wire:model.live="screen" id="screen">
                     @foreach ($accessibleScreens as $option)
-                        <option value="{{ $option->value }}">{{ $option->label() }}</option>
+                        <option value="{{ $option->value }}">{{ $option->labelFor(auth()->user()->shop) }}</option>
                     @endforeach
                 </x-ui.select>
             </x-ui.field>

@@ -12,6 +12,7 @@ use App\Actions\WorkOrders;
 use App\Enums\BusinessCategory;
 use App\Enums\RecipeOwner;
 use App\Enums\SharedTool;
+use App\Enums\TypeModule;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
@@ -82,7 +83,9 @@ class PurchaseSuggestionsTest extends TestCase
     {
         $this->openShop($category);
 
-        $opens ? $this->get(route('purchase-suggestions.index'))->assertOk() : $this->get(route('purchase-suggestions.index'))->assertNotFound();
+        // 403 where the shop has no Products & stock at all (it can switch that on), 404 where the tool isn't its trade's.
+        $closed = $this->shop->fresh()->showsModule(TypeModule::Stock) ? 404 : 403;
+        $this->get(route('purchase-suggestions.index'))->assertStatus($opens ? 200 : $closed);
         $dashboard = $this->get(route('dashboard'))->assertOk();
         $opens ? $dashboard->assertSee(route('purchase-suggestions.index'), false) : $dashboard->assertDontSee(route('purchase-suggestions.index'), false);
     }

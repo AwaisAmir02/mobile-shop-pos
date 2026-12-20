@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CancelSale;
 use App\Actions\SaleReturns;
 use App\Models\SaleReturn;
@@ -197,7 +198,9 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
         <x-ui.page-header back="{{ route('sales.history') }}" back-label="Sales History">
             {{ $sale->invoiceNumber() }}
             <x-slot:actions>
-                <x-ui.button href="{{ route('sales.index') }}" wire:navigate variant="accent" size="sm" @class(['hidden' => $justCompleted && ! $sale->isCancelled()])>New Sale</x-ui.button>
+                @if (auth()->user()->shop?->showsModule(\App\Enums\TypeModule::Sales))
+                    <x-ui.button href="{{ route('sales.index') }}" wire:navigate variant="accent" size="sm" @class(['hidden' => $justCompleted && ! $sale->isCancelled()])>New Sale</x-ui.button>
+                @endif
             </x-slot:actions>
         </x-ui.page-header>
     </x-slot>
@@ -249,7 +252,9 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
                 <div class="flex flex-wrap justify-end gap-2">
                     @if (! $sale->isCancelled() && auth()->user()->hasAccessTo('sales-returns'))
                         <x-ui.button href="{{ route('sales.return', $sale) }}" wire:navigate variant="secondary" size="sm" data-return-items>Return Items</x-ui.button>
-                        <x-ui.button href="{{ route('sales.index', ['exchange' => $sale->id]) }}" wire:navigate variant="secondary" size="sm" data-exchange-items>Exchange</x-ui.button>
+                        @if (auth()->user()->shop?->showsModule(\App\Enums\TypeModule::Sales))
+                            <x-ui.button href="{{ route('sales.index', ['exchange' => $sale->id]) }}" wire:navigate variant="secondary" size="sm" data-exchange-items>Exchange</x-ui.button>
+                        @endif
                     @endif
                     @if (! $sale->isCancelled() && $activeReturns->isEmpty() && auth()->user()->hasAccessTo('sales-edit-cancel'))
                         @unless ($sale->schemeRedemptions()->exists())
@@ -280,7 +285,7 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
 
             @if ($sale->customer)
                 <div class="flex items-center justify-between border-b border-line py-4">
-                    <p class="text-sm text-ink-faint">Customer</p>
+                    <p class="text-sm text-ink-faint">{{ ShopTerm::Customer->here() }}</p>
                     <a href="{{ route('customers.show', $sale->customer) }}" wire:navigate class="font-semibold text-link hover:underline">
                         {{ $sale->customer->name }}
                     </a>
@@ -569,7 +574,7 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
                         @endforeach
                     </ul>
                     @if ($sale->customer && auth()->user()->hasAccessTo('udhaar'))
-                        <p class="mt-2 text-xs text-ink-faint">Take a payment from <a href="{{ route('udhaar.show', $sale->customer) }}" wire:navigate class="font-semibold text-link hover:underline">{{ $sale->customer->name }}’s udhaar page</a>; it counts against the earliest instalment first.</p>
+                        <p class="mt-2 text-xs text-ink-faint">Take a payment from <a href="{{ route('udhaar.show', $sale->customer) }}" wire:navigate class="font-semibold text-link hover:underline">{{ $sale->customer->name }}’s {{ ShopTerm::say('udhaar page') }}</a>; it counts against the earliest instalment first.</p>
                     @endif
                 </div>
             @endif

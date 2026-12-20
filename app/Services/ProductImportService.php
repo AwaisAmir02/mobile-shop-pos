@@ -373,6 +373,8 @@ class ProductImportService
         $pendingBrands = []; // normalized name => original-cased name
 
         $dataRowCount = 0;
+        $sellsPhones = $mainCategorySlugByName->contains('mobile');
+        $deviceColumnsIgnored = false;
 
         // slice(1) keeps the 0-based keys, so key + 1 is the row number in Excel.
         foreach ($dataRows as $offset => $cells) {
@@ -498,7 +500,8 @@ class ProductImportService
                 }
             }
 
-            // A new Main Category is never mobile or accessory: ensureDefaultsExist() already made those two.
+            // Only a mobile shop has Mobile Phone and Accessory (MainCategory::BUILT_IN); anywhere else those names are
+            // ordinary categories, and a new one never takes their slugs (MainCategory::uniqueSlugFor).
             $matchedSlug = $mainCategoryName !== '' ? ($mainCategorySlugByName[$this->normalize($mainCategoryName)] ?? null) : null;
             $isMobile = $matchedSlug === 'mobile';
             $isAccessory = $matchedSlug === 'accessory';
@@ -516,6 +519,7 @@ class ProductImportService
             }
 
             if (! $isMobile) {
+                $deviceColumnsIgnored = $deviceColumnsIgnored || (! $sellsPhones && $brandName.$model.$imei !== '');
                 // Brand, Model and IMEI are mobile-only, as in CreateProduct::detailsForType(); ignored on other rows.
                 $model = '';
                 $imei = '';
@@ -662,7 +666,9 @@ class ProductImportService
 
         return [
             'valid' => $valid,
-            'notices' => $notices,
+            'notices' => $deviceColumnsIgnored
+                ? [...$notices, 'Brand, Model and IMEI/Serial were ignored because this shop has no Mobile Phone category.']
+                : $notices,
             'fileErrors' => $fileErrors,
             'rowErrors' => $rowErrors,
             'rows' => $valid ? $rows : [],
@@ -767,114 +773,92 @@ class ProductImportService
 
     /**
      * A "Products" sheet with the header row only (so a shopkeeper can
-     * never accidentally import a leftover example row) plus a Text-
-     * formatted IMEI/Serial column, and a separate "Example" sheet with a
-     * worked row and the required/optional notes — the importer only ever
-     * reads the first sheet.
+     * never accidentally import a leftover example row), and a separate
+     * "Example" sheet with worked rows and the required/optional notes —
+     * the importer only ever reads the first sheet.
+     *
+     * Brand, Model and IMEI/Serial (a Text column) are for phones, so a shop
+     * with no Mobile Phone category gets a file without them, and its example
+     * rows use $exampleCategory, one of its own.
      */
-    public function templateResponse(bool $withBarcode = true, bool $withVariants = false, bool $withUnits = false, bool $withMedicine = false, bool $withWholesale = false): StreamedResponse
+    public function templateResponse(bool $withBarcode = true, bool $withVariants = false, bool $withUnits = false, bool $withMedicine = false, bool $withWholesale = false, bool $withDevices = true, string $exampleCategory = 'General'): StreamedResponse
     {
-        $headers = ['Name', 'Main Category', 'Sub-Category', 'Brand', 'Model', 'IMEI/Serial', 'Selling Price', 'Cost Price', 'Stock Qty'];
-        if ($withBarcode) {
-            $headers[] = 'Barcode';
-        }
-
-        $barcodeColumn = $withBarcode ? chr(ord('A') + count($headers) - 1) : null;
-
-        if ($withVariants) {
-            array_push($headers, 'Variant Group', 'Option 1', 'Option 2');
-        }
-
-        if ($withUnits) {
-            $headers[] = 'Unit';
-        }
-
-        if ($withMedicine) {
-            array_push($headers, 'Generic Name', 'DRAP Reg No', 'Prescription');
-        }
-
-        if ($withWholesale) {
-            $headers[] = 'Wholesale Price';
-        }
-
-        $lastColumn = chr(ord('A') + count($headers) - 1);
-        $columns = range('A', $lastColumn);
+        $headers = [
+            'Name', 'Main Category', 'Sub-Category',
+            ...($withDevices ? ['Brand', 'Model', 'IMEI/Serial'] : []),
+            'Selling Price', 'Cost Price', 'Stock Qty',
+            ...($withBarcode ? ['Barcode'] : []),
+            ...($withVariants ? ['Variant Group', 'Option 1', 'Option 2'] : []),
+            ...($withUnits ? ['Unit'] : []),
+            ...($withMedicine ? ['Generic Name', 'DRAP Reg No', 'Prescription'] : []),
+            ...($withWholesale ? ['Wholesale Price'] : []),
+        ];
+        // Values by column heading, so a row reads right whichever columns this shop's file has.
+        $row = fn (array $values) => array_map(fn (string $header) => $values[$header] ?? '', $headers);
+        $columns = array_map(fn (int $i) => chr(ord('A') + $i), array_keys($headers));
+        $lastColumn = end($columns);
+        $textColumns = array_values(array_intersect_key($columns, array_intersect($headers, ['IMEI/Serial', 'Barcode'])));
 
         $spreadsheet = new Spreadsheet;
-
         $products = $spreadsheet->getActiveSheet();
         $products->setTitle('Products');
-        $products->fromArray($headers, null, 'A1');
-        $products->getStyle("A1:{$lastColumn}1")->getFont()->setBold(true);
-        $products->getStyle('F:F')->getNumberFormat()->setFormatCode('@'); // IMEI/Serial as Text
-        if ($barcodeColumn) {
-            $products->getStyle("{$barcodeColumn}:{$barcodeColumn}")->getNumberFormat()->setFormatCode('@');
+        $example = $spreadsheet->createSheet();
+        $example->setTitle('Example');
+
+        foreach ([$products, $example] as $sheet) {
+            $sheet->fromArray($headers, null, 'A1');
+            $sheet->getStyle("A1:{$lastColumn}1")->getFont()->setBold(true);
+
+            foreach ($textColumns as $letter) {
+                $sheet->getStyle("{$letter}:{$letter}")->getNumberFormat()->setFormatCode('@');
+            }
         }
+
         foreach ($columns as $letter) {
             $products->getColumnDimension($letter)->setWidth(18);
         }
 
-        $example = $spreadsheet->createSheet();
-        $example->setTitle('Example');
-        $example->fromArray($headers, null, 'A1');
-        $example->getStyle("A1:{$lastColumn}1")->getFont()->setBold(true);
-        $example->getStyle('F:F')->getNumberFormat()->setFormatCode('@');
-        if ($barcodeColumn) {
-            $example->getStyle("{$barcodeColumn}:{$barcodeColumn}")->getNumberFormat()->setFormatCode('@');
+        if ($withDevices) {
+            $example->fromArray($row(['Name' => 'Galaxy A15', 'Main Category' => 'Mobile Phone', 'Brand' => 'Samsung', 'Model' => 'A15', 'IMEI/Serial' => '351756051523993', 'Selling Price' => '45000', 'Cost Price' => '39000', 'Stock Qty' => '1', 'Barcode' => '2000000000015']), null, 'A2');
+            $example->fromArray($row(['Name' => 'USB-C Cable', 'Main Category' => 'Accessory', 'Sub-Category' => 'Cable', 'Selling Price' => '500', 'Cost Price' => '300', 'Stock Qty' => '20']), null, 'A3');
+        } else {
+            $example->fromArray($row(['Name' => 'First product', 'Main Category' => $exampleCategory, 'Selling Price' => '500', 'Cost Price' => '300', 'Stock Qty' => '20', 'Barcode' => '2000000000015']), null, 'A2');
+            $example->fromArray($row(['Name' => 'Second product', 'Main Category' => $exampleCategory, 'Sub-Category' => 'Any group you like', 'Selling Price' => '1200', 'Cost Price' => '900', 'Stock Qty' => '5']), null, 'A3');
         }
-        $example->fromArray([
-            'Galaxy A15', 'Mobile Phone', '', 'Samsung', 'A15', '351756051523993', '45000', '39000', '1',
-            ...($withBarcode ? ['2000000000015'] : []),
-        ], null, 'A2');
-        $example->fromArray([
-            'USB-C Cable', 'Accessory', 'Cable', '', '', '', '500', '300', '20',
-            ...($withBarcode ? [''] : []),
-        ], null, 'A3');
 
         if ($withVariants) {
-            $example->fromArray([
-                '', 'Clothing', '', '', '', '', '1500', '900', '10',
-                ...($withBarcode ? [''] : []),
-                'Cotton Shirt', 'M', 'Red',
-            ], null, 'A4');
+            $example->fromArray($row(['Main Category' => 'Clothing', 'Selling Price' => '1500', 'Cost Price' => '900', 'Stock Qty' => '10', 'Variant Group' => 'Cotton Shirt', 'Option 1' => 'M', 'Option 2' => 'Red']), null, 'A4');
         }
 
         if ($withUnits) {
-            $example->fromArray([
-                'Basmati Rice', 'Grocery', '', '', '', '', '320', '280', '25.5',
-                ...($withBarcode ? [''] : []),
-                ...($withVariants ? ['', '', ''] : []),
-                'kg',
-            ], null, 'A5');
+            $example->fromArray($row(['Name' => 'Basmati Rice', 'Main Category' => 'Grocery', 'Selling Price' => '320', 'Cost Price' => '280', 'Stock Qty' => '25.5', 'Unit' => 'kg']), null, 'A5');
         }
 
         if ($withMedicine) {
-            $example->fromArray([
-                'Panadol 500mg Tablets', 'Medicines', '', '', '', '', '3', '2.5', '200',
-                ...($withBarcode ? [''] : []),
-                ...($withVariants ? ['', '', ''] : []),
-                ...($withUnits ? [''] : []),
-                'Paracetamol 500mg', '012345', '',
-            ], null, 'A6');
+            $example->fromArray($row(['Name' => 'Panadol 500mg Tablets', 'Main Category' => 'Medicines', 'Selling Price' => '3', 'Cost Price' => '2.5', 'Stock Qty' => '200', 'Generic Name' => 'Paracetamol 500mg', 'DRAP Reg No' => '012345']), null, 'A6');
         }
 
         $notes = [
             ['Column', 'Required?', 'Notes'],
             ['Name', 'Required', ''],
             ['Main Category', 'Required', 'Matched by name (case/spacing don\'t matter). A name that doesn\'t exist yet is created.'],
-            ['Sub-Category', 'Required only when Main Category is Accessory', 'Optional for every other Main Category. Created if it doesn\'t exist yet.'],
-            ['Brand', 'Required only when Main Category is Mobile Phone', 'Ignored for every other Main Category. Created if it doesn\'t exist yet.'],
-            ['Model', 'Optional, Mobile Phone only', 'Ignored for every other Main Category.'],
-            ['IMEI/Serial', 'Optional, Mobile Phone only', 'The 15-digit IMEI of each phone (dial *#06# or check the box), one per row. Each IMEI can be used once. Kept as text — do not reformat this column as a number.'],
+            ...($withDevices ? [
+                ['Sub-Category', 'Required only when Main Category is Accessory', 'Optional for every other Main Category. Created if it doesn\'t exist yet.'],
+                ['Brand', 'Required only when Main Category is Mobile Phone', 'Ignored for every other Main Category. Created if it doesn\'t exist yet.'],
+                ['Model', 'Optional, Mobile Phone only', 'Ignored for every other Main Category.'],
+                ['IMEI/Serial', 'Optional, Mobile Phone only', 'The 15-digit IMEI of each phone (dial *#06# or check the box), one per row. Each IMEI can be used once. Kept as text — do not reformat this column as a number.'],
+            ] : [
+                ['Sub-Category', 'Optional', 'Created if it doesn\'t exist yet.'],
+            ]),
             ['Selling Price', 'Required', 'Numbers only ("Rs"/commas are stripped automatically).'],
             ['Cost Price', 'Optional', ''],
             ['Stock Qty', 'Optional', $withUnits ? 'Defaults to 0 if left blank. A whole number for pieces; up to 3 decimals for every other unit.' : 'Whole number. Defaults to 0 if left blank.'],
             ...($withBarcode ? [['Barcode', 'Optional', 'Kept as text. Must be unique in your shop — a barcode already used by another product, or repeated on another row, is an error. Leave blank if the product has none.']] : []),
             ...($withVariants ? [
-                ['Variant Group', 'Optional', 'Rows with the same Variant Group become variants of one product and count as one product on your plan. They must share a Main Category and Sub-Category. Not for Mobile Phone. Name can be left blank: the full name is built as "Cotton Shirt - M / Red", and a row matching an existing full name is skipped.'],
+                ['Variant Group', 'Optional', 'Rows with the same Variant Group become variants of one product and count as one product on your plan. They must share a Main Category and Sub-Category.'.($withDevices ? ' Not for Mobile Phone.' : '').' Name can be left blank: the full name is built as "Cotton Shirt - M / Red", and a row matching an existing full name is skipped.'],
                 ['Option 1, Option 2', 'At least one, when Variant Group is filled in', 'For example a size and a colour.'],
             ] : []),
-            ...($withUnits ? [['Unit', 'Optional', 'piece, kg, litre, metre, yard or gaz. Blank means piece. Mobile phones are always pieces, and every variant in a group has to use the same unit.']] : []),
+            ...($withUnits ? [['Unit', 'Optional', 'piece, kg, litre, metre, yard or gaz. Blank means piece. '.($withDevices ? 'Mobile phones are always pieces, and every' : 'Every').' variant in a group has to use the same unit.']] : []),
             ...($withMedicine ? [
                 ['Generic Name', 'Optional', 'The salt with its strength, e.g. Paracetamol 500mg. Brands with the same generic name show as substitutes on the sales screen.'],
                 ['DRAP Reg No', 'Optional', 'The registration number printed on the pack.'],
@@ -883,7 +867,7 @@ class ProductImportService
             ...($withWholesale ? [['Wholesale Price', 'Optional', 'The trade price business customers pay for one. Blank sells to them at the Selling Price.']] : []),
             ['', '', ''],
             ['Note:', '', 'Images cannot be imported from a spreadsheet — add product photos afterwards from the Products screen.'],
-            ['Note:', '', 'A row whose Name and IMEI/Serial exactly match an existing product is skipped, not overwritten.'],
+            ['Note:', '', $withDevices ? 'A row whose Name and IMEI/Serial exactly match an existing product is skipped, not overwritten.' : 'A row whose Name exactly matches an existing product is skipped, not overwritten.'],
         ];
         $example->fromArray($notes, null, 'A7');
         $example->getStyle('A7:C7')->getFont()->setBold(true);

@@ -1,7 +1,7 @@
 <?php
 
+use App\Enums\TypeModule;
 use App\Livewire\Concerns\Toasts;
-use App\Services\BusinessCategories;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Volt\Component;
 
@@ -14,19 +14,17 @@ new class extends Component
         abort_unless(Auth::user()->is_owner, 403);
     }
 
-    public function toggle(string $module, BusinessCategories $categories): void
+    public function toggle(string $module): void
     {
         abort_unless(Auth::user()->is_owner, 403);
-        abort_unless(array_key_exists($module, BusinessCategories::modules()), 404);
-
         $shop = Auth::user()->shop;
-        $hidden = BusinessCategories::hiddenModules($shop);
-        $nowHidden = ! in_array($module, $hidden, true);
+        $module = TypeModule::tryFrom($module);
+        // Only what its kind of business may switch, or what already holds records (Shop::switchableModules).
+        abort_unless($module !== null && in_array($module, $shop->switchableModules(), true), 404);
 
-        $categories->setHiddenModules($shop, $nowHidden ? [...$hidden, $module] : array_values(array_diff($hidden, [$module])));
+        $shop->setModule($module, $on = ! $shop->showsModule($module));
 
-        $label = BusinessCategories::modules()[$module]['label'];
-        $this->toastSuccess($nowHidden ? "{$label} hidden from your menu." : "{$label} is now in your menu.");
+        $this->toastSuccess($on ? "{$module->label()} is now in your menu." : "{$module->label()} hidden from your menu. Nothing recorded in it is deleted.");
     }
 
     /** A tool this kind of business may switch on for itself (BusinessCategory::optionalSharedTools): enquiries, for a gym or trainer. */
@@ -45,8 +43,7 @@ new class extends Component
         $shop = Auth::user()->shop->fresh();
 
         return [
-            'modules' => BusinessCategories::modules(),
-            'hidden' => BusinessCategories::hiddenModules($shop),
+            'modules' => $shop->switchableModules(),
             'shop' => $shop,
             'offersEnquiries' => in_array(\App\Enums\SharedTool::Enquiries, $shop->optionalSharedTools(), true),
         ];
@@ -59,20 +56,21 @@ new class extends Component
     @endif
 
     <ul class="divide-y divide-line rounded-lg border border-line">
-        @foreach ($modules as $key => $module)
-            @php($blocked = $shop->isScreenDisabled($module['screens'][0]))
-            @php($visible = ! in_array($key, $hidden, true))
-            <li class="flex items-center justify-between gap-4 px-4 py-3" wire:key="module-{{ $key }}">
+        @foreach ($modules as $module)
+            @php($key = $module->value)
+            @php($blocked = $module->shopModule() !== null && $shop->isScreenDisabled($module->shopModule()->mainScreen()))
+            @php($visible = $shop->showsModule($module))
+            <li class="flex items-center justify-between gap-4 px-4 py-3" wire:key="module-{{ $key }}" data-module="{{ $key }}">
                 <div>
-                    <p class="text-sm font-medium text-ink">{{ $module['label'] }}</p>
-                    <p class="text-xs text-ink-faint">{{ $blocked ? 'Turned off for your shop by HisabOKitab — contact support to use it.' : $module['description'] }}</p>
+                    <p class="text-sm font-medium text-ink">{{ $module->label() }}</p>
+                    <p class="text-xs text-ink-faint">{{ $blocked ? 'Turned off for your shop by HisabOKitab — contact support to use it.' : $module->description().($shop->moduleMode($module) === null ? ' Shown because it has records from before.' : '') }}</p>
                 </div>
                 @unless ($blocked)
                     <button
                         type="button"
                         role="switch"
                         aria-checked="{{ $visible ? 'true' : 'false' }}"
-                        aria-label="{{ $visible ? 'Hide' : 'Show' }} {{ $module['label'] }}"
+                        aria-label="{{ $visible ? 'Hide' : 'Show' }} {{ $module->label() }}"
                         wire:click="toggle('{{ $key }}')"
                         @class([
                             'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
@@ -85,6 +83,9 @@ new class extends Component
                 @endunless
             </li>
         @endforeach
+        @if ($modules === [] && ! $offersEnquiries)
+            <li class="px-4 py-6 text-center text-sm text-ink-faint">Your kind of shop has every screen it uses already. Nothing here to switch.</li>
+        @endif
         @if ($offersEnquiries)
             <li class="flex items-center justify-between gap-4 px-4 py-3" wire:key="optional-enquiries" data-optional-tool="enquiries">
                 <div>

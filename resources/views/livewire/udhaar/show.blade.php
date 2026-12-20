@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CancelUdhaarTransaction;
 use App\Actions\CreateUdhaarTransaction;
 use App\Actions\RecordModulePayment;
@@ -72,6 +73,11 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
     {
         $this->customer = $customer;
         $this->transaction_date = now()->toDateString();
+    }
+
+    public function rendering($view): void
+    {
+        $view->title($this->customer->name.' — '.ShopTerm::say('Udhaar History'));
     }
 
     public function with(): array
@@ -485,7 +491,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
     {
         $sections = [
             [
-                'title' => 'Udhaar Ledger',
+                'title' => ShopTerm::say('Udhaar Ledger'),
                 'headers' => ['Date', 'Type', 'Amount', 'Running Balance', 'Note', 'Entered By'],
                 'rows' => $this->ledgerExportRows($forExcel),
                 'columnTypes' => ['date', 'string', 'currency', 'currency', 'string', 'string'],
@@ -509,7 +515,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
     public function exportPdf(TableExportService $exportService): ?StreamedResponse
     {
         return $this->guardExportSize(fn () => $exportService->toPdfSections(
-            $this->customer->name.' — Udhaar History',
+            $this->customer->name.' — '.ShopTerm::say('Udhaar History'),
             Auth::user()->shop,
             'All records',
             $this->exportSections(forExcel: false),
@@ -519,7 +525,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
     public function exportExcel(TableExportService $exportService): ?BinaryFileResponse
     {
         return $this->guardExportSize(fn () => $exportService->toExcelSections(
-            $this->customer->name.' — Udhaar History',
+            $this->customer->name.' — '.ShopTerm::say('Udhaar History'),
             Auth::user()->shop,
             'All records',
             $this->exportSections(forExcel: true),
@@ -529,7 +535,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header back="{{ route('udhaar.index') }}" back-label="Udhaar" :subtitle="$customer->phone">{{ $customer->name }} — Udhaar History</x-ui.page-header>
+        <x-ui.page-header back="{{ route('udhaar.index') }}" :back-label="ShopTerm::Udhaar->here()" :subtitle="$customer->phone">{{ $customer->name }} — {{ ShopTerm::say('Udhaar History') }}</x-ui.page-header>
     </x-slot>
 
     <x-party.tabs type="customer" :party="$customer" active="udhaar" />
@@ -549,7 +555,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
                 :sub="match ($status) { 'due' => 'Due · everything they owe', 'advance' => 'Advance · paid ahead', default => 'Settled' }"
             />
             @if ($dues->isNotEmpty())
-                <x-ui.stat label="Udhaar Loans" value="Rs {{ number_format(abs($loanBalance), 2) }}" :sub="$loanBalance < 0 ? 'Advance, in the table below' : 'In the table below'" />
+                <x-ui.stat :label="ShopTerm::say('Udhaar Loans')" value="Rs {{ number_format(abs($loanBalance), 2) }}" :sub="$loanBalance < 0 ? 'Advance, in the table below' : 'In the table below'" />
                 <x-ui.stat label="Unpaid Sales & Services" value="Rs {{ number_format($otherDue, 2) }}" sub="Listed further down" />
             @endif
         </div>
@@ -567,12 +573,12 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
 
     <livewire:customers.share-and-remind :customer="$customer" :key="'share-'.$customer->id" />
 
-    <h2 class="mb-3 text-base font-bold tracking-tight text-ink">Udhaar loans</h2>
+    <h2 class="mb-3 text-base font-bold tracking-tight text-ink">{{ ShopTerm::say('Udhaar loans') }}</h2>
 
     @if ($rows->isEmpty())
         <x-ui.empty-state
-            title="No udhaar loans yet"
-            :description="$dues->isNotEmpty() ? 'Their balance above comes from the unpaid items further down. Record udhaar given or a repayment to start a loan history.' : 'Record udhaar given or a repayment to start this customer\'s history.'"
+            :title="ShopTerm::say('No udhaar loans yet')"
+            :description="$dues->isNotEmpty() ? ShopTerm::say('Their balance above comes from the unpaid items further down. Record udhaar given or a repayment to start a loan history.') : ShopTerm::say('Record udhaar given or a repayment to start this customer\'s history.')"
         />
     @else
         <x-ui.table stack :headers="['Date', 'Type', 'Amount', 'Running Balance', 'Note', 'Entered By', '']">
@@ -620,7 +626,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
     @if ($dues->isNotEmpty())
         <div class="mt-8">
             <h2 class="text-base font-bold tracking-tight text-ink">Other Amounts Owed</h2>
-            <p class="mb-3 mt-0.5 max-w-3xl text-sm text-ink-faint">Unsettled balances from Sales, Wallet Loads, Balance Loads, Bills, Repairs, NADRA Verifications, and SIM Sales — separate from the Udhaar loan balance above. Each item is its own transaction, settled on its own.</p>
+            <p class="mb-3 mt-0.5 max-w-3xl text-sm text-ink-faint">Unpaid bills and services, separate from {{ ShopTerm::say('the udhaar loan balance above') }}. Each item is its own transaction, settled on its own.</p>
 
             <x-ui.table stack :headers="['Description', 'Source', 'Date', 'Amount Due', '']">
                 @foreach ($dues as $due)
@@ -681,7 +687,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
             <div class="mt-5 space-y-5">
                 <x-ui.field label="Type" name="type" for="type" required>
                     <x-ui.select wire:model="type" id="type">
-                        <option value="given">Udhaar Given</option>
+                        <option value="given">{{ ShopTerm::say('Udhaar Given') }}</option>
                         <option value="repayment">Repayment</option>
                     </x-ui.select>
                 </x-ui.field>
@@ -719,7 +725,7 @@ new #[Layout('layouts.app')] #[Title('Udhaar History')] class extends Component
             <div class="mt-5 space-y-5">
                 <x-ui.field label="Type" name="editType" for="editType" required>
                     <x-ui.select wire:model="editType" id="editType">
-                        <option value="given">Udhaar Given</option>
+                        <option value="given">{{ ShopTerm::say('Udhaar Given') }}</option>
                         <option value="repayment">Repayment</option>
                     </x-ui.select>
                 </x-ui.field>

@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Enums\FeatureKey;
+use App\Enums\ShopScreen;
+use App\Enums\ShopTerm;
 use App\Models\User;
 
 /**
@@ -144,6 +146,7 @@ final class Guide
                 continue;
             }
 
+            $guide = self::inShopWords($guide, $language, $user);
             $guide['sections'] = collect($guide['sections'] ?? [])
                 ->filter(fn (array $section) => self::visibleTo($section, $user))
                 ->map(function (array $section) use ($user) {
@@ -167,6 +170,27 @@ final class Guide
         }
 
         return $languages === [] ? null : ['key' => $key, 'section' => $startSection, 'languages' => $languages];
+    }
+
+    /**
+     * The same words as the screen in this kind of business: "Add Family",
+     * "Receivables". In Roman Urdu "udhaar" is also just the everyday word, so
+     * there only the label (Udhaar) changes.
+     */
+    private static function inShopWords(array $guide, string $language, User $user): array
+    {
+        array_walk_recursive($guide, function (mixed &$value, int|string $key) use ($language, $user) {
+            // Steps are plain strings in a list; ids, features and permissions aren't text.
+            if (! is_string($value) || ! (is_int($key) || in_array($key, ['title', 'summary', 'heading', 'intro', 'label', 'text'], true)) || ShopScreen::tryFrom($value) !== null) {
+                return;
+            }
+
+            $value = $language === 'ur'
+                ? str_replace("\0", 'udhaar', ShopTerm::say(str_replace('udhaar', "\0", $value), $user->shop))
+                : ShopTerm::say($value, $user->shop);
+        });
+
+        return $guide;
     }
 
     private static function visibleTo(array $node, User $user): bool

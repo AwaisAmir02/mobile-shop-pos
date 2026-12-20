@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\CreateProduct;
 use App\Enums\LimitKey;
 use App\Enums\QuantityUnit;
@@ -45,7 +46,8 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     public ?int $editingId = null;
     public bool $editingHasBatches = false;
 
-    public string $type = 'mobile';
+    /** The main category (its slug); set to the shop's default in mount(). */
+    public string $type = '';
     public string $name = '';
     public $image = null;
     public ?string $existingImageUrl = null;
@@ -132,6 +134,7 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     {
         MainCategory::ensureDefaultsExist();
         AccessoryCategoryOption::ensureDefaultsExist();
+        $this->type = MainCategory::defaultSlug(Auth::user()->shop);
 
         // The product detail page links here to edit (products?edit=ID).
         if ($editId = request()->integer('edit')) {
@@ -161,7 +164,7 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     public function updatedType(): void
     {
         if ($this->type === '__create__') {
-            $this->type = $this->typeBeforeCreate !== '' ? $this->typeBeforeCreate : 'mobile';
+            $this->type = $this->typeBeforeCreate !== '' ? $this->typeBeforeCreate : MainCategory::defaultSlug(Auth::user()->shop);
             $this->dispatch('open-modal', name: 'quick-create-main-category');
 
             return;
@@ -218,6 +221,11 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     protected function report(): ProductReport
     {
         return new ProductReport($this->search, $this->typeFilter);
+    }
+
+    public function rendering($view): void
+    {
+        $view->title(ShopTerm::Products->here());
     }
 
     public function with(): array
@@ -1228,7 +1236,7 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
             'brand', 'model', 'imei', 'category', 'barcode', 'generic_name', 'drap_reg_no', 'rx_control', 'variantLabel', 'editingVariantGroupName',
         ]);
 
-        $this->type = 'mobile';
+        $this->type = MainCategory::defaultSlug(Auth::user()->shop);
         $this->stock_quantity = '0';
         $this->formStep = 1;
         $this->withVariants = false;
@@ -1242,7 +1250,7 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     {{-- Title only: the header renders outside this component, so anything with
          wire:click lives below, inside it (see ProductImportModalBoundaryTest). --}}
     <x-slot name="header">
-        <x-ui.page-header>Products</x-ui.page-header>
+        <x-ui.page-header>{{ ShopTerm::Products->here() }}</x-ui.page-header>
     </x-slot>
 
     <x-billing.limit-notice limit="products" />
@@ -1806,7 +1814,7 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
                     </x-ui.field>
 
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <x-ui.field label="Main Category" name="groupType" for="groupType" help="Not available for mobile phones or SIMs">
+                        <x-ui.field label="Main Category" name="groupType" for="groupType" :help="$mainCategories->contains('slug', 'mobile') ? 'Not available for mobile phones or SIMs' : null">
                             <div wire:key="group-type-{{ $groupFormNonce }}">
                                 <x-ui.select wire:model.live="groupType" id="groupType">
                                     <option value="">Select a category</option>

@@ -6,6 +6,7 @@ use App\Actions\CreateBillProvider;
 use App\Actions\CreateServiceCategory;
 use App\Actions\CreateServiceItem;
 use App\Enums\ShopScreen;
+use App\Enums\TypeModule;
 use App\Livewire\Concerns\Toasts;
 use App\Livewire\Concerns\UploadsImages;
 use App\Models\AccessoryCategoryOption;
@@ -199,7 +200,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             $tabs[] = 'services';
         }
 
-        if ((Auth::user()->shop?->usesWhatsApp() || Auth::user()->shop?->social_enabled || Auth::user()->shop?->ads_enabled || Auth::user()->shop?->online_store_enabled || Auth::user()->shop?->couriers_enabled) && Auth::user()->hasAccessTo('settings-integrations')) {
+        if ((Auth::user()->shop?->usesWhatsApp() || Auth::user()->shop?->social_enabled || Auth::user()->shop?->ads_enabled || Auth::user()->shop?->online_store_enabled || Auth::user()->shop?->couriers_enabled || Auth::user()->shop?->usesTool(\App\Enums\OnlineTool::Marketplace)) && Auth::user()->hasAccessTo('settings-integrations')) {
             $tabs[] = 'integrations';
         }
 
@@ -220,8 +221,17 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
         }
 
         if (Auth::user()->is_owner) {
-            $tabs[] = 'modules';
-            $tabs[] = 'returns';
+            $shop = Auth::user()->shop;
+
+            // Only where its kind of business has something to switch (TypeProfile).
+            if ($shop !== null && ($shop->switchableModules() !== [] || $shop->optionalSharedTools() !== [])) {
+                $tabs[] = 'modules';
+            }
+
+            // Goods back: for a shop that sells any.
+            if ($shop?->keepsStock()) {
+                $tabs[] = 'returns';
+            }
 
             // Round B: only a shop with branches has anything to switch (or one already switched on, to switch off).
             if (Auth::user()->shop !== null && (BranchContext::current()->hasMultipleBranches(Auth::user()->shop_id) || Auth::user()->shop->branch_stock_enabled)) {
@@ -229,7 +239,6 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             }
 
             // A food or school shop sets its tax with its food bills and fee vouchers instead.
-            $shop = Auth::user()->shop;
             if ($shop !== null && ! $shop->isFood() && ! $shop->isEducation()) {
                 $tabs[] = 'sales-tax';
             }
@@ -312,6 +321,8 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                 ? Role::query()->withCount('users')->orderBy('name')->get()
                 : collect(),
             'screens' => ShopScreen::cases(),
+            'sellsDevices' => (bool) Auth::user()->shop?->sellsDevices(),
+            'loadsWallets' => (bool) Auth::user()->shop?->showsModule(TypeModule::WalletLoads),
             'groupedScreens' => ShopScreen::grouped(Auth::user()->shop),
         ];
     }
@@ -370,7 +381,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
 
         $category = MainCategory::findOrFail($id);
 
-        if ($category->is_builtin) {
+        if ($category->is_builtin && Auth::user()->shop->sellsDevices()) {
             $this->toastError("\"{$category->name}\" is a built-in category and cannot be deleted.");
 
             return;
@@ -1208,7 +1219,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
 
     @if ($tab === 'accessory-categories')
         <div class="space-y-6">
-            <x-ui.card title="Main Categories" description="The top-level categories a Product can be. Mobile Phone and Accessory are built in; add your own for anything else your shop sells.">
+            <x-ui.card title="Main Categories" :description="$sellsDevices ? 'The top-level categories a Product can be. Mobile Phone and Accessory are built in; add your own for anything else your shop sells.' : 'What your products are sorted into, on the product list and in reports.'">
                 <x-slot name="actions">
                     <x-ui.button size="sm" wire:click="openMainCategoryCreate">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -1235,7 +1246,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                                     <x-ui.button size="sm" variant="ghost" wire:click="openMainCategoryEdit({{ $category->id }})">
                                         Edit
                                     </x-ui.button>
-                                    @unless ($category->is_builtin)
+                                    @unless ($category->is_builtin && $sellsDevices)
                                         <x-ui.button
                                             size="sm"
                                             variant="danger-ghost"
@@ -1266,7 +1277,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                 @if ($accessoryCategories->isEmpty())
                     <x-ui.empty-state
                         title="No sub-categories yet"
-                        description="Add Case / Cover, Charger, Cable, or any other sub-category your shop uses."
+                        :description="$sellsDevices ? 'Add Case / Cover, Charger, Cable, or any other sub-category your shop uses.' : 'Split a main category further, if you need to.'"
                     >
                         <x-slot name="action">
                             <x-ui.button wire:click="openAccessoryCategoryCreate">Add Sub-Category</x-ui.button>
@@ -1404,7 +1415,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             @endif
         </x-ui.card>
     @elseif ($tab === 'shop-accounts')
-        <x-ui.card title="Shop Accounts" description="Manage the shop's own wallet/bank accounts used to send Wallet Loads, and see how much has moved through each.">
+        <x-ui.card title="Shop Accounts" :description="$loadsWallets ? 'Manage the shop\'s own wallet/bank accounts used to send Wallet Loads, and see how much has moved through each.' : 'The bank, JazzCash and Easypaisa accounts your shop takes and pays money with.'">
             <x-slot name="actions">
                 <x-ui.button size="sm" wire:click="openShopAccountCreate">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -1417,7 +1428,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             @if ($shopAccounts->isEmpty())
                 <x-ui.empty-state
                     title="No shop accounts yet"
-                    description="Add the shop's own JazzCash, Easypaisa, or bank account used to send Wallet Loads."
+                    :description="$loadsWallets ? 'Add the shop\'s own JazzCash, Easypaisa, or bank account used to send Wallet Loads.' : 'Add the JazzCash, Easypaisa or bank accounts you take payments into.'"
                 >
                     <x-slot name="action">
                         <x-ui.button wire:click="openShopAccountCreate">Add Account</x-ui.button>
@@ -1607,7 +1618,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                 @endif
             </x-ui.card>
 
-            <x-ui.card title="Service Items" description="Manage the sellable items under each category (e.g. Screen Protector Install under Installations).">
+            <x-ui.card title="Service Items" description="Manage the sellable items under each category{{ $sellsDevices ? ' (e.g. Screen Protector Install under Installations)' : '' }}.">
                 <x-slot name="actions">
                     <x-ui.button size="sm" wire:click="openServiceItemCreate">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -1659,29 +1670,39 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             <x-ui.card title="Commission Percentages" description="Set a default % for each service. When staff enter an amount, this auto-suggests the service fee — they can still edit it freely before saving.">
                 <form wire:submit="saveCommissionPercentages" class="space-y-5">
                     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        @if (auth()->user()->shop->showsModule(TypeModule::SimSales))
                         <x-ui.field label="SIM Sale %" name="simSaleCommissionPercent" for="simSaleCommissionPercent" help="Leave blank for no auto-suggestion">
                             <x-ui.input wire:model="simSaleCommissionPercent" id="simSaleCommissionPercent" type="number" min="0" max="100" step="0.01" />
                         </x-ui.field>
+                        @endif
 
+                        @if (auth()->user()->shop->showsModule(TypeModule::BalanceLoads))
                         <x-ui.field label="Balance Load %" name="balanceLoadCommissionPercent" for="balanceLoadCommissionPercent" help="Leave blank for no auto-suggestion">
                             <x-ui.input wire:model="balanceLoadCommissionPercent" id="balanceLoadCommissionPercent" type="number" min="0" max="100" step="0.01" />
                         </x-ui.field>
+                        @endif
 
+                        @if (auth()->user()->shop->showsModule(TypeModule::WalletLoads))
                         <x-ui.field label="Wallet Load %" name="walletLoadCommissionPercent" for="walletLoadCommissionPercent" help="Leave blank for no auto-suggestion">
                             <x-ui.input wire:model="walletLoadCommissionPercent" id="walletLoadCommissionPercent" type="number" min="0" max="100" step="0.01" />
                         </x-ui.field>
+                        @endif
 
+                        @if (auth()->user()->shop->showsModule(TypeModule::Bills))
                         <x-ui.field label="Bills %" name="billsCommissionPercent" for="billsCommissionPercent" help="Leave blank for no auto-suggestion">
                             <x-ui.input wire:model="billsCommissionPercent" id="billsCommissionPercent" type="number" min="0" max="100" step="0.01" />
                         </x-ui.field>
+                        @endif
 
+                        @if (auth()->user()->shop->showsModule(TypeModule::Nadra))
                         <x-ui.field label="NADRA Verification %" name="nadraVerificationCommissionPercent" for="nadraVerificationCommissionPercent" help="Leave blank for no auto-suggestion">
                             <x-ui.input wire:model="nadraVerificationCommissionPercent" id="nadraVerificationCommissionPercent" type="number" min="0" max="100" step="0.01" />
                         </x-ui.field>
+                        @endif
                     </div>
 
                     <p class="text-sm text-ink-faint">
-                        Udhaar isn't listed here — it's a customer loan, not a paid service, so it has no commission.
+                        {{ \App\Enums\ShopTerm::Udhaar->here() }} isn't listed here — it's a customer loan, not a paid service, so it has no commission.
                     </p>
 
                     <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="saveCommissionPercentages">
@@ -1786,9 +1807,9 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                             <x-ui.table-cell primary class="font-medium text-ink">{{ $role->name }}</x-ui.table-cell>
                             <x-ui.table-cell label="Screen Access">
                                 <div class="flex flex-wrap gap-1.5">
-                                    @foreach (ShopScreen::cases() as $screen)
+                                    @foreach (\Illuminate\Support\Arr::flatten($groupedScreens) as $screen)
                                         @if ($role->hasAccess($screen))
-                                            <x-ui.badge variant="brand">{{ $screen->label() }}</x-ui.badge>
+                                            <x-ui.badge variant="brand">{{ $screen->labelFor(auth()->user()->shop) }}</x-ui.badge>
                                         @endif
                                     @endforeach
                                     @if (empty($role->permissions))
@@ -1863,7 +1884,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                     </x-ui.field>
 
                     <x-ui.field label="Sub-Category Name" name="accessoryCategoryName" for="accessoryCategoryName">
-                        <x-ui.input wire:model="accessoryCategoryName" id="accessoryCategoryName" placeholder="e.g. Charger" />
+                        <x-ui.input wire:model="accessoryCategoryName" id="accessoryCategoryName" :placeholder="$sellsDevices ? 'e.g. Charger' : 'e.g. Small size'" />
                     </x-ui.field>
                 </div>
 
@@ -2139,7 +2160,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                                 <h4 class="mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-faint">{{ $groupLabel }}</h4>
                                 <div class="grid grid-cols-2 gap-3">
                                     @foreach ($groupScreens as $screen)
-                                        <x-ui.checkbox wire:model="rolePermissions" value="{{ $screen->value }}" :label="$screen->label()" />
+                                        <x-ui.checkbox wire:model="rolePermissions" value="{{ $screen->value }}" :label="$screen->labelFor(auth()->user()->shop)" />
                                     @endforeach
                                 </div>
                             </div>

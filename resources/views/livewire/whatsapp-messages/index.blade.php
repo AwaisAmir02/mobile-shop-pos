@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Enums\Integration;
 use App\Enums\NotificationType;
 use App\Livewire\Concerns\Toasts;
@@ -104,6 +105,7 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
     {
         $notifications = app(CustomerNotifications::class);
         $data = [
+            'tellsRepairs' => (bool) Auth::user()->shop?->showsModule(\App\Enums\TypeModule::Repairs),
             'connected' => CustomerMessenger::whatsappConnection(Auth::user()->shop_id) !== null,
             'hasHistory' => CustomerNotification::query()->exists(),
         ];
@@ -164,9 +166,9 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
         :connected="$connected"
         :history="$hasHistory"
         title="Message customers on WhatsApp"
-        description="Send payment reminders that list what each customer owes, tell customers their repair is ready, and keep a record of every message sent. All of it goes out from your own WhatsApp Business number."
-        :points="['Payment reminders with every item and amount spelled out', 'A ready-for-pickup message in one tap', 'A log of every message and whether it was delivered']"
-        :tabs="['Payment reminders', 'Repairs ready', 'Sent messages']"
+        :description="($tellsRepairs ? 'Send payment reminders that list what each customer owes, tell customers their repair is ready, and keep a record of every message sent.' : 'Send payment reminders that list what each customer owes, and keep a record of every message sent.').' All of it goes out from your own WhatsApp Business number.'"
+        :points="[...['Payment reminders with every item and amount spelled out'], ...($tellsRepairs ? ['A ready-for-pickup message in one tap'] : []), 'A log of every message and whether it was delivered']"
+        :tabs="$tellsRepairs ? ['Payment reminders', 'Repairs ready', 'Sent messages'] : ['Payment reminders', 'Sent messages']"
         :headers="['Customer', 'Phone', 'Balance', 'Last reminder', 'Status']"
         :rows="[
             ['Imran Qureshi', '+92 300 1234567', 'Rs 12,450.00', '3 days ago', ['badge' => 'Sent', 'variant' => 'success']],
@@ -191,7 +193,7 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
 @endif
 
     <div class="mb-4 flex gap-1 overflow-x-auto border-b border-line">
-        @foreach (['reminders' => 'Payment reminders', 'repairs' => 'Repairs ready', 'log' => 'Sent messages'] as $key => $label)
+        @foreach (array_filter(['reminders' => 'Payment reminders', 'repairs' => $tellsRepairs ? 'Repairs ready' : null, 'log' => 'Sent messages']) as $key => $label)
             <button type="button" wire:click="setTab('{{ $key }}')" @class([
                 'whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition',
                 'border-primary text-link' => $tab === $key,
@@ -201,7 +203,7 @@ new #[Layout('layouts.app')] #[Title('Customer Messages')] class extends Compone
     </div>
 
     @if ($tab === 'reminders')
-        <p class="mb-3 text-sm text-ink-faint">Customers with an outstanding balance (same total as the Udhaar screen). The reminder lists every item separately so the customer knows exactly what each amount is for. One reminder per customer every {{ CustomerNotifications::REMINDER_COOLDOWN_HOURS / 24 }} days.</p>
+        <p class="mb-3 text-sm text-ink-faint">Customers with an outstanding balance (same total as the {{ ShopTerm::Udhaar->here() }} screen). The reminder lists every item separately so the customer knows exactly what each amount is for. One reminder per customer every {{ CustomerNotifications::REMINDER_COOLDOWN_HOURS / 24 }} days.</p>
 
         @if ($reminderRows->isEmpty())
             <x-ui.empty-state title="No outstanding balances" description="Nobody owes the shop anything right now." />

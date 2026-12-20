@@ -9,7 +9,6 @@ use App\Models\MainCategory;
 use App\Models\Scopes\ShopScope;
 use App\Models\Shop;
 use App\Models\User;
-use App\Services\BusinessCategories;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
@@ -137,8 +136,8 @@ class BusinessGroupPickerTest extends TestCase
                 $names = MainCategory::withoutGlobalScope(ShopScope::class)->where('shop_id', $shop->id)->orderBy('id')->pluck('name')->all();
 
                 $this->assertSame($category, $shop->business_category);
-                $this->assertSame($category === BusinessCategory::MobileElectronics ? [] : array_keys(BusinessCategories::modules()), BusinessCategories::hiddenModules($shop), $category->value);
-                $this->assertSame($category->starterCategories(), array_values(array_diff($names, ['Mobile Phone', 'Accessory'])), $category->value);
+                $this->assertNull($shop->hidden_screens, $category->value);
+                $this->assertSame($category->starterCategories(), $names, $category->value);
             }
         }
 

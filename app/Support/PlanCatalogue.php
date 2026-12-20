@@ -13,6 +13,7 @@ use App\Enums\OnlineTool;
 use App\Enums\ServiceTradeTool;
 use App\Enums\SharedTool;
 use App\Enums\ShopModule;
+use App\Enums\TypeModule;
 use App\Enums\WholesaleTool;
 
 /**
@@ -158,13 +159,14 @@ final class PlanCatalogue
             return [];
         }
 
-        // Every shop can switch these on in Settings › Modules; buybacks only phone and electronics shops (ShopModule::devicesOnly).
-        return array_map(fn (ShopModule $module) => new PlanRow(
-            self::moduleKey($module),
-            self::moduleLabel($module),
-            $module,
-            $module->devicesOnly() ? [BusinessCategory::MobileElectronics] : [],
-        ), self::RETAIL_MODULES);
+        $types = $group->signupCases();
+
+        // Labelled with the sub-types that can have each one (TypeProfile).
+        return array_map(function (ShopModule $module) use ($types) {
+            $have = array_values(array_filter($types, fn (BusinessCategory $type) => TypeProfile::for($type)->mode(TypeModule::forScreen($module->mainScreen())) !== null));
+
+            return new PlanRow(self::moduleKey($module), self::moduleLabel($module), $module, count($have) === count($types) ? [] : $have);
+        }, self::RETAIL_MODULES);
     }
 
     /** Every tool $type can have: always, or by switching it on (Shop::usesTool's lists). @return list<object> */

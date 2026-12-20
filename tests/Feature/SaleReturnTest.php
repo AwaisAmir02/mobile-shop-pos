@@ -54,6 +54,8 @@ class SaleReturnTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Midday: from 12 to 5 am in Pakistan the shop's date is a day ahead of now(), which is UTC.
+        $this->travelTo(now()->setTime(7, 0));
 
         $this->shop = Shop::create(['name' => 'Libas', 'business_category' => 'clothing']);
         $this->owner = User::factory()->create(['shop_id' => $this->shop->id, 'is_owner' => true]);

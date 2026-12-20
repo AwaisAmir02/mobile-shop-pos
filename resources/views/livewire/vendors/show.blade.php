@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Enums\WholesaleTool;
 use App\Models\Vendor;
 use App\Support\BranchContext;
@@ -42,7 +43,7 @@ new #[Layout('layouts.app')] #[Title('Vendor Profile')] class extends Component
     {
         abort_unless($this->canManageCredit(), 403);
         $taken = \App\Actions\VendorCredits::applyToStock(\App\Models\VendorCredit::where('vendor_id', $this->vendor->id)->findOrFail($id), Auth::id());
-        $taken > 0 ? $this->toastSuccess('Rs '.number_format($taken, 2).' taken off what you owe them.') : $this->toastError('Nothing is owed to this vendor right now.');
+        $taken > 0 ? $this->toastSuccess('Rs '.number_format($taken, 2).' taken off what you owe them.') : $this->toastError(ShopTerm::say('Nothing is owed to this vendor right now.'));
     }
 
     public function openRefund(int $id): void
@@ -67,6 +68,11 @@ new #[Layout('layouts.app')] #[Title('Vendor Profile')] class extends Component
         $this->toastSuccess('Money back recorded.');
     }
 
+    public function rendering($view): void
+    {
+        $view->title($this->vendor->name);
+    }
+
     public function with(): array
     {
         $this->vendor->load('stockIns.product');
@@ -89,7 +95,7 @@ new #[Layout('layouts.app')] #[Title('Vendor Profile')] class extends Component
     <x-slot name="header">
         <x-ui.page-header
             back="{{ route('vendors.index') }}"
-            back-label="Vendors"
+            :back-label="ShopTerm::Vendors->here()"
             :subtitle="collect([$vendor->company_name, $vendor->phone])->filter()->implode(' · ') ?: null"
         >{{ $vendor->name }}</x-ui.page-header>
     </x-slot>
@@ -97,7 +103,7 @@ new #[Layout('layouts.app')] #[Title('Vendor Profile')] class extends Component
     <x-party.tabs type="vendor" :party="$vendor" active="profile" />
 
     <x-ui.stat-row>
-        <x-ui.stat label="Total Owed to Vendor" value="Rs {{ number_format($totalOwed, 2) }}" />
+        <x-ui.stat :label="ShopTerm::say('Total Owed to Vendor')" value="Rs {{ number_format($totalOwed, 2) }}" />
         <x-ui.stat label="Total Purchase Cost" value="Rs {{ number_format($totalCost, 2) }}" />
         <x-ui.stat label="Stock Entries" :value="number_format($stockIns->count())" />
         <x-ui.stat label="Total Units Purchased" :value="number_format($totalUnits)" />
@@ -174,7 +180,7 @@ new #[Layout('layouts.app')] #[Title('Vendor Profile')] class extends Component
     <div class="mb-3 flex flex-wrap items-end justify-between gap-3">
         <div>
             <h2 class="text-base font-bold tracking-tight text-ink">Stock Entries</h2>
-            <p class="text-sm text-ink-faint">Every stock-in entry recorded from this vendor.</p>
+            <p class="text-sm text-ink-faint">{{ ShopTerm::say('Every stock-in entry recorded from this vendor.') }}</p>
         </div>
         @if (auth()->user()->hasAccessTo('stock-ins'))
             <x-ui.button href="{{ route('stock-ins.history', ['vendorFilter' => $vendor->id]) }}" wire:navigate variant="secondary" size="sm">
@@ -186,7 +192,7 @@ new #[Layout('layouts.app')] #[Title('Vendor Profile')] class extends Component
     @if ($stockIns->isEmpty())
         <x-ui.empty-state
             title="No stock entries yet"
-            description="Stock logged from this vendor on the Stock In screen will show up here."
+            :description="ShopTerm::say('Stock logged from this vendor on the Stock In screen will show up here.')"
         />
     @else
         <x-ui.table stack :headers="['Product', 'Date', 'Quantity', 'Cost', 'Payment', 'Owed', 'Note']">

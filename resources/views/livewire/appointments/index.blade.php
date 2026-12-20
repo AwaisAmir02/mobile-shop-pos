@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\Appointments;
 use App\Actions\CustomerDeposits;
 use App\Enums\AppointmentStatus;
@@ -158,6 +159,11 @@ new #[Layout('layouts.app')] #[Title('Appointments')] class extends Component
         $this->toastSuccess('Deposit received.');
     }
 
+    public function rendering($view): void
+    {
+        $view->title(ShopTerm::Appointments->here());
+    }
+
     public function with(): array
     {
         $day = Carbon::parse($this->date);
@@ -188,7 +194,7 @@ new #[Layout('layouts.app')] #[Title('Appointments')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header subtitle="Bookings by staff member, and the walk-in queue">Appointments</x-ui.page-header>
+        <x-ui.page-header :subtitle="auth()->user()->shop?->usesTool(\App\Enums\ServiceTradeTool::WalkIns) ? 'Bookings by staff member, and the walk-in queue' : 'Bookings by staff member'">{{ ShopTerm::Appointments->here() }}</x-ui.page-header>
     </x-slot>
 
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\ConsumeStockFifo;
 use App\Actions\Promotions;
 use App\Models\Promotion;
@@ -497,7 +498,7 @@ new #[Layout('layouts.app')] #[Title('Edit Sale')] class extends Component
                         <x-ui.input wire:model.live.debounce.300ms="invoiceDiscount" id="invoiceDiscount" type="number" min="0" step="0.01" />
                     </x-ui.field>
 
-                    <x-ui.field label="Customer" name="customerId" for="customerId" :help="$this->alreadyPaid() < $this->total() ? 'Required — this sale still has a due balance' : 'Optional — leave blank for a walk-in sale'">
+                    <x-ui.field :label="ShopTerm::Customer->here()" name="customerId" for="customerId" :help="$this->alreadyPaid() < $this->total() ? 'Required — this sale still has a due balance' : 'Optional — leave blank for a walk-in sale'">
                         <x-ui.select wire:model.live="customerId" id="customerId">
                             <option value="">Walk-in (no customer)</option>
                             <option value="__create__">+ New Customer</option>

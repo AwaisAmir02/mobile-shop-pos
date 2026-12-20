@@ -35,7 +35,6 @@ class PackLevelsTest extends TestCase
         $this->owner = User::factory()->create(['shop_id' => $this->shop->id, 'is_owner' => true]);
         $this->actingAs($this->owner);
         MainCategory::ensureDefaultsExist($this->shop->id);
-        MainCategory::create(['shop_id' => $this->shop->id, 'name' => 'Medicines', 'slug' => 'medicines']);
     }
 
     /** Panadol: tablets at Rs 3, a strip of 10 at Rs 28, a box of 3 strips at Rs 80. */

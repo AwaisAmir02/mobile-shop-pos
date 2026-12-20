@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\DarazImports;
+use App\Enums\Integration;
 use App\Livewire\Concerns\PicksPaymentMethod;
 use App\Livewire\Concerns\Toasts;
 use App\Models\MarketplaceImport;
@@ -14,7 +15,8 @@ use Livewire\WithFileUploads;
 /**
  * Daraz by file (O6, App\Actions\DarazImports): the Seller Center order export
  * brings orders in and moves their parcels on; the payout statement becomes one
- * courier payout. Routed behind shop.tool:marketplace.
+ * courier payout. Routed behind shop.tool:marketplace, and waiting on Daraz
+ * being connected in Settings › Integrations (App\Enums\Integration::Daraz).
  */
 new #[Layout('layouts.app')] #[Title('Daraz')] class extends Component
 {
@@ -41,8 +43,15 @@ new #[Layout('layouts.app')] #[Title('Daraz')] class extends Component
         $this->settlementDate = BatchExpiry::today();
     }
 
+    /** A page left open after a disconnect: files are refused, as the action refuses them. */
+    protected function requireDaraz(): void
+    {
+        abort_unless(Integration::Daraz->isConnected(Auth::user()->shop), 403);
+    }
+
     public function importOrders(): void
     {
+        $this->requireDaraz();
         $this->validate(['ordersFile' => ['required', 'file', 'max:10240']], [], ['ordersFile' => 'orders file']);
 
         $import = DarazImports::importOrders(Auth::user()->shop, $this->ordersFile->getRealPath(), $this->ordersFile->getClientOriginalName(), $this->ordersFile->getClientOriginalExtension(), Auth::id());
@@ -55,6 +64,7 @@ new #[Layout('layouts.app')] #[Title('Daraz')] class extends Component
 
     public function readStatement(): void
     {
+        $this->requireDaraz();
         $this->validate(['statementFile' => ['required', 'file', 'max:10240']], [], ['statementFile' => 'statement file']);
 
         $this->preview = DarazImports::previewStatement(Auth::user()->shop, $this->statementFile->getRealPath(), $this->statementFile->getClientOriginalExtension());
@@ -64,6 +74,7 @@ new #[Layout('layouts.app')] #[Title('Daraz')] class extends Component
 
     public function recordStatement(): void
     {
+        $this->requireDaraz();
         abort_if($this->preview === null, 422);
         $this->validate(['settlementDate' => ['required', 'date', 'before_or_equal:today'], 'reference' => ['nullable', 'string', 'max:60']]);
         [$method, $accountId] = $this->chosenPaymentMethod();
@@ -79,8 +90,9 @@ new #[Layout('layouts.app')] #[Title('Daraz')] class extends Component
 
     public function matchSku(string $sku): void
     {
+        $this->requireDaraz();
         $product = \App\Models\Product::whereNull('archived_at')->findOrFail((int) ($this->matchTo[$sku] ?? 0));
-        $sold = DarazImports::matchSku(DarazImports::connection(Auth::user()->shop), $sku, $product, Auth::id());
+        $sold = DarazImports::matchSku(DarazImports::existing(Auth::user()->shop), $sku, $product, Auth::id());
         unset($this->matchTo[$sku]);
 
         $this->toastSuccess($sku.' matched to '.$product->name.($sold > 0 ? '. '.$sold.' waiting '.\Illuminate\Support\Str::plural('order', $sold).' sold.' : '.'));
@@ -93,10 +105,15 @@ new #[Layout('layouts.app')] #[Title('Daraz')] class extends Component
 
     public function with(): array
     {
+        $shop = Auth::user()->shop;
+        $connection = DarazImports::existing($shop);
+
         return [
+            'connected' => $connected = $connection?->connected_at !== null,
+            'hasHistory' => ! $connected && DarazImports::hasHistory($shop),
             'imports' => MarketplaceImport::query()->latest('id')->limit(20)->get(),
             'paymentAccounts' => $this->paymentAccounts(),
-            'unmatched' => DarazImports::unmatched(DarazImports::connection(Auth::user()->shop)),
+            'unmatched' => $connected ? DarazImports::unmatched($connection) : [],
             'products' => \App\Models\Product::whereNull('archived_at')->orderBy('name')->get(['id', 'name']),
         ];
     }
@@ -107,6 +124,22 @@ new #[Layout('layouts.app')] #[Title('Daraz')] class extends Component
         <x-ui.page-header subtitle="Bring in Daraz orders and payouts from Seller Center files">Daraz</x-ui.page-header>
     </x-slot>
 
+    <x-ui.connect-first
+        :integration="Integration::Daraz"
+        :connected="$connected"
+        :history="$hasHistory"
+        title="Bring in your Daraz orders and payouts"
+        description="Upload the order and payout files Daraz Seller Center gives you. Orders become sales and leave your stock, and each payout is recorded with what Daraz kept."
+        :points="['Orders matched to your products by Seller SKU', 'What Daraz still owes you, order by order', 'Commission, fees and tax taken out of each payout']"
+        :headers="['File', 'Kind', 'What it did', 'When']"
+        :rows="[
+            ['orders-today.xlsx', 'Orders', '14 new · 14 sold', 'Today, 10:20 AM'],
+            ['statement-week-46.xlsx', 'Statement', 'Rs 48,310.00 paid', 'Yesterday, 4:05 PM'],
+            ['orders-monday.xlsx', 'Orders', '9 new · 8 sold', 'Mon, 11:42 AM'],
+            ['statement-week-45.xlsx', 'Statement', 'Rs 39,775.00 paid', 'Last week'],
+        ]"
+    >
+    @if ($connected)
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <x-ui.card title="Orders" description="In Seller Center: Orders › Manage Orders, export. Upload the file as it comes. Orders whose Seller SKU matches a product's barcode here are sold at once; the rest wait below until you match them.">
             <form wire:submit="importOrders" class="space-y-3" data-daraz-orders>
@@ -126,6 +159,8 @@ new #[Layout('layouts.app')] #[Title('Daraz')] class extends Component
             </form>
         </x-ui.card>
     </div>
+
+    @endif
 
     @if ($unmatched !== [])
         <x-ui.card class="mt-6" title="Seller SKUs to match" description="These Daraz orders are waiting: their Seller SKU isn't a barcode here. Pick the product once; later files match it by themselves." data-daraz-unmatched>
@@ -228,6 +263,7 @@ new #[Layout('layouts.app')] #[Title('Daraz')] class extends Component
             @endforeach
         </x-ui.table>
     @endif
+    </x-ui.connect-first>
 
     <livewire:shop-accounts.quick-create />
 </div>

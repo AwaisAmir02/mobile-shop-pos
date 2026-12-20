@@ -5,6 +5,7 @@ use App\Enums\FeatureKey;
 use App\Enums\LimitKey;
 use App\Enums\PlanType;
 use App\Enums\ShopModule;
+use App\Enums\TypeModule;
 use App\Enums\SubscriptionStatus;
 use App\Livewire\Concerns\ManagesShopStatus;
 use App\Livewire\Concerns\Toasts;
@@ -16,6 +17,7 @@ use App\Services\Billing\BillingCycle;
 use App\Services\Billing\Entitlements;
 use App\Services\Billing\PlanMoveService;
 use App\Services\BusinessCategories;
+use App\Services\LeftoverCategories;
 use App\Services\ShopReportService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Hash;
@@ -132,6 +134,8 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             'businessCategory' => ['nullable', Rule::enum(BusinessCategory::class)],
         ]);
 
+        $previousType = $this->shop->business_category?->value;
+
         $this->shop->update([
             'name' => $this->name,
             'phone' => $this->phone !== '' ? $this->phone : null,
@@ -141,8 +145,17 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             'business_addons' => ($addons = BusinessCategory::tryFrom($this->businessCategory)?->cleanAddons($this->businessAddons) ?? []) !== [] ? $addons : null,
         ]);
 
-        // Pricing redesign D7: a new kind of business never changes the plan; it's flagged for the move tool.
         $this->shop->refresh();
+
+        // Its screens, roles and words follow the new type by themselves (TypeProfile). Its starter records are
+        // added here, and a mobile shop's unused categories go; anything in use stays.
+        if ($this->shop->business_category?->value !== $previousType) {
+            app(BusinessCategories::class)->applyDefaults($this->shop);
+            app(LeftoverCategories::class)->tidy($this->shop);
+            $this->shop->refresh();
+        }
+
+        // Pricing redesign D7: a new kind of business never changes the plan; it's flagged for the move tool.
         $this->toastSuccess($this->shop->planFitsBusiness()
             ? 'Shop information updated.'
             : 'Shop information updated. Its plan, '.$this->shop->plan->adminName().', is sold to another kind of business. Nothing about its billing changed; see Subscription & Billing to move it.');
@@ -306,12 +319,17 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
     /** Whether the features this module depends on let anyone reach it; its own switch is moduleOn(). */
     public function moduleAvailable(ShopModule $module): bool
     {
-        if ($module->devicesOnly() && ! $this->shop->sellsDevices()) {
+        if (! $module->offeredTo($this->shop)) {
             return false;
         }
 
         if ($this->planBlocks($module)) {
             return false;
+        }
+
+        // An online seller always has Daraz to connect there.
+        if ($module === ShopModule::SettingsIntegrations && $this->shop->usesTool(\App\Enums\OnlineTool::Marketplace)) {
+            return true;
         }
 
         $needs = $module->needsAnyOf();
@@ -378,9 +396,10 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
         }
 
         $categories->applyDefaults($this->shop);
+        $kept = app(LeftoverCategories::class)->tidy($this->shop)['kept'];
         $this->shop->refresh();
 
-        $this->toastSuccess('Defaults for '.$this->shop->business_category->label().' applied.');
+        $this->toastSuccess('Starter records for '.$this->shop->business_category->label().' added.'.($kept === [] ? '' : ' Still in use, so kept: '.implode(', ', array_keys($kept)).'.'));
     }
 
     protected function setFeature(FeatureKey $feature, bool $value): void
@@ -518,7 +537,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
             'moveComparison' => $movePlan ? $moves->comparison($this->shop, $movePlan) : null,
             'moveRefusal' => $movePlan ? $moves->refusal($this->shop, $movePlan) : null,
             'recentMoves' => PlanMove::where('shop_id', $this->shop->id)->with('movedBy')->latest('id')->limit(5)->get(),
-            'hiddenModules' => BusinessCategories::hiddenModules($this->shop),
+            'hiddenModules' => array_values(array_filter($this->shop->switchableModules(), fn (TypeModule $module) => ! $this->shop->showsModule($module))),
             'planLimits' => $this->shop->plan?->limits ?? [],
             'limitsInUse' => collect(LimitKey::cases())->mapWithKeys(fn (LimitKey $key) => [$key->value => app(Entitlements::class)->limitInUse($this->shop, $key)])->all(),
             'meters' => app(Entitlements::class)->meters($this->shop, fresh: true),
@@ -618,9 +637,9 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                                     <x-ui.input wire:model="address" id="address" />
                                 </x-ui.field>
 
-                                <x-ui.field label="Business category" name="businessCategory" for="businessCategory" class="sm:col-span-2" help="Saving a new category does not change anything by itself, its plan included — use “Apply category defaults” below.">
+                                <x-ui.field label="Business category" name="businessCategory" for="businessCategory" class="sm:col-span-2" help="Its menu, roles and wording follow at once, and its starter categories are added. A screen or category with records in it stays. Its plan doesn’t change.">
                                     <x-ui.select wire:model="businessCategory" id="businessCategory">
-                                        <option value="">Not set — every module visible</option>
+                                        <option value="">Not set — treated as a mobile shop</option>
                                         @foreach (BusinessCategory::cases() as $option)
                                             <option value="{{ $option->value }}">{{ $option->label() }}</option>
                                         @endforeach
@@ -640,11 +659,11 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
 
                             <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-sunken px-3 py-2 text-xs text-ink-muted">
                                 <span>
-                                    Hidden by category / owner:
-                                    <span class="font-medium text-ink">{{ $hiddenModules === [] ? 'nothing' : collect($hiddenModules)->map(fn ($key) => \App\Services\BusinessCategories::modules()[$key]['label'])->implode(', ') }}</span>
+                                    Switched off by the owner:
+                                    <span class="font-medium text-ink">{{ $hiddenModules === [] ? 'nothing' : collect($hiddenModules)->map->label()->implode(', ') }}</span>
                                 </span>
                                 @if ($shop->business_category)
-                                    <button type="button" wire:click="applyCategoryDefaults" wire:confirm="Apply the {{ $shop->business_category->label() }} defaults? Module visibility is reset to that category's defaults and any missing starter product categories are added. Nothing is deleted." class="font-semibold text-link hover:underline">Apply category defaults</button>
+                                    <button type="button" wire:click="applyCategoryDefaults" wire:confirm="Add the {{ $shop->business_category->label() }} starter records this shop is missing (product categories and the like)? A mobile shop's categories go if nothing uses them. Nothing else is deleted." class="font-semibold text-link hover:underline">Add missing starter records</button>
                                 @endif
                             </div>
 

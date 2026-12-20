@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Concerns\Toasts;
+use App\Models\MainCategory;
 use App\Services\ProductImportService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -221,7 +222,16 @@ new class extends Component
     {
         $this->guard();
 
-        return app(ProductImportService::class)->templateResponse(Auth::user()->canUseBarcodes(), (bool) Auth::user()->shop?->variants_enabled, (bool) Auth::user()->shop?->measured_units_enabled, (bool) Auth::user()->shop?->business_category?->usesMedicineFields(), (bool) Auth::user()->shop?->isWholesale());
+        return app(ProductImportService::class)->templateResponse(Auth::user()->canUseBarcodes(), (bool) Auth::user()->shop?->variants_enabled, (bool) Auth::user()->shop?->measured_units_enabled, (bool) Auth::user()->shop?->business_category?->usesMedicineFields(), (bool) Auth::user()->shop?->isWholesale(),
+            $this->sellsPhones(), (string) (MainCategory::query()->where('slug', MainCategory::defaultSlug(Auth::user()->shop))->value('name') ?? 'General'));
+    }
+
+    /** Phones have their own columns (brand, model, IMEI); a shop with no Mobile Phone category never sees them. */
+    public function sellsPhones(): bool
+    {
+        MainCategory::ensureDefaultsExist();
+
+        return MainCategory::query()->where('slug', 'mobile')->exists();
     }
 }; ?>
 
@@ -242,8 +252,8 @@ new class extends Component
                     <x-billing.limit-notice limit="products" />
                     <div class="rounded-lg border border-line bg-surface-sunken p-4 text-sm text-ink-muted">
                         <p class="mb-2 font-medium text-ink">Required columns: Name, Main Category, Selling Price.</p>
-                        <p class="mb-2">Optional: Cost Price, Stock Qty, Barcode (when barcode support is on for your shop — must be unique). Sub-Category is required only when Main Category is Accessory. Brand is required only when Main Category is Mobile Phone (Model and IMEI/Serial are optional and only apply to Mobile Phone).</p>
-                        <p>A Main Category, Sub-Category, or Brand name that doesn't exist yet is created automatically. Images cannot be imported — add photos afterwards from the Products screen.</p>
+                        <p class="mb-2">Optional: Cost Price, Stock Qty, Barcode (when barcode support is on for your shop — must be unique). @if ($this->sellsPhones()) Sub-Category is required only when Main Category is Accessory. Brand is required only when Main Category is Mobile Phone (Model and IMEI/Serial are optional and only apply to Mobile Phone). @else Sub-Category. @endif</p>
+                        <p>A Main Category{{ $this->sellsPhones() ? ', Sub-Category, or Brand' : ' or Sub-Category' }} name that doesn't exist yet is created automatically. Images cannot be imported — add photos afterwards from the Products screen.</p>
                         @if (auth()->user()->shop?->measured_units_enabled)
                             <p class="mt-2">To sell by weight or length, fill in Unit (piece, kg, litre, metre, yard or gaz). Stock Qty can then have up to 3 decimals. Blank means piece.</p>
                         @endif

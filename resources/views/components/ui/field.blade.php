@@ -2,7 +2,7 @@
 
 <div {{ $attributes->only('class') }}>
     @if ($label)
-        <x-ui.label :for="$for ?? $name" :value="$label" :required="$required" />
+        <x-ui.label :for="$for ?? $name" :value="is_string($label) ? \App\Enums\ShopTerm::heading($label) : $label" :required="$required" />
     @endif
 
     <div @if ($label) class="mt-1.5" @endif>

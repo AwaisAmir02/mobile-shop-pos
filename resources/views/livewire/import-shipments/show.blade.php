@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ShopTerm;
 use App\Actions\ImportShipments;
 use App\Actions\LandedCosts;
 use App\Enums\LandedChargeKind;
@@ -110,7 +111,7 @@ new #[Layout('layouts.app')] #[Title('Shipment')] class extends Component
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header back="{{ route('import-shipments.index') }}" back-label="Shipments" :subtitle="$shipment->stage().' · '.($shipment->purchaseOrder?->number() ?? '').' · '.($shipment->purchaseOrder?->vendor?->name ?? '')">Shipment {{ $shipment->reference() }}</x-ui.page-header>
+        <x-ui.page-header back="{{ route('import-shipments.index') }}" back-label="Import Shipments" :subtitle="$shipment->stage().' · '.($shipment->purchaseOrder?->number() ?? '').' · '.($shipment->purchaseOrder?->vendor?->name ?? '')">Shipment {{ $shipment->reference() }}</x-ui.page-header>
     </x-slot>
 
     <x-ui.error :messages="$errors->get('shipment')" class="mb-4" />

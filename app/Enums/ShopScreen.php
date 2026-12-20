@@ -167,6 +167,38 @@ enum ShopScreen: string
         };
     }
 
+    /** The same in the shop's own words (ShopTerm), as its menu says it: "Families", "Invoices: Edit / Cancel". */
+    public function labelFor(?Shop $shop): string
+    {
+        if ($this === self::WhatsAppMessages && ! $this->repairsFor($shop)) {
+            return 'Customer Messages (reminders)';
+        }
+
+        // A business that keeps no stock only opens its service menu with it.
+        if ($this === self::Products && $shop !== null && ! $shop->showsModule(TypeModule::Stock)) {
+            return ShopTerm::ServiceMenu->for($shop);
+        }
+
+        $term = ShopTerm::forScreen($this);
+
+        return $term === null ? $this->label() : preg_replace('/^'.$term->default().'/', $term->for($shop), $this->label());
+    }
+
+    private function repairsFor(?Shop $shop): bool
+    {
+        return $shop === null || $shop->showsModule(TypeModule::Repairs) || $shop->usesTool(ServiceTradeTool::JobCards);
+    }
+
+    /** Whether a role in this shop has any use for it: not one its kind of business never opens, nor a module it has off. */
+    public function usedBy(Shop $shop): bool
+    {
+        return match ($this) {
+            // The Products permission also opens a service menu.
+            self::Products => $shop->showsModule(TypeModule::Stock) || $shop->usesTool(ServiceTradeTool::ServiceMenu),
+            default => ! $shop->isScreenHidden($this),
+        };
+    }
+
     public function routeName(): string
     {
         return match ($this) {
@@ -254,9 +286,8 @@ enum ShopScreen: string
      * Super Admin switches whole modules instead (ShopModule); a new screen
      * must be added there too.
      *
-     * Given a shop, a group only its kind of business uses (Education) is left
-     * out for every other shop, so their checklist stays as it was. Without
-     * one, every group is listed.
+     * Given a shop, only the screens it uses (usedBy) are listed, and no
+     * group only another kind of business has (Education). Without one, all.
      *
      * @return array<string, array<self>>
      */
@@ -284,6 +315,10 @@ enum ShopScreen: string
         // A factory's Production screen is the bakery's, listed under its own group (Company group P1).
         if ($shop !== null && $shop->usesTool(\App\Enums\CompanyTool::Manufacturing)) {
             $groups['Company'] = [self::Production];
+        }
+
+        if ($shop !== null) {
+            $groups = array_filter(array_map(fn (array $screens) => array_values(array_filter($screens, fn (self $screen) => $screen->usedBy($shop))), $groups));
         }
 
         return $groups;
