@@ -174,7 +174,7 @@ class BranchUiTest extends TestCase
         Livewire::test('users.index')->call('openCreate')->set('name', 'Asad')->set('phone', '0300 1234567')->set('roleId', $role->id)->set('branchId', (string) $city->id)->call('save')->assertHasNoErrors();
         $asad = User::where('name', 'Asad')->sole();
         $this->assertSame($city->id, $asad->branch_id);
-        $this->assertTrue($asad->isBranchRestricted());
+        $this->assertSame([$city->id], $asad->allowedBranchIds());
 
         Livewire::test('users.index')->call('openEdit', $asad->id)->set('branchId', '')->call('save')->assertHasNoErrors();
         $this->assertNull($asad->fresh()->branch_id);

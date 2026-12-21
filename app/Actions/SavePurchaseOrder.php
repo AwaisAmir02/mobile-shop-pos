@@ -125,7 +125,7 @@ class SavePurchaseOrder
     {
         $context = BranchContext::current();
 
-        if ($restricted = $context->restrictedBranchId()) {
+        if (($restricted = $context->restrictedBranchId()) !== null) {
             return $restricted;
         }
 

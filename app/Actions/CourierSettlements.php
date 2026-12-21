@@ -44,7 +44,7 @@ class CourierSettlements
         return Shipment::query()
             ->with('sale')
             ->where('courier', $courier->value)
-            ->when($courier === CourierKey::Other, fn ($query) => $query->where('courier_name', $courierName))
+            ->when($courier->isNamed(), fn ($query) => $query->where('courier_name', $courierName))
             ->where('cod_tracked', true)
             ->whereNull('courier_settlement_id')
             ->whereIn('status', [ShipmentStatus::Delivered->value, ShipmentStatus::Returning->value, ShipmentStatus::Returned->value])

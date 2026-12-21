@@ -16,6 +16,8 @@ enum SaleSource: string
     case FoodOrder = 'food_order';
     /** Food group P2: an order from foodpanda, billed when its rider picks it up. */
     case Foodpanda = 'foodpanda';
+    /** Courier group: a courier's charges, on a walk-in's receipt, a shipper's payout or their monthly invoice. */
+    case Courier = 'courier';
 
     public function label(): string
     {
@@ -28,6 +30,7 @@ enum SaleSource: string
             self::FeeVoucher => 'Fee voucher',
             self::FoodOrder => 'Food order',
             self::Foodpanda => 'foodpanda',
+            self::Courier => 'Courier charges',
         };
     }
 
@@ -37,6 +40,6 @@ enum SaleSource: string
      */
     public function listedOnlyWhenUsed(): bool
     {
-        return in_array($this, [self::Daraz, self::FeeVoucher, self::FoodOrder, self::Foodpanda], true);
+        return in_array($this, [self::Daraz, self::FeeVoucher, self::FoodOrder, self::Foodpanda, self::Courier], true);
     }
 }

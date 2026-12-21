@@ -39,19 +39,20 @@ class BusinessGroupPickerTest extends TestCase
         return User::where('email', $email)->sole()->shop;
     }
 
-    public function test_step_one_offers_exactly_the_eight_built_groups(): void
+    public function test_step_one_offers_exactly_the_nine_built_groups(): void
     {
-        $this->assertSame(['retail', 'wholesale', 'online', 'salon_fitness', 'repair_centres', 'education', 'food', 'company'], array_map(fn ($g) => $g->value, BusinessGroup::cases()));
+        $this->assertSame(['retail', 'wholesale', 'online', 'salon_fitness', 'repair_centres', 'education', 'food', 'company', 'courier'], array_map(fn ($g) => $g->value, BusinessGroup::cases()));
 
         $html = Livewire::test('signup.form')->html();
 
         // Services split into Salon & Gym and Repair, and Company renamed (owner, 2026-12-18).
-        $this->assertSame(8, substr_count($html, 'data-business-group='));
+        $this->assertSame(9, substr_count($html, 'data-business-group='));
         $this->assertStringContainsString('Salon, Gym &amp; Personal Training', $html);
         $this->assertStringContainsString('Repair &amp; Service Centres', $html);
         $this->assertStringContainsString('Schools &amp; academies', $html);
         $this->assertStringContainsString('Food &amp; restaurants', $html);
         $this->assertStringContainsString('Companies &amp; Agencies', $html);
+        $this->assertStringContainsString('Courier &amp; Logistics', $html);
         $this->assertStringContainsString('What kind of business are you?', $html);
         $this->assertStringContainsString('Shops (Retail)', $html);
         $this->assertStringContainsString('Wholesale / Distribution', $html);
@@ -141,7 +142,7 @@ class BusinessGroupPickerTest extends TestCase
             }
         }
 
-        $this->assertSame(26, $n);
+        $this->assertSame(28, $n);
     }
 
     public function test_the_google_completion_page_uses_the_same_picker(): void
@@ -150,7 +151,7 @@ class BusinessGroupPickerTest extends TestCase
 
         $this->groupPlan('Growth', BusinessGroup::Wholesale);
         $component = Livewire::test('signup.complete');
-        $this->assertSame(8, substr_count($component->html(), 'data-business-group='));
+        $this->assertSame(9, substr_count($component->html(), 'data-business-group='));
 
         $component->set('shopName', 'Sana Traders')->set('businessGroup', 'wholesale')->set('businessCategory', 'trader')->set('phone', '0321 5556667')
             ->call('submit')->assertHasNoErrors();

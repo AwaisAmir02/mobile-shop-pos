@@ -64,6 +64,12 @@ final class PlanCounters
             'tool:retainers' => $held(Models\Retainer::class, 'retainer'),
             'tool:imports' => $m(Models\ImportShipment::class, 'import shipment'),
             'tool:enquiries' => $m(Models\Enquiry::class, 'enquiry', 'enquiries'),
+            // Courier & Logistics
+            'tool:parcels' => $m(Models\Consignment::class, 'parcel'),
+            'tool:pickups' => $m(Models\Pickup::class, 'pickup'),
+            'tool:cod_payouts' => $m(Models\ShipperPayout::class, 'shipper payout'),
+            'tool:parcel_forwarding' => $m(Models\ConsignmentForward::class, 'forwarded parcel'),
+            'tool:courier_riders' => $held(Models\CourierRider::class, 'rider'),
             // Online
             'tool:settlements' => $m(Models\CourierSettlement::class, 'courier payout'),
             'tool:marketplace' => $m(Models\MarketplaceImport::class, 'Daraz import'),

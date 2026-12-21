@@ -75,10 +75,11 @@ class Employee extends Model
         return round($this->advances()->get()->sum(fn (EmployeeAdvance $row) => $row->type->sign() * (float) $row->amount), 2);
     }
 
-    /** Anyone with pay or advance history stays on record, even if it was cancelled. */
+    /** Anyone with pay or advance history, or who carries a courier's parcels, stays on record, even if it was cancelled. */
     public function hasPayrollHistory(): bool
     {
         return Payslip::withoutGlobalScopes()->where('employee_id', $this->id)->exists()
-            || EmployeeAdvance::withoutGlobalScopes()->where('employee_id', $this->id)->exists();
+            || EmployeeAdvance::withoutGlobalScopes()->where('employee_id', $this->id)->exists()
+            || CourierRider::withoutGlobalScopes()->where('employee_id', $this->id)->exists();
     }
 }

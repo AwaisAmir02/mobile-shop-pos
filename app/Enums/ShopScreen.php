@@ -85,6 +85,15 @@ enum ShopScreen: string
     case Menu = 'menu';
     case Production = 'production';
     case Catering = 'catering';
+    // Courier group: listed only for courier companies (grouped()). A rider has none of these: the
+    // rider's phone login opens its own screen and nothing else (User::$is_rider).
+    case Parcels = 'parcels';
+    case ParcelDispatch = 'parcel-dispatch';
+    /** Courier networks only: bags and trips between branches. */
+    case ParcelHubs = 'parcel-hubs';
+    case Franchises = 'franchises';
+    case CodCash = 'cod-cash';
+    case ParcelSetup = 'parcel-setup';
 
     public function label(): string
     {
@@ -164,6 +173,12 @@ enum ShopScreen: string
             self::Menu => 'Menu & Recipes',
             self::Production => 'Production',
             self::Catering => 'Catering: Events, Quotes & Bills',
+            self::Parcels => 'Parcels: Booking, Labels & Tracking',
+            self::ParcelDispatch => 'Pickups, Riders & Run Sheets',
+            self::ParcelHubs => 'Hubs & Bags: Between Branches',
+            self::Franchises => 'Franchises: Terms & Their Account',
+            self::CodCash => 'COD Deposits, Shipper Payouts & Invoices',
+            self::ParcelSetup => 'Courier Setup: Cities, Rates & Settings',
         };
     }
 
@@ -195,6 +210,8 @@ enum ShopScreen: string
         return match ($this) {
             // The Products permission also opens a service menu.
             self::Products => $shop->showsModule(TypeModule::Stock) || $shop->usesTool(ServiceTradeTool::ServiceMenu),
+            self::ParcelHubs => $shop->usesTool(\App\Enums\CourierTool::Hubs) && ! $shop->isScreenHidden($this),
+            self::Franchises => $shop->usesTool(\App\Enums\CourierTool::Franchises) && ! $shop->isScreenHidden($this),
             default => ! $shop->isScreenHidden($this),
         };
     }
@@ -277,6 +294,12 @@ enum ShopScreen: string
             self::Menu => 'menu.index',
             self::Production => 'production.index',
             self::Catering => 'catering.index',
+            self::Parcels => 'parcels.index',
+            self::ParcelDispatch => 'run-sheets.index',
+            self::ParcelHubs => 'parcel-hubs.index',
+            self::Franchises => 'franchises.index',
+            self::CodCash => 'cod.index',
+            self::ParcelSetup => 'courier-setup.index',
         };
     }
 
@@ -302,6 +325,7 @@ enum ShopScreen: string
             'Settings' => [self::Settings, self::SettingsCategories, self::SettingsNetworks, self::SettingsBillConfig, self::SettingsPercentage, self::SettingsBrands, self::SettingsBranding, self::SettingsServices, self::SettingsIntegrations],
             'School' => [self::Students, self::StudentAttendance, self::FeeVouchers, self::FeeSetup, self::Exams, self::Timetable, self::Transport, self::Batches],
             'Food' => [self::FoodOrders, self::Kitchen, self::Menu, self::Production, self::Catering],
+            'Courier' => [self::Parcels, self::ParcelDispatch, self::ParcelHubs, self::CodCash, self::Franchises, self::ParcelSetup],
         ];
 
         if ($shop !== null && ! $shop->isEducation()) {
@@ -310,6 +334,10 @@ enum ShopScreen: string
 
         if ($shop !== null && ! $shop->isFood()) {
             unset($groups['Food']);
+        }
+
+        if ($shop !== null && ! $shop->isCourier()) {
+            unset($groups['Courier']);
         }
 
         // A factory's Production screen is the bakery's, listed under its own group (Company group P1).

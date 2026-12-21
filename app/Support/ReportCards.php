@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\EducationTool;
+use App\Enums\CourierTool;
 use App\Enums\FoodTool;
 use App\Enums\OnlineTool;
 use App\Enums\ServiceTradeTool;
@@ -36,6 +37,8 @@ final class ReportCards
         $can = fn (string ...$screens) => collect($screens)->contains(fn (string $screen) => $user->hasAccessTo($screen));
         $uses = fn ($tool) => (bool) $shop?->usesTool($tool);
         $stock = (bool) $shop?->keepsStock();
+        // In a courier network these are head office's (courier.office).
+        $headOffice = $shop !== null && CourierNetwork::atHeadOffice($shop->id);
         $devices = (bool) $shop?->sellsDevices();
         $ledger = $can('ledger-reports') && $shop?->ledger_enabled;
         $purchasing = $shop?->purchase_orders_enabled || PurchaseOrder::query()->exists();
@@ -73,6 +76,12 @@ final class ReportCards
             ],
             'Online' => [
                 ['Courier payouts', 'Cash on delivery each courier holds for you and what it has paid out.', 'courier-settlements.index', 'wallet', $can('sales') && $uses(OnlineTool::CourierSettlements)],
+            ],
+            'Courier' => [
+                ['Parcel report', 'Delivered and returned by day, shipper, city or rider, with COD collected and your charges.', 'reports.courier', 'trend', $can('parcels') && $uses(CourierTool::Parcels)],
+                ['Network report', 'Each branch and route compared: days to deliver, delivered %, slow and missing parcels, and COD still at the branches.', 'reports.courier-network', 'table', $can('parcels') && $uses(CourierTool::Hubs) && $headOffice],
+                ['COD cash', 'What each rider still holds, what each shipper is owed, and every deposit and payout.', 'cod.index', 'wallet', $can('cod-cash') && $uses(CourierTool::Cod)],
+                ['Shipper invoices', 'Charges not billed yet, and what is still to be paid on each invoice.', 'shipper-invoices.index', 'receipt', $can('cod-cash') && $uses(CourierTool::ShipperInvoices) && $headOffice],
             ],
             'Services' => [
                 ['Job cards', 'Units received, still in the workshop, overdue and delivered, with parts and labour.', 'reports.job-cards', 'table', $can('sales') && $uses(ServiceTradeTool::JobCards)],

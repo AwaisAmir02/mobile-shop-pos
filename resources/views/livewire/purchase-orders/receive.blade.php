@@ -90,7 +90,7 @@ new #[Layout('layouts.app')] #[Title('Receive Goods')] class extends Component
             'order' => $order,
             'poLines' => $order->lines->keyBy('id'),
             'expiryEnabled' => (bool) Auth::user()->shop?->expiry_tracking_enabled,
-            'branches' => $context->restrictedBranchId() ? collect() : $context->branchesFor(Auth::user()->shop_id),
+            'branches' => $context->restrictedBranchId() !== null ? collect() : $context->branchesFor(Auth::user()->shop_id),
             'shipments' => $order->importShipments()->withoutGlobalScopes()->whereNull('cancelled_at')->get(),
         ];
     }

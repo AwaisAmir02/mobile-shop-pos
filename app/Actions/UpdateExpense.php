@@ -24,6 +24,14 @@ class UpdateExpense
                 throw ValidationException::withMessages(['editAmount' => 'This is a salary from Payroll. Cancel the payslip there instead.']);
             }
 
+            if ($expense->cod_deposit_id !== null) {
+                throw ValidationException::withMessages(['editAmount' => 'These are a partner courier\'s charges. Cancel the deposit under COD Cash and enter it again.']);
+            }
+
+            if ($expense->franchise_id !== null) {
+                throw ValidationException::withMessages(['editAmount' => 'This was paid to a franchise. Cancel it on their account under Franchises and enter it again.']);
+            }
+
             $snapshot = [
                 'description' => $expense->description,
                 'amount' => (float) $expense->amount,

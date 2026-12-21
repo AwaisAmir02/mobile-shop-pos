@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Enums\CompanyTool;
+use App\Enums\CourierTool;
 use App\Enums\EducationTool;
 use App\Enums\FoodTool;
 use App\Enums\OnlineTool;
@@ -16,11 +17,11 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * A screen behind one of a trade's tools (shop.tool:cheques, shop.tool:settlements):
  * not found unless the shop's trade uses it (BusinessCategory::wholesaleTools /
- * onlineTools / serviceTradeTools / educationTools / foodTools / companyTools).
+ * onlineTools / serviceTradeTools / educationTools / foodTools / companyTools / courierTools).
  * Several tools (shop.tool:production,manufacturing) open the screen when the
  * shop uses any one of them: one Production screen serves a bakery and a
  * factory. Goes after shop.access, so a user without the screen still gets 403
- * first. Tool values are unique across the seven enums (SharedTool: tools several groups use).
+ * first. Tool values are unique across the eight enums (SharedTool: tools several groups use).
  */
 class EnsureShopUsesTool
 {
@@ -33,9 +34,9 @@ class EnsureShopUsesTool
         return $next($request);
     }
 
-    public static function tool(string $value): WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|SharedTool
+    public static function tool(string $value): WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool
     {
-        return WholesaleTool::tryFrom($value) ?? OnlineTool::tryFrom($value) ?? ServiceTradeTool::tryFrom($value) ?? EducationTool::tryFrom($value) ?? FoodTool::tryFrom($value) ?? CompanyTool::tryFrom($value) ?? SharedTool::tryFrom($value)
+        return WholesaleTool::tryFrom($value) ?? OnlineTool::tryFrom($value) ?? ServiceTradeTool::tryFrom($value) ?? EducationTool::tryFrom($value) ?? FoodTool::tryFrom($value) ?? CompanyTool::tryFrom($value) ?? CourierTool::tryFrom($value) ?? SharedTool::tryFrom($value)
             ?? throw new \InvalidArgumentException("No shop tool is called \"{$value}\".");
     }
 }

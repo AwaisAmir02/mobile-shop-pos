@@ -38,7 +38,7 @@ class CourierBalances
 
                 return [
                     'courier' => $courier,
-                    'name' => $courier === CourierKey::Other && filled($row->courier_name) ? $row->courier_name : $courier->label(),
+                    'name' => $courier->isNamed() && filled($row->courier_name) ? $row->courier_name : $courier->label(),
                     'courier_name' => $row->courier_name,
                     'on_the_way' => round((float) $row->on_the_way, 2),
                     'awaiting_payout' => round((float) $row->awaiting_payout, 2),

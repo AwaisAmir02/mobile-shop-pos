@@ -61,6 +61,8 @@ enum ShopModule: string
     case Menu = 'menu';
     case Production = 'production';
     case Catering = 'catering';
+    // Courier group: parcels, riders, COD and setup, one switch.
+    case Parcels = 'parcels';
 
     /** @return array<int, ShopScreen> the main screen first */
     public function screens(): array
@@ -86,6 +88,7 @@ enum ShopModule: string
             self::Branches => [ShopScreen::Branches, ShopScreen::StockTransfers],
             self::Students => [ShopScreen::Students, ShopScreen::StudentAttendance, ShopScreen::FeeVouchers, ShopScreen::FeeSetup],
             self::FoodOrders => [ShopScreen::FoodOrders, ShopScreen::Kitchen],
+            self::Parcels => [ShopScreen::Parcels, ShopScreen::ParcelDispatch, ShopScreen::ParcelHubs, ShopScreen::CodCash, ShopScreen::Franchises, ShopScreen::ParcelSetup],
             default => [ShopScreen::from($this->value)],
         };
     }
@@ -176,6 +179,7 @@ enum ShopModule: string
             self::Menu => 'Food: Menu & Recipes',
             self::Production => 'Production',
             self::Catering => 'Food: Catering & Events',
+            self::Parcels => 'Courier: Parcels, Riders & COD',
             default => $this->mainScreen()->label(),
         };
     }
@@ -223,6 +227,7 @@ enum ShopModule: string
             'Settings' => [self::Settings, self::SettingsCategories, self::SettingsBrands, self::SettingsPercentage, self::SettingsBranding, self::SettingsIntegrations],
             'School' => [self::Students, self::Exams, self::Timetable, self::Transport, self::Batches],
             'Food' => [self::FoodOrders, self::Menu, self::Production, self::Catering],
+            'Courier' => [self::Parcels],
         ];
 
         if ($shop !== null && ! $shop->isEducation()) {
@@ -231,6 +236,10 @@ enum ShopModule: string
 
         if ($shop !== null && ! $shop->isFood()) {
             unset($groups['Food']);
+        }
+
+        if ($shop !== null && ! $shop->isCourier()) {
+            unset($groups['Courier']);
         }
 
         // A factory's Production screen is the bakery's, listed under its own group (Company group P1).

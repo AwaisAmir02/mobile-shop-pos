@@ -11,7 +11,8 @@ Artisan::command('inspire', function () {
 Schedule::command('whatsapp:sweep')->everyMinute()->withoutOverlapping();
 Schedule::command('ledger:post')->everyMinute()->withoutOverlapping();
 Schedule::command('store:refresh-stock')->dailyAt('00:10')->timezone('Asia/Karachi')->withoutOverlapping();
-Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();
+// Parcel messages (SendParcelMessage::QUEUE) only when nothing else is waiting.
+Schedule::command('queue:work --queue=default,parcels --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();
 Schedule::command('whatsapp:follow-ups')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('whatsapp:sync-templates')->dailyAt('03:10')->withoutOverlapping();
 Schedule::command('marketing:publish-due')->everyMinute()->withoutOverlapping();
@@ -30,6 +31,8 @@ Schedule::command('members:sync-devices')->dailyAt('00:30')->timezone('Asia/Kara
 Schedule::command('services:reminders')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('school:alerts')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('food:reminders')->everyFifteenMinutes()->withoutOverlapping();
+// Courier group: delivery photos are kept for six months.
+Schedule::command('parcels:clean-photos')->dailyAt('00:50')->timezone('Asia/Karachi')->withoutOverlapping();
 
 // Last on purpose: schedule:run does these one at a time, and a slow store can take
 // about a minute here. Nothing after it means it can't hold up anything else.

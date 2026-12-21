@@ -25,7 +25,7 @@ trait OptionalBranch
 
         $column = $this->qualifyColumn('branch_id');
 
-        return $context->restrictedBranchId()
+        return $context->restrictedBranchId() !== null
             ? $query->where($column, $branchId)
             : $query->where(fn (Builder $q) => $q->where($column, $branchId)->orWhereNull($column));
     }

@@ -86,7 +86,7 @@ class VendorInvoices
             foreach ($lines as $input) {
                 $row = $rows->get($input['grn_line_id']);
 
-                if ($restricted && (int) $row->branch_id !== (int) $restricted) {
+                if ($restricted !== null && (int) $row->branch_id !== (int) $restricted) {
                     throw ValidationException::withMessages(['lines' => "{$row->product_name} was received at another branch."]);
                 }
 

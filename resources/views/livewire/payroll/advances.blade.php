@@ -152,7 +152,7 @@ new #[Layout('layouts.app')] #[Title('Salary Advances')] class extends Component
                         <x-ui.table-cell actions align="right">
                             @if ($row->isCancelled())
                                 <x-ui.badge variant="danger">Cancelled</x-ui.badge>
-                            @elseif ($row->payslip_id === null)
+                            @elseif ($row->payslip_id === null && $row->cod_deposit_id === null)
                                 <x-ui.button size="sm" variant="danger-ghost" wire:click="cancelRow({{ $row->id }})" confirm="Cancel this entry?">Cancel</x-ui.button>
                             @endif
                         </x-ui.table-cell>

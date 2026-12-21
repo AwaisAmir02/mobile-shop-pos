@@ -84,6 +84,8 @@ class SaleBuilder implements EntryBuilder
                 SalePaymentMethod::StoreCredit => Line::debit(Chart::CUSTOMER_CREDIT, $payment->amount, $payment->payment_date, $branch, 'customer', $customer),
                 // A deposit was held for this customer; a gift voucher for whoever had the code.
                 SalePaymentMethod::Deposit => Line::debit(Chart::CUSTOMER_DEPOSITS, $payment->amount, $payment->payment_date, $branch, 'customer', $customer),
+                // A courier's charges, kept out of the COD it holds for this shipper.
+                SalePaymentMethod::Cod => Line::debit(Chart::COD_OWED, $payment->amount, $payment->payment_date, null, 'customer', $customer),
                 SalePaymentMethod::GiftVoucher => Line::debit(Chart::GIFT_VOUCHERS, $payment->amount, $payment->payment_date, $branch),
                 default => Line::debit(self::paidInto($payment), $payment->amount, $payment->payment_date, $branch),
             };

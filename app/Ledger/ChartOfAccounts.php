@@ -17,6 +17,8 @@ use RuntimeException;
 class ChartOfAccounts
 {
     public const CASH = '1000';
+    /** A branch's cash on its way to head office (Courier Network, CodRemittanceBuilder). */
+    public const CASH_IN_TRANSIT = '1050';
     public const BANK = '1100';
     public const NOT_CLASSIFIED = '1150';
     public const TAX_DEDUCTED = '1170';
@@ -35,6 +37,8 @@ class ChartOfAccounts
     public const VENDOR_CREDITS = '1370';
     public const CONTRA_CLEARING = '1380';
     public const COURIER_CLEARING = '1390';
+    /** COD a courier's riders collected and haven't handed in (Courier group, ConsignmentBuilder). */
+    public const COD_TO_HAND_IN = '1395';
     public const CLEARING = '1400';
     public const CANCELLED_UNCONFIRMED = '1450';
     public const PAYABLE = '2000';
@@ -42,6 +46,10 @@ class ChartOfAccounts
     public const CUSTOMER_CREDIT = '2200';
     public const CUSTOMER_DEPOSITS = '2210';
     public const GIFT_VOUCHERS = '2220';
+    /** COD a courier holds for its shippers until it pays them (Courier group, ShipperPayoutBuilder). */
+    public const COD_OWED = '2230';
+    /** Franchises' shares and corrections, from the day they are earned until they are paid (Courier Network, FranchiseEntryBuilder). */
+    public const FRANCHISE_OWED = '2240';
     public const SALES_TAX_PAYABLE = '2300';
     public const TIPS_PAYABLE = '2310';
     public const CAPITAL = '3000';
@@ -70,10 +78,12 @@ class ChartOfAccounts
     public const SALARIES = '6000';
     public const EXPENSES = '6100';
     public const COURIER_CHARGES = '6150';
+    public const FRANCHISE_SHARES = '6160';
 
     /** @var array<string, array{0: string, 1: string}> code => [name, type] */
     public const ACCOUNTS = [
         self::CASH => ['Cash in Hand', LedgerAccount::ASSET],
+        self::CASH_IN_TRANSIT => ['Cash on the Way to Head Office', LedgerAccount::ASSET],
         self::BANK => ['Bank & Wallets', LedgerAccount::ASSET],
         self::NOT_CLASSIFIED => ['Receipts Not Classified', LedgerAccount::ASSET],
         self::TAX_DEDUCTED => ['Tax Deducted by Couriers', LedgerAccount::ASSET],
@@ -88,6 +98,7 @@ class ChartOfAccounts
         self::VENDOR_CREDITS => ['Vendor Credits (debit notes & claims)', LedgerAccount::ASSET],
         self::CONTRA_CLEARING => ['Contra Clearing', LedgerAccount::ASSET],
         self::COURIER_CLEARING => ['Courier COD Clearing', LedgerAccount::ASSET],
+        self::COD_TO_HAND_IN => ['COD Not Handed In Yet', LedgerAccount::ASSET],
         self::CLEARING => ['Agent Float & Clearing', LedgerAccount::ASSET],
         self::CANCELLED_UNCONFIRMED => ['Cancelled, Cash Unconfirmed', LedgerAccount::ASSET],
         self::PAYABLE => ['Accounts Payable', LedgerAccount::LIABILITY],
@@ -95,6 +106,8 @@ class ChartOfAccounts
         self::CUSTOMER_CREDIT => ['Customer Store Credit', LedgerAccount::LIABILITY],
         self::CUSTOMER_DEPOSITS => ['Customer Deposits', LedgerAccount::LIABILITY],
         self::GIFT_VOUCHERS => ['Gift Vouchers Outstanding', LedgerAccount::LIABILITY],
+        self::COD_OWED => ['COD Owed to Shippers', LedgerAccount::LIABILITY],
+        self::FRANCHISE_OWED => ['Franchise Shares Owed', LedgerAccount::LIABILITY],
         self::SALES_TAX_PAYABLE => ['Sales Tax Collected on Bills', LedgerAccount::LIABILITY],
         self::TIPS_PAYABLE => ['Tips Owed to Staff', LedgerAccount::LIABILITY],
         self::CAPITAL => ["Owner's Capital", LedgerAccount::EQUITY],
@@ -121,6 +134,7 @@ class ChartOfAccounts
         self::SALARIES => ['Salaries & Wages', LedgerAccount::EXPENSE],
         self::EXPENSES => ['General Expenses', LedgerAccount::EXPENSE],
         self::COURIER_CHARGES => ['Courier & Delivery Charges', LedgerAccount::EXPENSE],
+        self::FRANCHISE_SHARES => ['Franchise Shares', LedgerAccount::EXPENSE],
     ];
 
     /**
@@ -146,6 +160,10 @@ class ChartOfAccounts
      *   tax clients withheld, an asset claimed against income tax: the
      *   accountant should confirm both treatments).
      * - Round B (stock in transit between branches, only with stock per branch).
+     * - Courier group (COD not handed in yet, COD owed to shippers; the tax withheld from
+     *   shippers is in Withholdings Payable with what is held from salaries), and franchises'
+     *   shares, a cost and a debt from the day they are earned: the accountant should
+     *   confirm that timing against the courier's own charge, which posts when it is billed.
      *
      * A chart created before 2026-11-27 already has the four Online accounts (the
      * check below didn't match then); they stay, at zero, and nothing removes them.
@@ -158,6 +176,8 @@ class ChartOfAccounts
         self::OVERHEAD_ABSORBED, self::TAX_DEDUCTED_BY_CUSTOMERS,
         self::WORK_IN_PROGRESS, self::EXCHANGE_DIFFERENCE,
         self::STOCK_IN_TRANSIT,
+        self::COD_TO_HAND_IN, self::COD_OWED, self::CASH_IN_TRANSIT,
+        self::FRANCHISE_OWED, self::FRANCHISE_SHARES,
     ];
 
     public static function ensureFor(Shop $shop): void
@@ -211,6 +231,7 @@ class ChartOfAccounts
             $method === 'gift_voucher' => self::GIFT_VOUCHERS,
             $method === 'deposit' => self::CUSTOMER_DEPOSITS,
             $method === 'tax_withheld' => self::TAX_DEDUCTED_BY_CUSTOMERS,
+            $method === 'cod' => self::COD_OWED,
             default => $unrecorded,
         };
     }

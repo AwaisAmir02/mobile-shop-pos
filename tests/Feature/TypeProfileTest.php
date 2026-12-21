@@ -53,6 +53,9 @@ class TypeProfileTest extends TestCase
         $schoolMenu = [...$base, 'Bookshop Sales', 'Families', 'Fee Dues', 'Enquiries', 'Students', 'Attendance', 'Fee Vouchers', 'Exams', 'Timetable', 'Transport', 'Staff Attendance'];
         $foodMenu = [...$base, 'Customers', 'Balance Due', 'Food Orders', 'Menu', 'Food Reports', 'Food Setup', 'Staff Attendance', 'Stock In', 'Suppliers', 'Get a Website'];
         $companyMenu = [...$base, 'Invoices', 'Customers', 'Receivables', 'Enquiries', 'Quotations', 'Staff Attendance', 'Materials & Goods', 'Stock In', 'Vendors', 'Cheques', 'Get a Website'];
+        $courier = ['has' => [], 'optional' => ['stock'], 'with' => ['sales' => 'stock', 'promotions' => 'stock'], 'categories' => ['Packing material'],
+            'terms' => ['customers' => 'Shippers', 'customer' => 'Shipper', 'udhaar' => 'Receivables', 'sales' => 'Counter Sales'], 'tabs' => [...self::TABS, 'sales-tax', 'modules', 'integrations'],
+            'menu' => [...$base, 'Shippers', 'Receivables', 'Parcels', 'Pickups', 'Run Sheets', 'Partner Couriers', 'COD Cash', 'Shipper Invoices', 'Courier Setup', 'Get a Website']];
         $online = ['has' => self::SHOP, 'categories' => ['General'], 'terms' => ['udhaar' => 'Payments Due'], 'tabs' => [...$shopTabs, 'integrations'], 'menu' => $onlineMenu];
         $schoolSet = ['has' => ['sales'], 'optional' => ['stock'], 'with' => ['promotions' => 'stock'], 'categories' => ['Books', 'Uniforms', 'Stationery'], 'tabs' => [...self::TABS, 'modules'], 'menu' => $schoolMenu];
         $salonSet = ['has' => ['sales', 'promotions'], 'optional' => ['stock'], 'tabs' => [...self::TABS, 'sales-tax', 'modules']];
@@ -104,6 +107,9 @@ class TypeProfileTest extends TestCase
             'trading_company' => ['has' => ['sales', 'stock'], 'categories' => ['General'], 'terms' => $company, 'tabs' => $shopTabs, 'menu' => $companyMenu],
             'agency' => ['has' => ['sales'], 'optional' => ['stock'], 'with' => ['promotions' => 'stock'], 'categories' => [], 'terms' => [...$clients, 'sales' => 'Invoices', 'udhaar' => 'Receivables', 'service_menu' => 'Services'], 'tabs' => [...self::TABS, 'sales-tax', 'modules'],
                 'menu' => [...array_diff($companyMenu, ['Customers', 'Materials & Goods', 'Stock In', 'Vendors', 'Cheques']), 'Clients', 'Projects', 'Timesheets', 'Retainers', 'Services']],
+
+            'local_courier' => $courier,
+            'courier_network' => ['menu' => [...$courier['menu'], 'Hubs & Bags', 'Franchises']] + $courier,
         ];
     }
 

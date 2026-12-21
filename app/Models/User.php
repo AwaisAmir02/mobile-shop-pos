@@ -26,8 +26,10 @@ class User extends Authenticatable
         'shop_id',
         'role_id',
         'branch_id',
+        'branch_ids',
         'is_super_admin',
         'is_owner',
+        'is_rider',
         'is_active',
         'avatar_path',
     ];
@@ -71,15 +73,38 @@ class User extends Authenticatable
         return $this->belongsTo(Role::class);
     }
 
-    /** The one branch this staff member is limited to; null means every branch. Ignored for the owner. */
+    /** The branch this staff member works at first; which ones they may see is allowedBranchIds(). Ignored for the owner. */
     public function branch(): BelongsTo
     {
         return $this->belongsTo(Branch::class);
     }
 
-    public function isBranchRestricted(): bool
+    /**
+     * The branches this person may see and work in: null for all of them (the
+     * owner always, staff when it was given to them on the Team screen), an
+     * empty list for none yet. The first is where they start.
+     *
+     * @return list<int>|null
+     */
+    public function allowedBranchIds(): ?array
     {
-        return ! $this->is_owner && $this->branch_id !== null;
+        if ($this->is_owner || ($this->branch_id === null && $this->branch_ids === null)) {
+            return null;
+        }
+
+        return array_values(array_unique(array_map('intval', array_filter([$this->branch_id, ...($this->branch_ids ?? [])]))));
+    }
+
+    /** Has to be given a branch before they can use anything (EnsureShopUser). */
+    public function hasNoBranch(): bool
+    {
+        return $this->allowedBranchIds() === [];
+    }
+
+    /** @param  list<int>|null  $ids  as allowedBranchIds() */
+    public static function branchAttributes(?array $ids): array
+    {
+        return ['branch_id' => $ids[0] ?? null, 'branch_ids' => $ids === null || count($ids) === 1 ? null : array_values($ids)];
     }
 
     public function socialAccounts(): HasMany
@@ -105,12 +130,19 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_super_admin' => 'boolean',
             'is_owner' => 'boolean',
+            'is_rider' => 'boolean',
             'is_active' => 'boolean',
+            'branch_ids' => 'array',
         ];
     }
 
     public function hasAccessTo(ShopScreen|string $screen): bool
     {
+        // A courier's rider has one screen, their own parcels (rider.home), and no shop screens at all.
+        if ($this->is_rider) {
+            return false;
+        }
+
         if ($this->shop && ($this->shop->isScreenDisabled($screen) || $this->shop->isScreenHidden($screen))) {
             return false;
         }

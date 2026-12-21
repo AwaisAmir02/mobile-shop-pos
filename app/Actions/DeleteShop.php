@@ -221,6 +221,7 @@ class DeleteShop
             ['disk' => 'local', 'path' => 'prescriptions/'.$id, 'dir' => true],
             ['disk' => 'local', 'path' => 'broadcasts/'.$id, 'dir' => true],
             ['disk' => 'local', 'path' => 'students/'.$id, 'dir' => true],
+            ['disk' => 'local', 'path' => 'parcel-proofs/'.$id, 'dir' => true],
         ];
 
         // Anything stored outside the shop's own folder: user photos, and an

@@ -59,6 +59,11 @@ enum BusinessCategory: string
     // An ad, design or software agency: sells time and deliverables, keeps no stock.
     case Agency = 'agency';
 
+    // Courier & Logistics (2026-12-21). One city or a few, with its own riders.
+    case LocalCourier = 'local_courier';
+    // Branches or franchises in many cities: hubs, bags, franchise shares, a shipper portal and a booking API on top.
+    case CourierNetwork = 'courier_network';
+
     // Not offered at signup any more
     case OnlineSeller = 'online_seller';
 
@@ -91,6 +96,8 @@ enum BusinessCategory: string
             self::Manufacturer => 'Manufacturer / factory',
             self::TradingCompany => 'Importer / trading house',
             self::Agency => 'Agency / software house',
+            self::LocalCourier => 'Local Courier',
+            self::CourierNetwork => 'Courier Network',
             self::OnlineSeller => 'Online seller (Daraz / social media)',
         };
     }
@@ -265,6 +272,24 @@ enum BusinessCategory: string
     }
 
     /**
+     * The Courier & Logistics group's tools (CourierTool), in one place. A
+     * network runs everything a local courier does, with its own tools on
+     * top (CourierTool::networkOnly()), and has the shipper login and API from
+     * the start; a local courier switches those on (optionalCourierTools()).
+     * Every other trade gets none.
+     *
+     * @return list<CourierTool>
+     */
+    public function courierTools(): array
+    {
+        return match ($this) {
+            self::LocalCourier => array_values(array_filter(CourierTool::cases(), fn (CourierTool $tool) => ! in_array($tool, [...CourierTool::networkOnly(), ...$this->optionalCourierTools()], true))),
+            self::CourierNetwork => CourierTool::cases(),
+            default => [],
+        };
+    }
+
+    /**
      * The cross-group tools (SharedTool) each sub-type always has, in one
      * place. Enquiries are for businesses with a real "before they buy"
      * cycle (CRM investigation, 2026-12-07): a company quoting other
@@ -296,6 +321,18 @@ enum BusinessCategory: string
             self::Bakery, self::Catering => [SharedTool::PurchaseSuggestions],
             default => [],
         };
+    }
+
+    /**
+     * What a local courier may switch on for itself (Settings › Modules, owner
+     * only), off until it does (owner, 2026-12-21). Its plan still has to
+     * include it. Never one already in courierTools().
+     *
+     * @return list<CourierTool>
+     */
+    public function optionalCourierTools(): array
+    {
+        return $this === self::LocalCourier ? [CourierTool::ShipperPortal, CourierTool::ShipperApi] : [];
     }
 
     /**

@@ -54,6 +54,11 @@ class BusinessCategories
             }
         }
 
+        // A courier starts with three zones and the big cities, marked as forwarded until it says where its riders go.
+        if ($category->group() === \App\Enums\BusinessGroup::Courier) {
+            \App\Actions\CourierAreas::createStarters($shop->id);
+        }
+
         // A factory or importer buys materials by the kg, litre and metre.
         if (in_array($category, [BusinessCategory::Manufacturer, BusinessCategory::TradingCompany], true) && ! $shop->measured_units_enabled) {
             $shop->update(['measured_units_enabled' => true]);

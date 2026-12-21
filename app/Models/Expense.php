@@ -24,6 +24,10 @@ class Expense extends Model
         'user_id',
         'payslip_id',
         'employee_advance_id',
+        // What a partner courier kept from the COD it paid a courier (App\Actions\CodDeposits::fromPartner).
+        'cod_deposit_id',
+        // Paid to a franchise (App\Actions\Franchises).
+        'franchise_id',
         'payment_method',
         'shop_account_id',
         'description',

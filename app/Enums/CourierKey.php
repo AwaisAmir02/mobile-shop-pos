@@ -4,6 +4,7 @@ namespace App\Enums;
 
 use App\Couriers\CourierProvider;
 use App\Couriers\Providers\LeopardsProvider;
+use App\Couriers\Providers\NetworkCourierProvider;
 use App\Couriers\Providers\PostExProvider;
 
 /**
@@ -21,6 +22,8 @@ enum CourierKey: string
     case Tcs = 'tcs';
     case Trax = 'trax';
     case MnP = 'mnp';
+    /** A courier company that itself runs on HisabOKitab (Courier Network N3), connected with the key it gives its shipper. Named on the parcel. */
+    case Network = 'hok_courier';
     /** Any other courier, named on the parcel (Shipment::courier_name). Typed in by hand only, never connected. */
     case Other = 'other';
     /** O6: the marketplace delivers its own orders and pays them out net of its fees, as a courier does. Never connected or typed in. */
@@ -38,6 +41,7 @@ enum CourierKey: string
             self::Tcs => 'TCS',
             self::Trax => 'Trax',
             self::MnP => 'M&P',
+            self::Network => 'Courier on HisabOKitab',
             self::Other => 'Other courier',
             self::Daraz => 'Daraz',
             self::OwnRider => 'Own rider',
@@ -51,8 +55,15 @@ enum CourierKey: string
         return match ($this) {
             self::Leopards => LeopardsProvider::class,
             self::PostEx => PostExProvider::class,
+            self::Network => NetworkCourierProvider::class,
             default => null,
         };
+    }
+
+    /** One key, many companies: the parcel carries which (Shipment::courier_name). */
+    public function isNamed(): bool
+    {
+        return $this === self::Other || $this === self::Network;
     }
 
     public function isAvailable(): bool
@@ -77,10 +88,10 @@ enum CourierKey: string
         return array_values(array_filter(self::cases(), fn (self $courier) => ! in_array($courier, [self::Other, self::Daraz, self::OwnRider, self::Foodpanda], true)));
     }
 
-    /** The couriers a parcel can be typed in for: every one but the marketplace, which books its own, and the shop's own riders. */
+    /** The couriers a parcel can be typed in for: every one but the marketplace, which books its own, the shop's own riders, and one that books itself here. */
     public static function typedIn(): array
     {
-        return array_values(array_filter(self::cases(), fn (self $courier) => ! in_array($courier, [self::Daraz, self::OwnRider, self::Foodpanda], true)));
+        return array_values(array_filter(self::cases(), fn (self $courier) => ! in_array($courier, [self::Daraz, self::OwnRider, self::Foodpanda, self::Network], true)));
     }
 
     /** @return array<int, self> */

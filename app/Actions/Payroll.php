@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\AdvanceType;
+use App\Enums\CourierTool;
 use App\Enums\PayslipStatus;
 use App\Enums\RecordStatus;
 use App\Enums\RevisionAction;
@@ -309,10 +310,16 @@ class Payroll
      * Stop expecting an advance back. It costs the shop, so it reaches Net through
      * a linked Expense. No cash moves, so that Expense doesn't post to the ledger;
      * this row does. Only with the ledger on: otherwise a normal Expense does the job.
+     * A courier writes off a rider's COD shortage either way: that cash was a shipper's,
+     * so a plain Expense would take it out of the drawer a second time.
      */
     public static function writeOffAdvance(Employee $employee, float $amount, string $date, ?string $note, ?int $userId): EmployeeAdvance
     {
-        OwnerMoney::assertLedgerOn(Shop::findOrFail($employee->shop_id));
+        $shop = Shop::findOrFail($employee->shop_id);
+
+        if (! $shop->usesTool(CourierTool::Cod)) {
+            OwnerMoney::assertLedgerOn($shop);
+        }
 
         $amount = round($amount, 2);
 
@@ -351,9 +358,9 @@ class Payroll
         });
     }
 
-    public static function cancelAdvance(EmployeeAdvance $row, ?int $userId, ?string $reason = null): void
+    public static function cancelAdvance(EmployeeAdvance $row, ?int $userId, ?string $reason = null, bool $fromDeposit = false): void
     {
-        DB::transaction(function () use ($row, $userId, $reason) {
+        DB::transaction(function () use ($row, $userId, $reason, $fromDeposit) {
             $row = EmployeeAdvance::withoutGlobalScope(ExcludesCancelledScope::class)->whereKey($row->id)->lockForUpdate()->firstOrFail();
             $employee = Employee::whereKey($row->employee_id)->lockForUpdate()->firstOrFail();
 
@@ -363,6 +370,10 @@ class Payroll
 
             if ($row->payslip_id !== null) {
                 throw ValidationException::withMessages(['advance' => 'This came from a payslip. Cancel the payslip instead.']);
+            }
+
+            if ($row->cod_deposit_id !== null && ! $fromDeposit) {
+                throw ValidationException::withMessages(['advance' => 'This is a shortage on a COD deposit. Cancel the deposit under COD Cash instead.']);
             }
 
             if ($row->type === AdvanceType::Given && $employee->advanceBalance() < (float) $row->amount) {

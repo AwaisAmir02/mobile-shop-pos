@@ -2,13 +2,16 @@
 
 namespace App\Support;
 
+use App\Enums\RemittanceStatus;
 use App\Enums\ShopTerm;
 use App\Enums\WalletLoadDirection;
 use App\Models\Branch;
+use App\Models\CodRemittance;
 use App\Models\MoneyEntry;
 use App\Models\ShopAccount;
 use App\Services\Billing\Entitlements;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -44,6 +47,12 @@ use Illuminate\Support\Facades\DB;
  *   payment moved over or under what it settled at the bill's booked rate;
  *   the booked part is in Sales or Vendor payments, so the two add up to
  *   what really moved.
+ * - COD (Courier group C3): a deposit brings in the full cash of its parcels,
+ *   and a rider's shortage, or what a partner courier kept (an expense), goes back out as the advance against them, so the
+ *   two come to what was counted; a payout sends a shipper their net. The
+ *   charges taken off it are a sale paid by 'cod', where no money moves.
+ * - A courier network's branch cash going to head office leaves the branch the
+ *   day it is sent and reaches head office the day it is counted ('move').
  * - MoneyEntry: opening balances and count corrections ('entry', left out of
  *   in/out totals), and money moved between buckets ('move').
  */
@@ -65,6 +74,8 @@ class MoneyFlow
         'refund' => 'Refunds',
         'credit' => 'Store credit paid out',
         'prepaid' => 'Deposits & gift vouchers',
+        'cod' => 'COD handed in',
+        'cod_payout' => 'COD paid to shippers',
         'udhaar' => 'Udhaar',
         'counter' => 'Counter services',
         'wallet' => 'Wallet Loads',
@@ -84,7 +95,8 @@ class MoneyFlow
 
     private ?array $buckets = null;
 
-    public function __construct(private readonly int $shopId) {}
+    /** @param  ?int  $onlyBranchId  that branch's cash and accounts and nothing else (a courier network's branch staff) */
+    public function __construct(private readonly int $shopId, private readonly ?int $onlyBranchId = null) {}
 
     /** @return array<string, array{key: string, kind: string, label: string, sub: string, branch_id: ?int, account_id: ?int}> */
     public function buckets(): array
@@ -119,18 +131,26 @@ class MoneyFlow
             ];
         }
 
+        if ($this->onlyBranchId !== null) {
+            $buckets = array_filter($buckets, fn (array $bucket) => $bucket['branch_id'] === $this->onlyBranchId);
+        }
+
         return $this->buckets = $buckets;
     }
 
     /**
      * Every movement between two local dates (inclusive), oldest first.
      * Each: date (Y-m-d), bucket, amount (signed), source, label, link [route, param]|null.
+     * With $salesByDay, one row per day and place for sales instead of one per payment: enough for a balance.
      */
-    public function movements(?string $from = null, ?string $to = null): Collection
+    public function movements(?string $from = null, ?string $to = null, bool $salesByDay = false): Collection
     {
         $rows = collect()
-            ->concat($this->sales($from, $to))
+            ->concat($salesByDay ? $this->salesByDay($to) : $this->sales($from, $to))
             ->concat($this->courierPayouts($from, $to))
+            ->concat($this->codDeposits($from, $to))
+            ->concat($this->codRemittances($from, $to))
+            ->concat($this->shipperPayouts($from, $to))
             ->concat($this->refunds($from, $to))
             ->concat($this->creditCashOuts($from, $to))
             ->concat($this->prepaid($from, $to))
@@ -149,6 +169,7 @@ class MoneyFlow
 
         return $rows
             ->filter(fn (array $row) => round($row['amount'], 2) != 0.0)
+            ->when($this->onlyBranchId !== null, fn (Collection $rows) => $rows->filter(fn (array $row) => isset($this->buckets()[$row['bucket']])))
             ->sortBy(fn (array $row) => $row['date'].'|'.str_pad((string) $row['order'], 12, '0', STR_PAD_LEFT))
             ->values();
     }
@@ -164,7 +185,7 @@ class MoneyFlow
     {
         $asOf ??= self::today();
         $openings = $this->openings();
-        $movements = $this->movements(null, $asOf)->groupBy('bucket');
+        $movements = $this->movements(null, $asOf, salesByDay: true)->groupBy('bucket');
         $counts = MoneyEntry::withoutGlobalScopes()->where('shop_id', $this->shopId)->where('kind', MoneyEntry::COUNT)
             ->where('status', '!=', 'cancelled')->orderByDesc('entry_date')->orderByDesc('id')->get()
             ->groupBy(fn (MoneyEntry $entry) => $entry->toBucket());
@@ -206,7 +227,8 @@ class MoneyFlow
      */
     public function daily(string $from, string $to): Collection
     {
-        $fees = $this->feesByDay($from, $to);
+        // Fees are the whole shop's, so a branch on its own isn't shown them.
+        $fees = $this->onlyBranchId === null ? $this->feesByDay($from, $to) : [];
 
         return $this->movements($from, $to)
             ->groupBy('date')
@@ -258,7 +280,7 @@ class MoneyFlow
         return CarbonImmutable::now(Entitlements::TIMEZONE)->toDateString();
     }
 
-    private function sales(?string $from, ?string $to): array
+    private function salePayments(?string $from, ?string $to): QueryBuilder
     {
         return DB::table('sale_payments')
             ->join('sales', 'sales.id', '=', 'sale_payments.sale_id')
@@ -269,9 +291,25 @@ class MoneyFlow
             // Cash a courier collected arrives with its payout, net of deductions (courierPayouts()).
             // A gift voucher or deposit was money when it came in (prepaid()).
             // Tax a client withheld went to the tax department, never to the shop.
-            ->where(fn ($q) => $q->whereNull('sale_payments.payment_method')->orWhereNotIn('sale_payments.payment_method', ['trade_in', 'store_credit', 'exchange', 'contra', 'courier', 'gift_voucher', 'deposit', 'tax_withheld']))
+            // A courier's charges kept out of a shipper's COD were already here with the deposit (codDeposits()).
+            ->where(fn ($q) => $q->whereNull('sale_payments.payment_method')->orWhereNotIn('sale_payments.payment_method', ['trade_in', 'store_credit', 'exchange', 'contra', 'courier', 'gift_voucher', 'deposit', 'tax_withheld', 'cod']))
             ->when($from, fn ($q) => $q->where('sale_payments.payment_date', '>=', $from))
-            ->when($to, fn ($q) => $q->where('sale_payments.payment_date', '<=', $to))
+            ->when($to, fn ($q) => $q->where('sale_payments.payment_date', '<=', $to));
+    }
+
+    /** Added up in the database: a counter that takes a thousand payments a day has far too many to read one by one for a balance. */
+    private function salesByDay(?string $to): array
+    {
+        return $this->salePayments(null, $to)
+            // Money in and money out stay apart: a balance shows both.
+            ->groupBy('sale_payments.payment_date', 'sale_payments.payment_method', 'sale_payments.shop_account_id', 'sales.branch_id')->groupByRaw('sale_payments.amount < 0')
+            ->selectRaw('sale_payments.payment_date, sale_payments.payment_method, sale_payments.shop_account_id, sales.branch_id, SUM(sale_payments.amount) as amount')->get()
+            ->map(fn ($row) => $this->row($this->dateOf($row->payment_date), $this->bucketFor($row->payment_method, $row->shop_account_id, $row->branch_id), (float) $row->amount, 'sale', 'Sales', null, 0))->all();
+    }
+
+    private function sales(?string $from, ?string $to): array
+    {
+        return $this->salePayments($from, $to)
             ->get(['sale_payments.id', 'sale_payments.amount', 'sale_payments.payment_date', 'sale_payments.payment_method', 'sale_payments.shop_account_id', 'sales.id as sale_id', 'sales.branch_id'])
             ->map(fn ($row) => $this->row(
                 $this->dateOf($row->payment_date),
@@ -301,6 +339,47 @@ class MoneyFlow
                 // Food group: the shop's own rider handing cash in is the same settlement, shown as theirs.
                 ($row->courier === \App\Enums\CourierKey::OwnRider->value ? 'Rider cash handed in CS-' : 'Courier payout CS-').str_pad((string) $row->id, 6, '0', STR_PAD_LEFT),
                 $row->courier === \App\Enums\CourierKey::OwnRider->value ? ['riders.index', null] : ['courier-settlements.show', $row->id],
+                $row->id,
+            ))->all();
+    }
+
+    /** COD reaching a courier's office, in full: a shortage goes back out with its advance (payroll()). */
+    private function codDeposits(?string $from, ?string $to): array
+    {
+        return DB::table('cod_deposits')
+            ->leftJoin('courier_riders', 'courier_riders.id', '=', 'cod_deposits.courier_rider_id')
+            ->leftJoin('employees', 'employees.id', '=', 'courier_riders.employee_id')
+            ->where('cod_deposits.shop_id', $this->shopId)->where('cod_deposits.status', '!=', 'cancelled')
+            ->when($from, fn ($q) => $q->where('cod_deposits.deposit_date', '>=', $from))
+            ->when($to, fn ($q) => $q->where('cod_deposits.deposit_date', '<=', $to))
+            ->get(['cod_deposits.*', 'employees.name as rider_name'])
+            ->map(fn ($row) => $this->row(
+                $this->dateOf($row->deposit_date),
+                $this->bucketFor($row->payment_method, $row->shop_account_id, $row->branch_id),
+                (float) $row->expected,
+                'cod',
+                'COD CD-'.str_pad((string) $row->id, 6, '0', STR_PAD_LEFT).($row->courier !== null ? ' from '.\App\Enums\CourierKey::from($row->courier)->label() : ($row->rider_name ? ' from '.$row->rider_name : ' at the office')),
+                ['cod.index', ['tab' => 'deposits']],
+                $row->id,
+            ))->all();
+    }
+
+    /** What a courier paid its shippers: their COD less tax and charges. */
+    private function shipperPayouts(?string $from, ?string $to): array
+    {
+        return DB::table('shipper_payouts')
+            ->join('customers', 'customers.id', '=', 'shipper_payouts.customer_id')
+            ->where('shipper_payouts.shop_id', $this->shopId)->where('shipper_payouts.status', '!=', 'cancelled')
+            ->when($from, fn ($q) => $q->where('shipper_payouts.payout_date', '>=', $from))
+            ->when($to, fn ($q) => $q->where('shipper_payouts.payout_date', '<=', $to))
+            ->get(['shipper_payouts.*', 'customers.name as customer_name', 'customers.business_name'])
+            ->map(fn ($row) => $this->row(
+                $this->dateOf($row->payout_date),
+                $this->bucketFor($row->payment_method, $row->shop_account_id, $row->branch_id),
+                -(float) $row->net_amount,
+                'cod_payout',
+                'COD paid SP-'.str_pad((string) $row->id, 6, '0', STR_PAD_LEFT).' to '.($row->business_name ?: $row->customer_name),
+                ['cod.payout', $row->id],
                 $row->id,
             ))->all();
     }
@@ -658,7 +737,7 @@ class MoneyFlow
                         $this->bucketFor($row->payment_method, $row->shop_account_id, null),
                         -(float) $row->amount,
                         'owner',
-                        $label.($row->note ? ': '.$row->note : ''),
+                        (($row->kind ?? null) === 'cod' ? 'Tax withheld from shippers paid over' : $label).($row->note ? ': '.$row->note : ''),
                         null,
                         $row->id,
                     );
@@ -716,6 +795,36 @@ class MoneyFlow
         $offset = CarbonImmutable::now(Entitlements::TIMEZONE)->utcOffset();
 
         return "DATE(DATE_ADD({$column}, INTERVAL {$offset} MINUTE))";
+    }
+
+    /** A branch's cash sent to head office (CodRemittances): between the two days it is in no bucket. */
+    private function codRemittances(?string $from, ?string $to): array
+    {
+        $rows = [];
+        $within = fn (string $date) => ($from === null || $date >= $from) && ($to === null || $date <= $to);
+        $remittances = DB::table('cod_remittances')->join('branches', 'branches.id', '=', 'cod_remittances.branch_id')
+            ->where('cod_remittances.shop_id', $this->shopId)->where('cod_remittances.status', '!=', RemittanceStatus::Cancelled->value)
+            ->when($from, fn ($q) => $q->where(fn ($q) => $q->where('sent_on', '>=', $from)->orWhere('received_on', '>=', $from)))
+            ->when($to, fn ($q) => $q->where('sent_on', '<=', $to))
+            ->get(['cod_remittances.*', 'branches.name as branch_name']);
+
+        foreach ($remittances as $row) {
+            $received = $row->status === RemittanceStatus::Received->value;
+            // Counted short, the rest is still the branch's to explain.
+            $amount = $received ? (float) $row->received_amount : (float) $row->cod_amount + (float) $row->other_amount;
+            $number = CodRemittance::numberOf($row->id);
+            $link = ['cod.index', ['tab' => 'branches']];
+
+            if ($within($this->dateOf($row->sent_on))) {
+                $rows[] = $this->row($this->dateOf($row->sent_on), $this->bucketFor('cash', null, $row->branch_id), -$amount, 'move', 'Cash to head office '.$number, $link, $row->id);
+            }
+
+            if ($received && $within($this->dateOf($row->received_on))) {
+                $rows[] = $this->row($this->dateOf($row->received_on), $this->bucketFor($row->payment_method, $row->shop_account_id, null), $amount, 'move', 'Cash from '.$row->branch_name.' '.$number, $link, $row->id);
+            }
+        }
+
+        return $rows;
     }
 
     private function dateOf($value): string

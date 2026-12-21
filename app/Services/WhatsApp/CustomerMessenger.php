@@ -54,6 +54,23 @@ class CustomerMessenger
         return $contact;
     }
 
+    /** Someone who isn't one of the shop's customers: a parcel's receiver. */
+    public static function contactForPhone(ShopChannelConnection $connection, ?string $phone, ?string $name): ?WhatsAppContact
+    {
+        $waId = PhoneNumber::normalize($phone);
+
+        if ($waId === null) {
+            return null;
+        }
+
+        $contact = WhatsAppContact::withoutGlobalScope(ShopScope::class)->firstOrNew(['shop_id' => $connection->shop_id, 'wa_id' => $waId]);
+        $contact->shop_channel_connection_id ??= $connection->id;
+        $contact->profile_name ??= $name;
+        $contact->save();
+
+        return $contact;
+    }
+
     public function deliver(
         ShopChannelConnection $connection,
         WhatsAppContact $contact,

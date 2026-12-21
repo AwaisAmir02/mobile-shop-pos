@@ -6,6 +6,7 @@ use App\Enums\RecordStatus;
 use App\Ledger\ChartOfAccounts as Chart;
 use App\Ledger\EntryBuilder;
 use App\Ledger\Line;
+use App\Models\WithholdingPayment;
 use Illuminate\Database\Eloquent\Model;
 
 class WithholdingPaymentBuilder implements EntryBuilder
@@ -24,6 +25,6 @@ class WithholdingPaymentBuilder implements EntryBuilder
 
     public function description(Model $document): string
     {
-        return 'Withheld salary paid over'.($document->note ? ': '.$document->note : '');
+        return ($document->kind === WithholdingPayment::KIND_COD ? 'Tax withheld from shippers paid over' : 'Withheld salary paid over').($document->note ? ': '.$document->note : '');
     }
 }

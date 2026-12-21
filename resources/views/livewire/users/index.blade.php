@@ -3,15 +3,18 @@
 use App\Enums\LimitKey;
 use App\Exceptions\UsageLimitReached;
 use App\Livewire\Concerns\Toasts;
+use App\Models\Branch;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\Billing\Entitlements;
 use App\Support\BranchContext;
+use App\Support\CourierNetwork;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
@@ -26,7 +29,13 @@ new #[Layout('layouts.app')] #[Title('Team')] class extends Component
     public string $email = '';
     public string $phone = '';
     public ?int $roleId = null;
+    /** '' for every branch, a branch's id, 'several' (then $branchIds) or 'none' */
     public string $branchId = '';
+    /** @var list<string> */
+    public array $branchIds = [];
+
+    /** Counts every opening of the form, so its dropdowns are drawn again with this person's role and branch instead of the last label. */
+    public int $formKey = 0;
 
     public ?int $resettingId = null;
     public string $newPassword = '';
@@ -39,29 +48,47 @@ new #[Layout('layouts.app')] #[Title('Team')] class extends Component
         $multipleBranches = BranchContext::current()->hasMultipleBranches($shopId);
 
         return [
-            'users' => User::where('shop_id', $shopId)->with(['role', 'branch'])->orderByDesc('is_owner')->orderBy('name')->get(),
+            'users' => User::where('shop_id', $shopId)->where('is_rider', false)->with(['role', 'branch'])->orderByDesc('is_owner')->orderBy('name')->get(),
             'roles' => Role::orderBy('name')->get(),
-            'multipleBranches' => $multipleBranches,
-            'branches' => $multipleBranches ? BranchContext::current()->branchesFor($shopId) : collect(),
+            // Someone with no branch yet can still be given one after the others were archived.
+            'multipleBranches' => $multipleBranches = $multipleBranches || User::where('shop_id', $shopId)->whereJsonLength('branch_ids', 0)->exists(),
+            'branches' => $multipleBranches ? BranchContext::current()->choicesFor(Auth::user()) : collect(),
+            'branchNames' => $multipleBranches ? Branch::withoutGlobalScopes()->where('shop_id', $shopId)->pluck('name', 'id') : collect(),
+            'mayGiveAll' => Auth::user()->allowedBranchIds() === null,
         ];
     }
 
     public function openCreate(): void
     {
         $this->resetForm();
+        $this->formKey++;
+        // Whoever adds them gives what they have; in a courier network the choice has to be made, so nobody sees a branch by accident.
+        $this->branchId = match (true) {
+            CourierNetwork::usedBy(Auth::user()->shop) => 'none',
+            Auth::user()->allowedBranchIds() !== null => (string) BranchContext::current()->restrictedBranchId(),
+            default => '',
+        };
         $this->dispatch('open-modal', name: 'user-form');
     }
 
     public function openEdit(int $id): void
     {
-        $user = User::where('shop_id', Auth::user()->shop_id)->findOrFail($id);
+        $user = User::where('shop_id', Auth::user()->shop_id)->where('is_rider', false)->findOrFail($id);
 
         $this->editingId = $user->id;
+        $this->formKey++;
         $this->name = $user->name;
         $this->email = (string) $user->email;
         $this->phone = $user->phone ? '0'.substr($user->phone, 2) : '';
         $this->roleId = $user->role_id;
-        $this->branchId = (string) ($user->branch_id ?? '');
+        $allowed = $user->allowedBranchIds();
+        $this->branchIds = array_map('strval', $allowed ?? []);
+        $this->branchId = match (true) {
+            $allowed === null => '',
+            $allowed === [] => 'none',
+            count($allowed) > 1 => 'several',
+            default => (string) $allowed[0],
+        };
 
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'user-form');
@@ -85,22 +112,21 @@ new #[Layout('layouts.app')] #[Title('Team')] class extends Component
                 }
             }],
             'roleId' => [$editingOwner ? 'nullable' : 'required', 'integer', Rule::exists('roles', 'id')->where('shop_id', Auth::user()->shop_id)],
-            'branchId' => ['nullable', 'integer', Rule::exists('branches', 'id')->where('shop_id', Auth::user()->shop_id)->whereNull('archived_at')],
+            'branchId' => ['nullable', 'string', 'max:20'],
+            'branchIds' => ['array'],
         ]);
 
-        // Empty means every branch. The owner is never tied to one.
-        $branchId = $editingOwner || $this->branchId === '' ? null : (int) $this->branchId;
+        $user = $this->editingId ? User::where('shop_id', Auth::user()->shop_id)->where('is_rider', false)->findOrFail($this->editingId) : null;
+        $branches = User::branchAttributes($this->chosenBranches($user));
 
-        if ($this->editingId) {
-            $user = User::where('shop_id', Auth::user()->shop_id)->findOrFail($this->editingId);
+        if ($user !== null) {
 
             $user->update([
                 'name' => $this->name,
                 'email' => $this->email !== '' ? $this->email : null,
                 'phone' => $normalizedPhone,
                 'role_id' => $user->is_owner ? null : $this->roleId,
-                'branch_id' => $user->is_owner ? null : $branchId,
-            ]);
+            ] + $branches);
 
             $this->toastSuccess('User updated.');
         } else {
@@ -119,16 +145,63 @@ new #[Layout('layouts.app')] #[Title('Team')] class extends Component
                 'phone' => $normalizedPhone,
                 'password' => Hash::make(str()->random(24)),
                 'role_id' => $this->roleId,
-                'branch_id' => $branchId,
                 'is_owner' => false,
                 'email_verified_at' => now(),
-            ]);
+            ] + $branches);
 
             $this->toastSuccess('User created. Set their password from the reset action below.');
         }
 
         $this->dispatch('close-modal', name: 'user-form');
         $this->resetForm();
+    }
+
+    /**
+     * The branches picked on the form, as User::allowedBranchIds() gives
+     * them. Nobody can give a branch they can't see themselves, to someone
+     * else or to their own login; leaving a person's as they were is fine.
+     *
+     * @return list<int>|null
+     */
+    protected function chosenBranches(?User $user): ?array
+    {
+        // The owner is never tied to a branch.
+        if ($user?->is_owner) {
+            return null;
+        }
+
+        $was = $user?->allowedBranchIds();
+        $ids = match ($this->branchId) {
+            '' => null,
+            'none' => [],
+            'several' => array_values(array_unique(array_map('intval', $this->branchIds))),
+            default => [(int) $this->branchId],
+        };
+
+        // Where they already work stays first: it is where they start.
+        if ($ids !== null && in_array($user?->branch_id, $ids, true)) {
+            $ids = array_values(array_unique([$user->branch_id, ...$ids]));
+        }
+
+        if ($user !== null && $ids === $was && ! ($this->branchId === 'several' && $ids === [])) {
+            return $was;
+        }
+
+        $mine = Auth::user()->allowedBranchIds();
+        $open = BranchContext::current()->choicesFor(Auth::user())->pluck('id');
+
+        $problem = match (true) {
+            $this->branchId === 'several' && $ids === [] => 'Tick the branches they can see.',
+            $ids === null && $mine !== null => 'You can only give the branches you can see yourself.',
+            $ids !== null && collect($ids)->diff($open)->isNotEmpty() => $mine === null ? 'Choose one of your branches.' : 'You can only give the branches you can see yourself.',
+            default => null,
+        };
+
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['branchId' => $problem]);
+        }
+
+        return $ids;
     }
 
     public function openResetPassword(int $id): void
@@ -145,7 +218,7 @@ new #[Layout('layouts.app')] #[Title('Team')] class extends Component
             'newPassword' => ['required', 'confirmed', Password::defaults()],
         ]);
 
-        $user = User::where('shop_id', Auth::user()->shop_id)->findOrFail($this->resettingId);
+        $user = User::where('shop_id', Auth::user()->shop_id)->where('is_rider', false)->findOrFail($this->resettingId);
         $user->update(['password' => Hash::make($this->newPassword)]);
 
         $this->toastSuccess("Password reset for {$user->loginLabel()}.");
@@ -155,7 +228,7 @@ new #[Layout('layouts.app')] #[Title('Team')] class extends Component
 
     public function delete(int $id): void
     {
-        $user = User::where('shop_id', Auth::user()->shop_id)->findOrFail($id);
+        $user = User::where('shop_id', Auth::user()->shop_id)->where('is_rider', false)->findOrFail($id);
 
         if ($user->is_owner) {
             $this->toastError('The shop owner account cannot be deleted.');
@@ -188,7 +261,7 @@ new #[Layout('layouts.app')] #[Title('Team')] class extends Component
 
     protected function resetForm(): void
     {
-        $this->reset(['editingId', 'name', 'email', 'phone', 'roleId', 'branchId']);
+        $this->reset(['editingId', 'name', 'email', 'phone', 'roleId', 'branchId', 'branchIds']);
         $this->resetErrorBag();
     }
 }; ?>
@@ -227,7 +300,14 @@ new #[Layout('layouts.app')] #[Title('Team')] class extends Component
                     @endif
                 </x-ui.table-cell>
                 @if ($multipleBranches)
-                    <x-ui.table-cell label="Branch">{{ $user->is_owner || ! $user->branch ? 'All branches' : $user->branch->name }}</x-ui.table-cell>
+                    <x-ui.table-cell label="Branch">
+                        @php($sees = $user->allowedBranchIds())
+                        @if ($sees === [])
+                            <x-ui.badge variant="warning">No branch yet</x-ui.badge>
+                        @else
+                            {{ $sees === null ? 'All branches' : collect($sees)->map(fn ($id) => $branchNames[$id] ?? null)->filter()->implode(', ') }}
+                        @endif
+                    </x-ui.table-cell>
                 @endif
                 <x-ui.table-cell actions align="right">
                     <x-ui.row-actions label="Actions for {{ $user->name }}">
@@ -265,26 +345,44 @@ new #[Layout('layouts.app')] #[Title('Team')] class extends Component
                         <x-ui.input wire:model="phone" id="phone" type="tel" inputmode="tel" />
                     </x-ui.field>
 
-                    <x-ui.field label="Role" name="roleId" for="roleId">
-                        <x-ui.select wire:model="roleId" id="roleId">
-                            <option value="">Select a role</option>
-                            @foreach ($roles as $role)
-                                <option value="{{ $role->id }}">{{ $role->name }}</option>
-                            @endforeach
-                        </x-ui.select>
-                    </x-ui.field>
-
-                    @if ($multipleBranches)
-                        <x-ui.field label="Branch" name="branchId" for="branchId" help="Staff tied to a branch only see and record that branch's work">
-                            <x-ui.select wire:model="branchId" id="branchId">
-                                <option value="">All branches</option>
-                                @foreach ($branches as $branch)
-                                    <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                    <div wire:key="role-{{ $formKey }}">
+                        <x-ui.field label="Role" name="roleId" for="roleId">
+                            <x-ui.select wire:model="roleId" id="roleId">
+                                <option value="">Select a role</option>
+                                @foreach ($roles as $role)
+                                    <option value="{{ $role->id }}">{{ $role->name }}</option>
                                 @endforeach
                             </x-ui.select>
                         </x-ui.field>
+                    </div>
+
+                    @if ($multipleBranches)
+                        <div wire:key="branch-{{ $formKey }}">
+                            <x-ui.field label="Branch" name="branchId" for="branchId" help="They only see and record the work of the branches you choose, at Main too">
+                                <x-ui.select wire:model.live="branchId" id="branchId">
+                                    @if ($mayGiveAll || $branchId === '')<option value="">All branches</option>@endif
+                                    @foreach ($branches as $branch)
+                                        <option value="{{ $branch->id }}">{{ $branch->name }}</option>
+                                    @endforeach
+                                    @if ($branches->count() > 1 || $branchId === 'several')<option value="several">More than one branch</option>@endif
+                                    <option value="none">No branch yet</option>
+                                </x-ui.select>
+                            </x-ui.field>
+                        </div>
                     @endif
                 </div>
+
+                @if ($multipleBranches && $branchId === 'several')
+                    <fieldset class="space-y-2" data-branch-choices>
+                        <legend class="mb-1 text-sm font-semibold text-ink">Branches they can see</legend>
+                        @foreach ($branches as $branch)
+                            <x-ui.checkbox wire:model="branchIds" value="{{ $branch->id }}" :label="$branch->name" wire:key="see-{{ $branch->id }}" />
+                        @endforeach
+                        <p class="text-xs text-ink-faint">They work in one at a time and switch at the top of the screen.</p>
+                    </fieldset>
+                @elseif ($multipleBranches && $branchId === 'none')
+                    <p class="text-sm text-ink-faint" data-no-branch-note>They can sign in but see nothing until you choose a branch.</p>
+                @endif
 
                 @unless ($editingId)
                     <p class="text-sm text-ink-faint">

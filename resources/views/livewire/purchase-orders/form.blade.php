@@ -131,7 +131,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
             'vendors' => Vendor::query()->orderBy('name')->get(),
             'products' => $products,
             'productsById' => $products->keyBy('id'),
-            'branches' => $context->restrictedBranchId() ? collect() : $context->branchesFor($shopId),
+            'branches' => $context->restrictedBranchId() !== null ? collect() : $context->branchesFor($shopId),
             'imports' => Auth::user()->shop->usesTool(\App\Enums\CompanyTool::Imports),
         ];
     }

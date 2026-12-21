@@ -104,7 +104,7 @@ new #[Layout('layouts.app')] #[Title('Record Courier Payout')] class extends Com
     {
         return [
             'shipments' => $this->waiting()->keyBy('id'),
-            'courierLabel' => $this->courierKey() === CourierKey::Other && $this->name !== '' ? $this->name : $this->courierKey()->label(),
+            'courierLabel' => $this->courierKey()->isNamed() && $this->name !== '' ? $this->name : $this->courierKey()->label(),
             'paymentAccounts' => $this->paymentAccounts(),
             'totals' => $this->totals(),
         ];

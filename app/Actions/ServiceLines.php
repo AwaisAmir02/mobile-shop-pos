@@ -157,6 +157,8 @@ class ServiceLines
         FoodOrders::billCancelled($sale);
         CakeOrders::billCancelled($sale);
         CateringEvents::billCancelled($sale);
+        // Courier group: a parcel's receipt is cancelled with the parcel.
+        Consignments::billCancelled($sale);
     }
 
     /** Whether the sale has any line that isn't goods. */

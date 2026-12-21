@@ -42,6 +42,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // A courier's shippers in its shipper portal (/ship/{code}): their own logins, never staff.
+        'shipper' => [
+            'driver' => 'session',
+            'provider' => 'shipper_logins',
+        ],
     ],
 
     /*
@@ -65,6 +71,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'shipper_logins' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\ShipperLogin::class,
         ],
 
         // 'users' => [

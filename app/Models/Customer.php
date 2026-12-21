@@ -221,6 +221,8 @@ class Customer extends Model
             || SalesOrder::withoutGlobalScopes()->where('customer_id', $this->id)->exists()
             || PartyLedgerEntry::withoutGlobalScope(ExcludesCancelledScope::class)->where('customer_id', $this->id)->exists()
             // A school family: their children's records hang off this customer.
-            || Student::withoutGlobalScopes()->where('customer_id', $this->id)->exists();
+            || Student::withoutGlobalScopes()->where('customer_id', $this->id)->exists()
+            // A courier's shipper: their parcels.
+            || Consignment::withoutGlobalScopes()->where('customer_id', $this->id)->exists();
     }
 }

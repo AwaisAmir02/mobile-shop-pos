@@ -423,7 +423,7 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
                     @foreach ($recordedPayments as $payment)
                         <li class="flex flex-wrap items-center justify-between gap-2">
                             <span class="text-ink-faint">{{ $payment->payment_date->format('d M Y') }} · Rs {{ number_format($payment->amount, 2) }}</span>
-                            <span class="text-ink-muted">Paid by: <span class="font-semibold text-ink">{{ $payment->methodLabel() }}</span>{{ $payment->note && ! in_array($payment->payment_method?->value, ['contra', 'tax_withheld'], true) ? ' · '.$payment->note : '' }}
+                            <span class="text-ink-muted">Paid by: <span class="font-semibold text-ink">{{ $payment->methodLabel() }}</span>{{ $payment->note && ! in_array($payment->payment_method?->value, ['contra', 'tax_withheld', 'cod'], true) ? ' · '.$payment->note : '' }}
                                 @if ($payment->payment_method === \App\Enums\SalePaymentMethod::TaxWithheld && (float) $payment->amount > 0 && $this->takesWithholding() && ! $sale->payments->contains('note', 'Reverses payment #'.$payment->id))
                                     <button type="button" wire:click="reverseWithholding({{ $payment->id }})" wire:confirm="Undo this withholding? A reversal is added; nothing is deleted." class="ml-2 text-xs font-semibold text-link hover:underline">Undo</button>
                                 @endif

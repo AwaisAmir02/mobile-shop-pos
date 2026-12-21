@@ -47,7 +47,7 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
 
         return [
             'employees' => $employees,
-            'branches' => $context->restrictedBranchId() ? collect() : $context->branchesFor($shopId),
+            'branches' => $context->restrictedBranchId() !== null ? collect() : $context->branchesFor($shopId),
             'showBranch' => $context->hasMultipleBranches($shopId),
             'logins' => User::where('shop_id', $shopId)->orderBy('name')->get(),
             'showNotice' => $this->showPayrollNotice(),

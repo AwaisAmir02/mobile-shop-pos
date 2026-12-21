@@ -249,6 +249,10 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
                             <span class="text-xs text-ink-faint">Advance written off</span>
                         @elseif ($expense->payslip_id !== null)
                             <span class="text-xs text-ink-faint">From Payroll</span>
+                        @elseif ($expense->cod_deposit_id !== null)
+                            <span class="text-xs text-ink-faint">From COD Cash</span>
+                        @elseif ($expense->franchise_id !== null)
+                            <span class="text-xs text-ink-faint">From Franchises</span>
                         @elseif (! $expense->isCancelled() && auth()->user()->hasAccessTo('expenses-edit-cancel'))
                             <x-ui.row-actions label="Actions for {{ $expense->description }}">
                                 <x-ui.menu-item wire:click="openEdit({{ $expense->id }})">Edit</x-ui.menu-item>

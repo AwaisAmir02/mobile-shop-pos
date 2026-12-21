@@ -3,6 +3,8 @@
 use App\Actions\MoneyEntries;
 use App\Livewire\Concerns\Toasts;
 use App\Models\MoneyEntry;
+use App\Support\BranchContext;
+use App\Support\CourierNetwork;
 use App\Support\MoneyFlow;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
@@ -49,9 +51,15 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
         }
     }
 
+    /** @var array<string, array>|null */
+    protected ?array $myBuckets = null;
+
     protected function flow(): MoneyFlow
     {
-        return new MoneyFlow((int) Auth::user()->shop_id);
+        $shopId = (int) Auth::user()->shop_id;
+
+        // Courier Network: a branch sees and counts its own drawer, head office all of them.
+        return new MoneyFlow($shopId, CourierNetwork::usedBy(Auth::user()->shop) ? BranchContext::current()->restrictedBranchId() : null);
     }
 
     public function setTab(string $tab): void
@@ -153,8 +161,21 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
     public function cancelEntry(int $id): void
     {
         $entry = MoneyEntry::findOrFail($id);
+        abort_unless($this->ownEntry($entry), 403);
         MoneyEntries::cancel($entry, Auth::id());
         $this->toastSuccess($entry->kindLabel().' cancelled.');
+    }
+
+    /** Between buckets this person sees; everyone's for anyone but a network's branch staff. */
+    protected function ownEntry(MoneyEntry $entry): bool
+    {
+        if (BranchContext::current()->restrictedBranchId() === null || ! CourierNetwork::usedBy(Auth::user()->shop)) {
+            return true;
+        }
+
+        $buckets = $this->myBuckets ??= $this->flow()->buckets();
+
+        return collect([$entry->fromBucket(), $entry->toBucket()])->filter()->every(fn (string $bucket) => isset($buckets[$bucket]));
     }
 
     /** The expected balance shown on the count form, for the chosen day. */
@@ -212,7 +233,7 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
         if ($this->tab === 'entries') {
             $data['entries'] = MoneyEntry::withoutGlobalScope(\App\Models\Scopes\ExcludesCancelledScope::class)
                 ->with(['user', 'fromAccount', 'toAccount', 'branch'])
-                ->latest('entry_date')->latest('id')->limit(200)->get();
+                ->latest('entry_date')->latest('id')->limit(200)->get()->filter(fn (MoneyEntry $entry) => $this->ownEntry($entry))->values();
         }
 
         return $data;

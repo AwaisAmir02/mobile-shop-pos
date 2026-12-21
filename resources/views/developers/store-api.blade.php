@@ -4,10 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, follow">
-    <title>Online Store API · HisabOKitab developers</title>
+    <title>{{ $title ?? 'Online Store API' }} · HisabOKitab developers</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
     @vite(['resources/css/app.css'])
-    {{-- The contract itself is docs/channel-api-v1.md, rendered here so it can't drift from the copy in the code. --}}
+    {{-- The contract itself is a file in docs/, rendered here so it can't drift from the copy in the code. --}}
     <style>
         .api-doc h1 { font-size: 1.875rem; font-weight: 800; margin: 0 0 1rem; }
         .api-doc h2 { font-size: 1.375rem; font-weight: 700; margin: 2.5rem 0 .75rem; padding-top: 1rem; border-top: 1px solid rgb(0 0 0 / .08); }

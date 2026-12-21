@@ -3,6 +3,7 @@
 namespace App\ReportQueries;
 
 use App\Actions\OwnerMoney;
+use App\Actions\ShipperPayouts;
 use App\Enums\RecordStatus;
 use App\Enums\SaleStatus;
 use App\Enums\UdhaarTransactionType;
@@ -41,9 +42,30 @@ class LedgerHealthReport
             $this->employeeAdvances(),
             $this->withholdings(),
             $this->storeCredit(),
+            // Only a courier with COD parcels.
+            ...(DB::table('consignments')->where('shop_id', $this->shop->id)->where('status', 'delivered')->where('cod_amount', '>', 0)->exists() ? $this->courierCod() : []),
+            // Only a courier with franchises.
+            ...(DB::table('franchise_entries')->where('shop_id', $this->shop->id)->exists() ? [$this->franchiseShares()] : []),
             // Only a shop that has moved stock between branches: every other shop's list stays as it was.
             ...(DB::table('stock_transfers')->where('shop_id', $this->shop->id)->where('status', '!=', 'draft')->exists() ? [$this->stockInTransit()] : []),
         ];
+    }
+
+    /** Courier group: cash still with riders, and cash owed to shippers. */
+    protected function courierCod(): array
+    {
+        $parcels = fn () => DB::table('consignments')->where('shop_id', $this->shop->id)->where('status', 'delivered')->where('cod_amount', '>', 0);
+
+        return [
+            $this->check('COD not handed in yet', $this->ledgerBalance(Chart::COD_TO_HAND_IN), (float) $parcels()->whereNull('cod_deposit_id')->sum('cod_amount'), 0.0, 'What riders still have to hand in, on COD Cash.'),
+            $this->check('COD owed to shippers', -$this->ledgerBalance(Chart::COD_OWED), (float) $parcels()->whereNull('shipper_payout_id')->sum('cod_amount'), 0.0, 'Collected and not paid out yet, before charges and tax.'),
+        ];
+    }
+
+    /** Courier Network: the same balance the Franchises screen shows, added up over all of them. */
+    protected function franchiseShares(): array
+    {
+        return $this->check('Owed to franchises', -$this->ledgerBalance(Chart::FRANCHISE_OWED), (float) DB::table('franchise_entries')->where('shop_id', $this->shop->id)->whereNull('cancelled_at')->sum('amount'), 0.0, 'Shares earned and corrections, less what was paid, on Franchises.');
     }
 
     /** Round B: what is on its way between branches, at the cost it left with. */
@@ -224,9 +246,11 @@ class LedgerHealthReport
 
     protected function withholdings(): array
     {
-        $held = OwnerMoney::withheldBalance($this->shop->id);
+        // A courier's tax withheld from shippers is held in the same account.
+        $tax = ShipperPayouts::taxHeld($this->shop->id);
+        $held = round(OwnerMoney::withheldBalance($this->shop->id) + $tax, 2);
 
-        return $this->check('Salary amounts held', -$this->ledgerBalance(Chart::WITHHOLDINGS), $held, 0.0, 'Held for someone else on paid payslips, less what has been paid over.');
+        return $this->check('Salary amounts held', -$this->ledgerBalance(Chart::WITHHOLDINGS), $held, 0.0, 'Held for someone else on paid payslips, less what has been paid over.'.($tax != 0.0 ? ' Includes the tax withheld from shippers.' : ''));
     }
 
     protected function storeCredit(): array

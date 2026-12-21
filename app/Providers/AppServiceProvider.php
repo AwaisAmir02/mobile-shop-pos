@@ -79,6 +79,11 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(600)->by('ip:'.$request->ip()),
         ]);
 
+        RateLimiter::for('courier-api', fn (Request $request) => [
+            Limit::perMinute(120)->by('token:'.sha1((string) $request->bearerToken())),
+            Limit::perMinute(600)->by('ip:'.$request->ip()),
+        ]);
+
         RateLimiter::for('site', fn (Request $request) => Limit::perMinute(300)->by('site:'.$request->ip()));
 
         // Every Livewire action posts here. Signed-in staff get a lot of room; guests only reach login, signup and password reset.

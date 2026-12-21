@@ -22,6 +22,8 @@ class EmployeeAdvance extends Model
         'employee_id',
         'user_id',
         'payslip_id',
+        // A rider short on a COD deposit (App\Actions\CodDeposits).
+        'cod_deposit_id',
         'shop_account_id',
         'type',
         'amount',

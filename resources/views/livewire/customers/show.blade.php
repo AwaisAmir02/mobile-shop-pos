@@ -238,6 +238,10 @@ new #[Layout('layouts.app')] #[Title('Customer Profile')] class extends Componen
 @if (auth()->user()->shop?->isServiceTrade())
     <livewire:customers.service-panel :customer-id="$customer->id" />
 @endif
+@if (auth()->user()->shop?->usesTool(\App\Enums\CourierTool::Parcels))
+    <livewire:customers.courier-terms :customer-id="$customer->id" />
+    @if (auth()->user()->shop->usesTool(\App\Enums\CourierTool::ShipperPortal) || auth()->user()->shop->usesTool(\App\Enums\CourierTool::ShipperApi))<livewire:customers.shipper-access :customer-id="$customer->id" />@endif
+@endif
 
     <x-ui.stat-row>
         <x-ui.stat label="Total Owed" value="Rs {{ number_format(abs($totalOwed), 2) }}" :sub="$totalOwed < 0 ? ShopTerm::say('In advance · as on the Udhaar list') : ShopTerm::say('Udhaar, sales and services · as on the Udhaar list')" />

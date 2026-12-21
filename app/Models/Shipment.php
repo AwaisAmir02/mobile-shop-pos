@@ -125,10 +125,10 @@ class Shipment extends Model
         return $this->courier_connection_id === null;
     }
 
-    /** The courier's name as the shop knows it ("Other" carries its own). */
+    /** The courier's name as the shop knows it ("Other", and a courier on HisabOKitab, carry their own). */
     public function courierLabel(): string
     {
-        return $this->courier === CourierKey::Other && filled($this->courier_name) ? $this->courier_name : $this->courier->label();
+        return $this->courier->isNamed() && filled($this->courier_name) ? $this->courier_name : $this->courier->label();
     }
 
     /**

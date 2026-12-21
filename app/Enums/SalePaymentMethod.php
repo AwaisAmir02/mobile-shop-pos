@@ -26,6 +26,8 @@ enum SalePaymentMethod: string
     case Deposit = 'deposit';
     /** Income tax the client kept back and paid on the shop's behalf, by its certificate (App\Actions\ClientWithholding). No money moves. */
     case TaxWithheld = 'tax_withheld';
+    /** A courier's charges kept out of the COD it holds for the shipper (App\Actions\ShipperPayouts). No money moves. */
+    case Cod = 'cod';
 
     public function label(): string
     {
@@ -40,6 +42,7 @@ enum SalePaymentMethod: string
             self::GiftVoucher => 'Gift voucher',
             self::Deposit => 'Deposit',
             self::TaxWithheld => 'Tax withheld by client',
+            self::Cod => 'Taken off COD',
         };
     }
 
@@ -86,6 +89,10 @@ enum SalePaymentMethod: string
 
         if ($case === self::TaxWithheld) {
             throw ValidationException::withMessages(['paymentMethod' => 'Tax a client kept back is recorded on the invoice, with its certificate.']);
+        }
+
+        if ($case === self::Cod) {
+            throw ValidationException::withMessages(['paymentMethod' => 'Charges come off a shipper\'s COD when you pay them, under COD Cash.']);
         }
 
         if ($case === self::StoreCredit) {

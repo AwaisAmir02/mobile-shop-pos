@@ -11,7 +11,7 @@ use App\Enums\BusinessGroup;
  * footer and the sitemap. Two levels, both served at /industries/{slug}:
  *
  *  - groups(): one overview page per BusinessGroup (Shops, Wholesale,
- *    Online, Salon & Gym, Repair, Schools, Food, Companies), listing its business types;
+ *    Online, Salon & Gym, Repair, Schools, Food, Companies, Courier), listing its business types;
  *  - all(): one full page per business type (BusinessCategory), with the
  *    same shape as a SiteFeatures page plus `group`, `category` and `short`.
  *
@@ -263,6 +263,32 @@ class SiteIndustries
                     ['What your plan needs', 'Import shipments and landed cost sit with purchase orders, so they come with plans that include purchase orders. Timesheets are logged against your staff records, which live in Payroll, so they come with plans that include payroll.'],
                 ],
                 'related' => ['udhaar', 'payroll', 'reports'],
+            ],
+            'courier-logistics' => [
+                'group' => BusinessGroup::Courier,
+                'name' => 'Courier & Logistics',
+                'seo_title' => 'Courier Management Software in Pakistan',
+                'summary' => 'Parcel booking and labels, riders with their own phone screen, cash on delivery held for each shipper, and payouts you can explain line by line.',
+                'icon' => 'truck',
+                'badge' => 'New',
+                'notice' => 'New: courier tools are built and tested, but no courier company has run its daily work on them yet, so we’ll set up your first branch and parcels with you. Tax kept back from COD is worked out at the rate you set; HisabOKitab doesn’t connect to or file anything with FBR, so check the rate and file your returns with your tax adviser.',
+                'eyebrow' => 'Courier & delivery companies',
+                'title' => 'Every parcel tracked, every rupee of COD accounted for',
+                'lead' => 'Book parcels one by one or from a file, send them out on a rider’s run sheet, take the photo and the cash at the door, and pay each shipper what you hold for them, less your charges.',
+                'description' => 'Courier software for Pakistan: parcel booking, barcode labels, rate cards by zone and weight, rider run sheets, proof of delivery, COD deposits, shipper payouts and WhatsApp tracking.',
+                'shared_title' => 'What every courier gets',
+                'items' => [
+                    ['box', 'Booking & labels', 'Book one parcel or a whole CSV file, each with its own tracking number and a barcode label.'],
+                    ['tag', 'Rate cards', 'Your price by zone and weight, with volumetric weight, fuel surcharge and COD fee, and a shipper’s own card where you agreed one.'],
+                    ['route', 'Run sheets & riders', 'Hand a rider the day’s parcels; they see only their own, on their own phone login.'],
+                    ['photo', 'Proof of delivery', 'A photo and the receiver’s name at the door, with a code to confirm it for shippers who ask.'],
+                    ['banknotes', 'COD & payouts', 'What each rider brought back, what you hold for each shipper, and a payout that shows every parcel, charge and tax line.'],
+                    ['chat', 'Tracking on WhatsApp', 'The receiver sends the tracking number to your WhatsApp number and gets the status back.'],
+                ],
+                'spotlights' => [
+                    ['Your rate, your returns', 'If you keep tax back from COD, you type the rate and switch it on; it’s worked out on each parcel’s full COD and shown on the shipper’s payout before the amount they get. HisabOKitab doesn’t file it for you.'],
+                ],
+                'related' => ['payroll', 'cash-balances', 'reports'],
             ],
         ];
     }
@@ -981,6 +1007,70 @@ class SiteIndustries
                     ['Hours for cost, not for billing', 'Timesheets show what each project cost you in time. Invoices still go by milestone or retainer; billing by the hour isn’t built. Timesheets use your staff records from Payroll, so they come with plans that include payroll.'],
                 ],
                 'related' => ['udhaar', 'payroll', 'reports'],
+            ],
+            'local-courier' => [
+                'group' => 'courier-logistics',
+                'category' => BusinessCategory::LocalCourier,
+                'name' => 'Local Courier & Delivery Companies',
+                'short' => 'Local courier',
+                'seo_title' => 'Local Courier & COD Delivery Software Pakistan',
+                'summary' => 'Booking, run sheets, a phone screen for riders, COD deposits and shipper payouts for a courier working its own city, with other cities forwarded to a bigger courier.',
+                'icon' => 'map',
+                'eyebrow' => 'City couriers & COD delivery',
+                'title' => 'Run your riders, your parcels and your shippers’ cash in one place',
+                'lead' => 'From the pickup to the payout: which rider has which parcel, why one came back, how much cash is still with riders, and what you owe each shipper today.',
+                'description' => 'Software for local courier and COD delivery companies in Pakistan: pickups, CSV booking, barcode labels, run sheets, rider phone screen, COD deposits, shipper payouts and monthly invoices.',
+                'items' => [
+                    ['clipboard', 'Pickups', 'Note who wants a pickup and when, give it to a rider, and book what they bring back.'],
+                    ['box', 'One parcel or five hundred', 'Type in a booking, take a walk-in’s cash at the counter, or upload the shipper’s CSV and fix only the rows with a problem.'],
+                    ['printer', 'Barcode labels', 'A label for every parcel with the tracking number, receiver, city and COD amount to collect.'],
+                    ['calculator', 'Charges worked out', 'Zone, weight or volumetric weight, extra kilos, fuel and COD fee, from your card or that shipper’s own.'],
+                    ['device', 'Rider’s phone screen', 'A rider signs in on their phone and sees only today’s parcels: call, take the photo, type who received it, mark it delivered or say why not.'],
+                    ['return', 'Failed & returned', 'A reason for every failed try, another attempt or a return to the shipper, and the return charge if you take one.'],
+                    ['banknotes', 'Rider deposits', 'Count the cash a rider brings back against what they collected; a shortage goes on their advance.'],
+                    ['wallet', 'Shipper payouts', 'COD you hold, less your charges and any tax you keep back, parcel by parcel, as a statement the shipper can check.'],
+                    ['receipt', 'Monthly invoices', 'Shippers who pay by the month get one invoice for the month’s parcels instead.'],
+                    ['chat', 'WhatsApp tracking & updates', 'Receivers track by sending the number on WhatsApp, and can be told when their parcel is out for delivery or delivered.'],
+                    ['link', 'Cities you don’t reach', 'Hand a parcel to Leopards or PostEx through your own account with them, and keep it on your list.'],
+                    ['device', 'Shipper login, if you want it', 'Off until you switch it on, on plans that include it. A shipper signs in at your own link to follow its parcels, see what you hold for it, and open payout statements and invoices.'],
+                    ['code', 'Booking API, if you want it', 'Also off until you switch it on. A shipper’s website, or an online seller on HisabOKitab, books with you using a key you give them and can turn off.'],
+                    ['chart', 'Courier reports', 'Parcels delivered and returned by day, shipper and city, each rider’s delivery rate, cash collected and what you charged.'],
+                ],
+                'spotlights' => [
+                    ['Riders need signal', 'The rider’s screen works online. If the connection drops while they mark a parcel, it tries once more when they’re back; it doesn’t keep a day’s work on the phone.'],
+                    ['Tracking is on WhatsApp', 'There’s no public tracking web page, and the shipper login is for looking, not booking. Tracking by message needs your WhatsApp Business number connected, on plans that include it. Booking with Leopards and PostEx hasn’t been run on a live courier account yet.'],
+                ],
+                'related' => ['payroll', 'cash-balances', 'reports'],
+            ],
+            'courier-network' => [
+                'group' => 'courier-logistics',
+                'category' => BusinessCategory::CourierNetwork,
+                'name' => 'Courier Networks & Franchises',
+                'short' => 'Courier network',
+                'seo_title' => 'Courier Network & Franchise Software Pakistan',
+                'summary' => 'Everything a local courier gets, across many branches: bags and trips between cities, each branch’s own cash, franchise accounts, and a login and booking API for your shippers.',
+                'icon' => 'building',
+                'eyebrow' => 'Couriers with branches & franchises',
+                'title' => 'Know which branch has the parcel, and which branch has the cash',
+                'lead' => 'Parcels move between your cities in sealed bags, scanned out and scanned in. COD moves from the branch to head office the same way, counted at both ends, and shippers are always paid by head office.',
+                'description' => 'Software for multi-branch courier companies in Pakistan: hubs, bags and trips between cities, branch cash, franchise revenue share, a shipper portal and a bulk booking API.',
+                'items' => [
+                    ['building', 'Branches as hubs', 'Each city belongs to the branch that delivers there. Staff see the parcels of the branches you give them, which can be one, a few, all or none. Working at head office doesn’t show anyone the rest.'],
+                    ['layers', 'Bags & trips', 'Scan parcels into a sealed bag and bags onto a trip. The next branch scans them in, and anything that didn’t come is on a missing list the same day.'],
+                    ['banknotes', 'Each branch’s cash', 'What riders handed in at a branch stays on that branch until it’s sent, and off its books once head office has counted it. A short count shows who it’s with.'],
+                    ['users', 'Franchise accounts', 'A percent of the delivery charge and fuel for booking, a percent or a fixed amount for delivering, worked out on every parcel without its COD fee, with a statement for the franchise owner.'],
+                    ['wallet', 'Shippers paid by head office', 'All COD comes to head office first. A franchise never holds a shipper’s money; head office pays it its share afterwards.'],
+                    ['device', 'Shipper login', 'A shipper signs in at your own link to follow its parcels, see what you hold for it, and open payout statements and invoices.'],
+                    ['code', 'Booking API', 'A shipper’s own website or system can book up to 100 parcels in one go, print labels and follow each one, with a key you can turn off.'],
+                    ['link', 'Online sellers on HisabOKitab', 'A seller who uses HisabOKitab can connect to you with that key, and book with you from its own sales as it does with Leopards or PostEx.'],
+                    ['chart', 'Network report', 'Branches and routes side by side: days to deliver, delivered percent, slow and missing parcels, and COD still at the branch.'],
+                    ['truck', 'And a local courier’s tools', 'Pickups, rate cards, labels, run sheets, the rider’s phone screen, proof of delivery, payouts, monthly invoices and WhatsApp tracking.'],
+                ],
+                'spotlights' => [
+                    ['How big a network', 'It’s built for a network of several branches carrying up to about ten thousand parcels a day. A national courier with several times that needs its own server: talk to us first.'],
+                    ['What it doesn’t do yet', 'The shipper login is for looking, not booking: parcels are booked by your staff, from a file, or through the API. There’s no public tracking web page, and riders need signal.'],
+                ],
+                'related' => ['multi-branch', 'cash-balances', 'reports'],
             ],
         ];
     }

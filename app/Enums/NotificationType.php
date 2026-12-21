@@ -21,6 +21,9 @@ enum NotificationType: string
     /** Education P2: a child's exam result, on publish (plans with the feature) or by the Send results button. */
     case ExamResult = 'exam_result';
 
+    /** Courier group: a parcel's receiver told where it is, or sent the code the rider asks for. */
+    case ParcelUpdate = 'parcel_update';
+
     /** The WhatsApp feature a shop needs on to send this. Order updates are part of ordering. */
     public function feature(): FeatureKey
     {
@@ -29,7 +32,7 @@ enum NotificationType: string
 
     public function pausesAtMessageLimit(): bool
     {
-        return in_array($this, [self::PaymentReminder, self::RestockAlert, self::ReviewRequest, self::Broadcast, self::AppointmentReminder, self::RenewalReminder, self::ServiceDue, self::AbsenceAlert, self::FeeVoucher, self::ExamResult], true);
+        return in_array($this, [self::ParcelUpdate, self::PaymentReminder, self::RestockAlert, self::ReviewRequest, self::Broadcast, self::AppointmentReminder, self::RenewalReminder, self::ServiceDue, self::AbsenceAlert, self::FeeVoucher, self::ExamResult], true);
     }
 
     public function label(): string
@@ -47,6 +50,7 @@ enum NotificationType: string
             self::AbsenceAlert => 'Absence alert',
             self::FeeVoucher => 'Fee voucher',
             self::ExamResult => 'Exam result',
+            self::ParcelUpdate => 'Parcel update',
         };
     }
 }

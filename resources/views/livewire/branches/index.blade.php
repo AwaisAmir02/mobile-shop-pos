@@ -117,7 +117,7 @@ new #[Layout('layouts.app')] #[Title('Branches')] class extends Component
             return;
         }
 
-        if (User::where('shop_id', Auth::user()->shop_id)->where('branch_id', $branch->id)->where('is_active', true)->exists()) {
+        if (User::where('shop_id', Auth::user()->shop_id)->where('is_active', true)->where(fn ($q) => $q->where('branch_id', $branch->id)->orWhereJsonContains('branch_ids', $branch->id))->exists()) {
             $this->toastError('Move this branch’s staff to another branch (Team) before archiving it.');
 
             return;

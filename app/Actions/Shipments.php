@@ -128,6 +128,7 @@ class Shipments
             'shop_id' => $sale->shop_id,
             'courier_connection_id' => $connection->id,
             'courier' => $connection->courier,
+            'courier_name' => $connection->courier->isNamed() ? mb_substr((string) $connection->setting('courier_name'), 0, 60) : null,
             'sale_id' => $sale->id,
             'whatsapp_order_id' => $details['whatsapp_order_id'] ?? null,
             'store_order_id' => $details['store_order_id'] ?? null,

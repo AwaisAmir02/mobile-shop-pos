@@ -69,6 +69,18 @@ final class Guide
         'reports.job-cards' => ['reports.index', 'services'],
         'reports.production' => ['reports.index', 'production'],
         'reports.catering' => ['reports.index', 'catering'],
+        // Courier group.
+        'reports.courier' => ['reports.index', 'courier'],
+        'reports.courier-network' => ['reports.index', 'courier-network'],
+        'parcels.show' => ['parcels.index', 'one'],
+        'parcels.edit' => ['parcels.create', 'book'],
+        'run-sheets.show' => ['run-sheets.index', 'sheet'],
+        'parcel-hubs.bag' => ['parcel-hubs.index', 'bags'],
+        'parcel-hubs.trip' => ['parcel-hubs.index', 'trips'],
+        'franchises.show' => ['franchises.index', 'account'],
+        'rider.home' => ['courier-riders.index', 'phone'],
+        'cod.pay' => ['cod.index', 'shippers'],
+        'cod.payout' => ['cod.index', 'paid'],
     ];
 
     /** @var array<string, array|null> */

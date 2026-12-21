@@ -8,6 +8,7 @@ use App\Models\OwnerWithdrawal;
 use App\Models\Scopes\ExcludesCancelledScope;
 use App\Models\Shop;
 use App\Models\WithholdingPayment;
+use App\Enums\CourierTool;
 use App\Enums\RecordStatus;
 use App\Enums\RevisionAction;
 use Illuminate\Database\Eloquent\Model;
@@ -16,7 +17,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The owner taking money out, and paying over salary held for someone else.
- * Both exist only with the ledger on, since they're there to keep it true.
+ * Both exist only with the ledger on, since they're there to keep it true. The
+ * exception is a courier paying over the tax it withheld from its shippers' COD:
+ * that is their money to account for, ledger or not (COD Cash).
  */
 class OwnerMoney
 {
@@ -28,21 +31,24 @@ class OwnerMoney
         return OwnerWithdrawal::create(self::fields($shop, $amount, $date, $method, $accountId, $note, $userId));
     }
 
-    public static function payOverWithheld(Shop $shop, float $amount, string $date, ?string $method, ?int $accountId, ?string $note, ?int $userId): WithholdingPayment
+    public static function payOverWithheld(Shop $shop, float $amount, string $date, ?string $method, ?int $accountId, ?string $note, ?int $userId, ?string $kind = null): WithholdingPayment
     {
-        self::assertLedgerOn($shop);
+        if ($kind !== WithholdingPayment::KIND_COD || ! $shop->usesTool(CourierTool::Cod)) {
+            self::assertLedgerOn($shop);
+        }
+
         self::assertAmount($amount);
 
-        return DB::transaction(function () use ($shop, $amount, $date, $method, $accountId, $note, $userId) {
+        return DB::transaction(function () use ($shop, $amount, $date, $method, $accountId, $note, $userId, $kind) {
             Shop::whereKey($shop->id)->lockForUpdate()->first();
 
-            $held = self::withheldBalance($shop->id);
+            $held = $kind === WithholdingPayment::KIND_COD ? ShipperPayouts::taxHeld($shop->id) : self::withheldBalance($shop->id);
 
             if (round($amount, 2) > $held) {
                 throw ValidationException::withMessages(['amount' => 'Only Rs '.number_format($held, 2).' is being held.']);
             }
 
-            return WithholdingPayment::create(self::fields($shop, $amount, $date, $method, $accountId, $note, $userId));
+            return WithholdingPayment::create(['kind' => $kind] + self::fields($shop, $amount, $date, $method, $accountId, $note, $userId));
         });
     }
 
@@ -50,7 +56,7 @@ class OwnerMoney
     public static function withheldBalance(int $shopId): float
     {
         $held = (float) DB::table('payslips')->where('shop_id', $shopId)->where('status', 'paid')->sum('held_deductions');
-        $paid = (float) DB::table('withholding_payments')->where('shop_id', $shopId)->where('status', '!=', RecordStatus::Cancelled->value)->sum('amount');
+        $paid = (float) DB::table('withholding_payments')->where('shop_id', $shopId)->whereNull('kind')->where('status', '!=', RecordStatus::Cancelled->value)->sum('amount');
 
         return round($held - $paid, 2);
     }

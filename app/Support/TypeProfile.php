@@ -131,6 +131,15 @@ final readonly class TypeProfile
                 has: [Module::Sales], optional: [Module::Stock], with: [Module::Promotions->value => Module::Stock],
                 terms: [...self::clients(), Term::Sales->value => 'Invoices', Term::Udhaar->value => 'Receivables', Term::ServiceMenu->value => 'Services'],
             ),
+
+            // ── Courier & Logistics ──
+            // No till: its bills come from parcels (walk-in receipts, payouts, monthly invoices). One that also
+            // sells flyers and boxes switches stock on, and the register comes with it.
+            Type::LocalCourier, Type::CourierNetwork => new self(
+                has: [], optional: [Module::Stock], with: [Module::Sales->value => Module::Stock, Module::Promotions->value => Module::Stock],
+                categories: ['Packing material'],
+                terms: [Term::Customers->value => 'Shippers', Term::Customer->value => 'Shipper', Term::Udhaar->value => 'Receivables', Term::Sales->value => 'Counter Sales'],
+            ),
         };
     }
 

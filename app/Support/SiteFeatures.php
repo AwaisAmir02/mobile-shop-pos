@@ -295,7 +295,7 @@ class SiteFeatures
                     ['eye', 'Stock by branch', 'Each product shows what every branch holds and what’s on its way. Stock lists and reports follow the branch you’re working in.'],
                     ['return', 'Returns at any branch', 'A customer can bring goods back to any branch; they go back into that branch’s stock at what they cost.'],
                     ['receipt', 'Each branch keeps its own records', 'Sales, stock-ins, udhaar, expenses, repairs and other transactions are recorded against the branch they happened at.'],
-                    ['users', 'Staff tied to their branch', 'Give a cashier one branch and they see and record only that branch’s work. You, and staff you don’t tie to a branch, see them all.'],
+                    ['users', 'Staff tied to their branch', 'Give a cashier one branch, a few, or none until you’re ready, and they see and record only that work. You, and staff you give every branch, see them all.'],
                     ['layers', 'Switch branch in one click', 'Pick the branch you’re working in, or choose All branches to see the whole business at once.'],
                     ['chart', 'Branches side by side', 'Your owner’s report puts every branch’s sales, expenses, net, repairs and commission next to each other, with the total.'],
                     ['wallet', 'One balance per customer', 'A customer who buys at two branches still owes one clear amount — and every branch sees the same figure.'],

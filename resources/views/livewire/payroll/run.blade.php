@@ -87,7 +87,7 @@ new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
 
         // The run is shop-wide, so anyone who can see every branch is warned about all of them.
         return Expense::query()
-            ->when(! BranchContext::current()->restrictedBranchId(), fn ($q) => $q->withoutGlobalScope(BranchScope::class))
+            ->when(BranchContext::current()->restrictedBranchId() === null, fn ($q) => $q->withoutGlobalScope(BranchScope::class))
             ->whereNull('payslip_id')
             ->whereBetween('expense_date', [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()])
             ->where(fn ($q) => $q->whereRaw('LOWER(description) LIKE ?', ['%salar%'])->orWhereRaw('LOWER(description) LIKE ?', ['%wage%']))
@@ -111,7 +111,7 @@ new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
             'manualSalaries' => $this->possibleManualSalaries(),
             'showNotice' => $this->showPayrollNotice(),
             'enabled' => (bool) Auth::user()->shop?->payroll_enabled,
-            'branches' => $context->restrictedBranchId() ? collect() : $context->branchesFor(Auth::user()->shop_id),
+            'branches' => $context->restrictedBranchId() !== null ? collect() : $context->branchesFor(Auth::user()->shop_id),
             'deductionTypes' => DeductionType::query()->where('is_active', true)->orderBy('name')->get(),
             'accounts' => ShopAccount::query()->orderBy('name')->get(),
             'missing' => Employee::query()->where('is_active', true)->inBranchOrShared()

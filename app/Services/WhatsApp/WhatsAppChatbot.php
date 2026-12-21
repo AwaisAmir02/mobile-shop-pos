@@ -2,11 +2,16 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Actions\Consignments;
+use App\Actions\CourierSettings;
+use App\Enums\ConsignmentStatus;
+use App\Enums\CourierTool;
 use App\Enums\LimitKey;
 use App\Enums\QuantityUnit;
 use App\Enums\WhatsAppOrderStatus;
 use App\Enums\WhatsAppPaymentChoice;
 use App\Models\AccessoryCategoryOption;
+use App\Models\Consignment;
 use App\Models\Customer;
 use App\Models\CustomerReview;
 use App\Models\MainCategory;
@@ -81,6 +86,11 @@ class WhatsAppChatbot
 
         $input = $this->parseInput($message);
 
+        // A courier's tracking number is answered whatever else is going on in the chat, even while a person has taken it over.
+        if ($this->shop->isCourier() && $this->answerTracking($input['text'])) {
+            return;
+        }
+
         if ($input['text'] !== null && preg_match('/\bREF[-\s]?([A-Z0-9]{4,12})\b/i', $input['text'], $match)) {
             $this->remember(['origin_ref' => strtoupper($match[1])]);
             $input['text'] = trim(preg_replace('/\bREF[-\s]?[A-Z0-9]{4,12}\b/i', '', $input['text']));
@@ -114,7 +124,7 @@ class WhatsAppChatbot
 
     protected function orderingOn(): bool
     {
-        return (bool) $this->shop->whatsapp_ordering_enabled;
+        return $this->shop->whatsapp_ordering_enabled && ! $this->shop->isCourier();
     }
 
     /**
@@ -137,11 +147,86 @@ class WhatsAppChatbot
 
     protected function sendOrderingOff(): void
     {
+        if ($this->shop->isCourier()) {
+            $this->sendCourierHelp();
+
+            return;
+        }
+
         $this->client->sendButtons(
             $this->contact->wa_id,
             $this->t('ordering_off', ['shop' => $this->shop->invoiceDisplayName()]),
             ['agent' => $this->t('btn_agent')],
         );
+    }
+
+    /** What a courier's WhatsApp says to anything that isn't a tracking number. */
+    protected function sendCourierHelp(): void
+    {
+        $this->remember(['handoff_until' => null]);
+        $this->client->sendButtons(
+            $this->contact->wa_id,
+            $this->t($this->shop->usesTool(CourierTool::Tracking) ? 'courier_welcome' : 'courier_welcome_plain', ['shop' => $this->shop->invoiceDisplayName(), 'example' => CourierSettings::prefixFor($this->shop).'123456789']),
+            ['agent' => $this->t('btn_courier_agent')],
+        );
+    }
+
+    /**
+     * "Where is my parcel?" (Courier group C2, owner 2026-12-21: over WhatsApp,
+     * no public page). Any message with a tracking number in it, however it is
+     * spaced and with or without its letters. Whoever has the number learns
+     * where the parcel is; the cash and who took it only if they write from
+     * the receiver's or sender's own phone.
+     */
+    protected function answerTracking(?string $text): bool
+    {
+        if ($text === null || ! $this->shop->usesTool(CourierTool::Tracking) || preg_match('/(?<!\d)((?:[A-Za-z]{2,4}[\s-]*)?)(\d(?:[\s-]?\d){8})(?!\d)/', $text, $match) !== 1) {
+            return false;
+        }
+
+        $digits = preg_replace('/\D/', '', $match[2]);
+        $parcel = Consignments::find($this->shop->id, trim($match[1]).$digits)
+            ?? Consignments::find($this->shop->id, CourierSettings::prefixFor($this->shop).$digits)
+            // Booked under letters the courier has since changed.
+            ?? Consignment::withoutGlobalScopes()->where('shop_id', $this->shop->id)->where('tracking_number', 'like', '%'.$digits)->first();
+
+        if ($parcel === null) {
+            $this->client->sendButtons($this->contact->wa_id, $this->t('parcel_not_found', ['number' => strtoupper(preg_replace('/[\s-]/', '', $match[0]))]), ['agent' => $this->t('btn_courier_agent')]);
+
+            return true;
+        }
+
+        $this->client->sendText($this->contact->wa_id, $this->parcelStatusText($parcel));
+
+        return true;
+    }
+
+    protected function parcelStatusText(Consignment $parcel): string
+    {
+        $last = $parcel->events()->withoutGlobalScopes()->get()->last();
+        $theirs = in_array($this->contact->wa_id, array_filter([$parcel->receiver_phone_normalized, PhoneNumber::normalize($parcel->sender_phone)]), true);
+        $lines = [
+            $this->t('parcel_heading', ['number' => $parcel->tracking_number, 'city' => $parcel->city_name]),
+            $this->t('parcel_status.'.$parcel->status->value, ['reason' => (string) $last?->note]),
+        ];
+
+        if ($parcel->status === ConsignmentStatus::Forwarded && $parcel->forward !== null) {
+            $lines[] = $this->t('parcel_partner', ['courier' => $parcel->forward->courier->label(), 'number' => $parcel->forward->tracking_number]);
+        }
+
+        if ($theirs && (float) $parcel->cod_amount > 0 && ! $parcel->status->isFinal() && $parcel->status !== ConsignmentStatus::Returning) {
+            $lines[] = $this->t('parcel_cash', ['amount' => CustomerNotifications::money((float) $parcel->cod_amount)]);
+        }
+
+        if ($theirs && $parcel->received_by !== null) {
+            $lines[] = $this->t('parcel_taken_by', ['name' => $parcel->received_by]);
+        }
+
+        if ($last !== null) {
+            $lines[] = $this->t('parcel_as_of', ['when' => $last->created_at->copy()->timezone('Asia/Karachi')->format('d M, g:i A')]);
+        }
+
+        return implode("\n", $lines);
     }
 
     public function handleBusinessEcho(string $customerWaId): void
@@ -1643,7 +1728,7 @@ class WhatsAppChatbot
     protected function handOff(): void
     {
         $this->remember(['handoff_until' => now()->addHours(self::HANDOFF_HOURS)->toIso8601String()]);
-        $this->client->sendText($this->contact->wa_id, $this->t('handoff'));
+        $this->client->sendText($this->contact->wa_id, $this->t($this->shop->isCourier() ? 'courier_handoff' : 'handoff'));
     }
 
     protected function isHandedOff(): bool

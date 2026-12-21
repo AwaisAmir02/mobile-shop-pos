@@ -75,5 +75,15 @@ return [
             'heading' => 'Catering events',
             'intro' => 'Is muddat ka har event: bill kitna bana, khane ki cost kitni, munafa kul aur fi mehmaan. Jin events ka bill abhi nahi bana un ke liye rakhe gaye deposits dikhte hain.',
         ],
+        [
+            'id' => 'courier',
+            'heading' => 'Parcel report',
+            'intro' => 'Deliver aur wapas hue parcels: din, shipper, city ya rider ke hisab se, collect hua COD aur aap ke charges. Rider ki line mein har koshish ginti hai.',
+        ],
+        [
+            'id' => 'courier-network',
+            'heading' => 'Network report',
+            'intro' => 'Branches wale courier ke liye, sirf head office dekhta hai. By branch: har branch ne kitne book, deliver aur wapas kiye, delivery mein kitne din lagte hain, aur abhi kya der se hai, gum hai ya COD kahan ruka hai. By route: do branches ke darmiyan trips, raaste ke ghante aur gum parcels.',
+        ],
     ],
 ];

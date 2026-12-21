@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\ParcelForwards;
 use App\Actions\Shipments;
 use Illuminate\Console\Command;
 
@@ -19,6 +20,9 @@ class RefreshShipments extends Command
     public function handle(): int
     {
         $result = Shipments::refreshOpen((int) $this->option('limit'));
+        // A courier's own parcels it handed on to a partner (Courier group C4).
+        $forwards = ParcelForwards::refreshOpen((int) $this->option('limit'));
+        $result = ['updated' => $result['updated'] + $forwards['updated'], 'failed' => $result['failed'] + $forwards['failed']];
         $this->info("Updated {$result['updated']}, failed {$result['failed']}.");
 
         return self::SUCCESS;

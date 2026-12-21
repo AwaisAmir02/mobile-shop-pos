@@ -74,7 +74,7 @@ enum Integration: string
         return match ($this) {
             self::WhatsApp => $shop->usesWhatsApp(),
             self::OnlineStore => (bool) $shop->online_store_enabled,
-            self::Couriers => (bool) $shop->couriers_enabled,
+            self::Couriers => $shop->connectsCouriers(),
             self::MetaAds => (bool) $shop->ads_enabled,
             self::Daraz => $shop->usesTool(OnlineTool::Marketplace),
         };

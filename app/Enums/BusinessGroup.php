@@ -22,6 +22,7 @@ enum BusinessGroup: string
     case Education = 'education';
     case Food = 'food';
     case Company = 'company';
+    case Courier = 'courier';
 
     public function label(): string
     {
@@ -34,6 +35,7 @@ enum BusinessGroup: string
             self::Education => 'Schools & academies',
             self::Food => 'Food & restaurants',
             self::Company => 'Companies & Agencies',
+            self::Courier => 'Courier & Logistics',
         };
     }
 
@@ -54,6 +56,7 @@ enum BusinessGroup: string
             self::Education => 'A school, college, academy or tuition centre: students, monthly fees and attendance.',
             self::Food => 'A restaurant, café, fast food counter, home kitchen, bakery or caterer: menu, kitchen tickets, delivery and events.',
             self::Company => 'A factory, importer or agency: production, quotations, sales tax invoices and client billing.',
+            self::Courier => 'A courier or delivery company: parcel booking, riders, cash on delivery and shipper payouts.',
         };
     }
 
@@ -96,7 +99,7 @@ enum BusinessGroup: string
             self::Retail => [FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers, FeatureKey::Services],
             self::Wholesale, self::Company => [FeatureKey::WhatsAppOrdering],
             self::Online, self::Food => [FeatureKey::WhatsAppOrdering, FeatureKey::OnlineStore, FeatureKey::Couriers],
-            self::SalonFitness, self::RepairCentres => [],
+            self::SalonFitness, self::RepairCentres, self::Courier => [],
             self::Education => [FeatureKey::ResultAlerts],
         };
 
@@ -127,11 +130,12 @@ enum BusinessGroup: string
     /**
      * Whether "Sales this month" means anything here: not for food (its bills
      * aren't counted) or schools (fee vouchers aren't counted, and a school's
-     * other sales are a sideline).
+     * other sales are a sideline). Nor a courier: its plan counts parcels a
+     * month (the Parcels row), and its bills are its shippers' charges.
      */
     public function countsSales(): bool
     {
-        return ! in_array($this, [self::Food, self::Education], true);
+        return ! in_array($this, [self::Food, self::Education, self::Courier], true);
     }
 
     /**
@@ -189,6 +193,7 @@ enum BusinessGroup: string
             self::Education => [BusinessCategory::School, BusinessCategory::College, BusinessCategory::Academy],
             self::Food => [BusinessCategory::Restaurant, BusinessCategory::HomeKitchen, BusinessCategory::Bakery, BusinessCategory::Catering],
             self::Company => [BusinessCategory::Manufacturer, BusinessCategory::TradingCompany, BusinessCategory::Agency],
+            self::Courier => [BusinessCategory::LocalCourier, BusinessCategory::CourierNetwork],
         };
     }
 

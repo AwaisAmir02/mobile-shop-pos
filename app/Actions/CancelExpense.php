@@ -12,9 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 class CancelExpense
 {
-    public static function handle(Expense $expense, ?int $userId, ?string $reason = null, bool $fromPayslip = false): Expense
+    public static function handle(Expense $expense, ?int $userId, ?string $reason = null, bool $fromPayslip = false, bool $fromOwner = false): Expense
     {
-        return DB::transaction(function () use ($expense, $userId, $reason, $fromPayslip) {
+        return DB::transaction(function () use ($expense, $userId, $reason, $fromPayslip, $fromOwner) {
             $expense = Expense::withoutGlobalScope(ExcludesCancelledScope::class)->whereKey($expense->id)->lockForUpdate()->firstOrFail();
 
             if ($expense->isCancelled()) {
@@ -23,6 +23,15 @@ class CancelExpense
 
             if (($expense->payslip_id !== null || $expense->employee_advance_id !== null) && ! $fromPayslip) {
                 throw ValidationException::withMessages(['cancelReason' => 'This is a salary from Payroll. Cancel the payslip there instead.']);
+            }
+
+            // Made with a record of its own (fromOwner: that record is cancelling it).
+            if ($expense->cod_deposit_id !== null && ! $fromOwner) {
+                throw ValidationException::withMessages(['cancelReason' => 'These are a partner courier\'s charges. Cancel the deposit under COD Cash instead.']);
+            }
+
+            if ($expense->franchise_id !== null && ! $fromOwner) {
+                throw ValidationException::withMessages(['cancelReason' => 'This was paid to a franchise. Cancel it on their account under Franchises instead.']);
             }
 
             $snapshot = [

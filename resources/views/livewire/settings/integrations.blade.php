@@ -51,7 +51,7 @@ new class extends Component
         return ['whatsapp' => 'WhatsApp', 'facebook' => 'Facebook & Instagram']
             + (Auth::user()->shop?->ads_enabled ? ['ads' => 'Meta Ad Account'] : [])
             + (Auth::user()->shop?->online_store_enabled ? ['online-store' => 'Online Store'] : [])
-            + (Auth::user()->shop?->couriers_enabled ? ['couriers' => 'Couriers'] : [])
+            + (Auth::user()->shop?->connectsCouriers() ? ['couriers' => 'Couriers'] : [])
             + ($this->offersDaraz() ? ['daraz' => 'Daraz'] : []);
     }
 
@@ -70,7 +70,7 @@ new class extends Component
             (bool) $shop?->social_enabled => 'facebook',
             (bool) $shop?->ads_enabled => 'ads',
             (bool) $shop?->online_store_enabled => 'online-store',
-            (bool) $shop?->couriers_enabled => 'couriers',
+            (bool) $shop?->connectsCouriers() => 'couriers',
             $this->offersDaraz() => 'daraz',
             default => 'whatsapp',
         };

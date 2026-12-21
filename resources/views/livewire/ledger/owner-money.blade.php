@@ -42,7 +42,8 @@ new #[Layout('layouts.app')] #[Title('Owner & Held Money')] class extends Compon
             'running' => $shop->ledger_ready_at !== null && $shop->ledger_frozen_at === null,
             'held' => OwnerMoney::withheldBalance($shop->id),
             'withdrawals' => $list(OwnerWithdrawal::class),
-            'payments' => $list(WithholdingPayment::class),
+            // A courier's tax payments are listed with the tax, on COD Cash.
+            'payments' => $list(WithholdingPayment::class)->whereNull('kind'),
         ];
     }
 

@@ -200,7 +200,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             $tabs[] = 'services';
         }
 
-        if ((Auth::user()->shop?->usesWhatsApp() || Auth::user()->shop?->social_enabled || Auth::user()->shop?->ads_enabled || Auth::user()->shop?->online_store_enabled || Auth::user()->shop?->couriers_enabled || Auth::user()->shop?->usesTool(\App\Enums\OnlineTool::Marketplace)) && Auth::user()->hasAccessTo('settings-integrations')) {
+        if ((Auth::user()->shop?->usesWhatsApp() || Auth::user()->shop?->social_enabled || Auth::user()->shop?->ads_enabled || Auth::user()->shop?->online_store_enabled || Auth::user()->shop?->connectsCouriers() || Auth::user()->shop?->usesTool(\App\Enums\OnlineTool::Marketplace)) && Auth::user()->hasAccessTo('settings-integrations')) {
             $tabs[] = 'integrations';
         }
 
@@ -224,7 +224,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             $shop = Auth::user()->shop;
 
             // Only where its kind of business has something to switch (TypeProfile).
-            if ($shop !== null && ($shop->switchableModules() !== [] || $shop->optionalSharedTools() !== [])) {
+            if ($shop !== null && ($shop->switchableModules() !== [] || $shop->optionalSharedTools() !== [] || $shop->business_category?->optionalCourierTools())) {
                 $tabs[] = 'modules';
             }
 

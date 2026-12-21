@@ -75,5 +75,15 @@ return [
             'heading' => 'Catering events',
             'intro' => 'Each event in the period: what it was billed, what its food cost, the profit in all and per head. Events not billed yet show the deposits held for them.',
         ],
+        [
+            'id' => 'courier',
+            'heading' => 'Parcel report',
+            'intro' => 'Delivered and returned parcels by day, shipper, city or rider, with the COD collected and what you charged. A rider\'s row counts every try, so it shows how many were delivered the first time.',
+        ],
+        [
+            'id' => 'courier-network',
+            'heading' => 'Network report',
+            'intro' => 'For a courier with branches, seen by head office. By branch: what each booked, delivered and returned, how many days a delivery takes, and what is slow, missing or still holding COD now. By route: the trips between two branches, hours on the road and parcels missing.',
+        ],
     ],
 ];

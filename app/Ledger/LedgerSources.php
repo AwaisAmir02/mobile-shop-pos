@@ -63,6 +63,11 @@ class LedgerSources
         'work_order' => ['model' => \App\Models\WorkOrder::class, 'builder' => Builders\WorkOrderBuilder::class],
         'landed_charge' => ['model' => \App\Models\LandedCharge::class, 'builder' => Builders\LandedChargeBuilder::class],
         'exchange_difference' => ['model' => \App\Models\ExchangeDifference::class, 'builder' => Builders\ExchangeDifferenceBuilder::class],
+        'consignment' => ['model' => \App\Models\Consignment::class, 'builder' => Builders\ConsignmentBuilder::class],
+        'cod_deposit' => ['model' => \App\Models\CodDeposit::class, 'builder' => Builders\CodDepositBuilder::class],
+        'cod_remittance' => ['model' => \App\Models\CodRemittance::class, 'builder' => Builders\CodRemittanceBuilder::class],
+        'shipper_payout' => ['model' => \App\Models\ShipperPayout::class, 'builder' => Builders\ShipperPayoutBuilder::class],
+        'franchise_entry' => ['model' => \App\Models\FranchiseEntry::class, 'builder' => Builders\FranchiseEntryBuilder::class],
         'stock_transfer' => ['model' => \App\Models\StockTransfer::class, 'builder' => Builders\StockTransferBuilder::class],
     ];
 

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\BusinessCategory;
 use App\Enums\BusinessGroup;
 use App\Enums\CompanyTool;
+use App\Enums\CourierTool;
 use App\Enums\EducationTool;
 use App\Enums\FeatureKey;
 use App\Enums\FoodTool;
@@ -97,7 +98,7 @@ final class PlanCatalogue
     }
 
     /** The row key a tool is stored under. */
-    public static function toolKey(WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|SharedTool $tool): string
+    public static function toolKey(WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool $tool): string
     {
         return 'tool:'.$tool->value;
     }
@@ -174,7 +175,7 @@ final class PlanCatalogue
     {
         return [
             ...$type->wholesaleTools(), ...$type->onlineTools(), ...$type->serviceTradeTools(), ...$type->educationTools(),
-            ...$type->foodTools(), ...$type->companyTools(), ...$type->sharedTools(), ...$type->optionalSharedTools(),
+            ...$type->foodTools(), ...$type->companyTools(), ...$type->courierTools(), ...$type->optionalCourierTools(), ...$type->sharedTools(), ...$type->optionalSharedTools(),
         ];
     }
 
@@ -188,6 +189,7 @@ final class PlanCatalogue
             BusinessGroup::Education => EducationTool::cases(),
             BusinessGroup::Food => FoodTool::cases(),
             BusinessGroup::Company => CompanyTool::cases(),
+            BusinessGroup::Courier => CourierTool::cases(),
         };
 
         $order = [];
@@ -201,7 +203,7 @@ final class PlanCatalogue
         return $order;
     }
 
-    public static function toolLabel(WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|SharedTool $tool): string
+    public static function toolLabel(WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool $tool): string
     {
         return match ($tool) {
             WholesaleTool::Cheques => 'Cheques & PDC register',
@@ -257,6 +259,17 @@ final class PlanCatalogue
             CompanyTool::Retainers => 'Monthly retainers',
             CompanyTool::ClientWithholding => 'Tax withheld by clients',
             CompanyTool::Imports => 'Import shipments & landed cost',
+            CourierTool::Parcels => 'Parcel booking, rate cards & labels',
+            CourierTool::Pickups => 'Pickup requests',
+            CourierTool::Riders => 'Riders, run sheets & proof of delivery',
+            CourierTool::Cod => 'COD deposits & shipper payouts',
+            CourierTool::ShipperInvoices => 'Monthly shipper invoices',
+            CourierTool::Tracking => 'WhatsApp tracking & status updates',
+            CourierTool::Forwarding => 'Forwarding to Leopards & PostEx',
+            CourierTool::Hubs => 'Hubs, bags & branch cash',
+            CourierTool::Franchises => 'Franchises & their share',
+            CourierTool::ShipperPortal => 'Shipper portal logins',
+            CourierTool::ShipperApi => 'Booking API for shippers',
             SharedTool::Enquiries => 'Enquiries & follow-ups',
             SharedTool::PurchaseSuggestions => 'Purchase suggestions',
         };
@@ -306,6 +319,8 @@ final class PlanCatalogue
             BusinessCategory::Manufacturer => 'manufacturers',
             BusinessCategory::TradingCompany => 'importers',
             BusinessCategory::Agency => 'agencies',
+            BusinessCategory::LocalCourier => 'local couriers',
+            BusinessCategory::CourierNetwork => 'courier networks',
         };
     }
 }

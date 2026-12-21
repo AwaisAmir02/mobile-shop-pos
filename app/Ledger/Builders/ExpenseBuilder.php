@@ -17,8 +17,9 @@ class ExpenseBuilder implements EntryBuilder
             return [];
         }
 
+        // A franchise's share was a cost the day it was earned (FranchiseEntryBuilder): paying it settles what is owed.
         return [
-            Line::debit(Chart::EXPENSES, $document->amount, $document->expense_date, $document->branch_id),
+            Line::debit($document->franchise_id !== null ? Chart::FRANCHISE_OWED : Chart::EXPENSES, $document->amount, $document->expense_date, $document->branch_id),
             Line::credit(Chart::paidThrough($document->payment_method, $document->shop_account_id), $document->amount, $document->expense_date, $document->branch_id),
         ];
     }

@@ -140,6 +140,28 @@ class CustomerNotifications
             fn (Customer $c, Shop $shop) => [$c->name, $shop->invoiceDisplayName(), $when, $reservation->partyLabel()]);
     }
 
+    /**
+     * A courier's parcel (Courier group), to its receiver or its shipper. Uses the
+     * approved order_update template as it is ("Update on your order {number} from
+     * {courier}: ..."), so no new template goes to every shop's WhatsApp account.
+     *
+     * @param  array<string, string>  $replace  for lang whatsapp.{$key}
+     */
+    public function parcelUpdate(\App\Models\Consignment $parcel, string $key, array $replace = [], bool $toShipper = false): CustomerNotification
+    {
+        $shop = Shop::findOrFail($parcel->shop_id);
+        $connection = $this->connectionFor($shop, NotificationType::ParcelUpdate);
+        $contact = CustomerMessenger::contactForPhone($connection, $toShipper ? $parcel->sender_phone : $parcel->receiver_phone, $toShipper ? $parcel->sender_name : $parcel->receiver_name)
+            ?? throw new RuntimeException('There is no valid phone number on parcel '.$parcel->tracking_number.'.');
+        $sentence = WhatsAppLanguage::t($contact, $key, $replace + ['shop' => $shop->invoiceDisplayName(), 'number' => $parcel->tracking_number]);
+
+        return $this->messenger->deliver(
+            $connection, $contact, NotificationType::ParcelUpdate, $parcel,
+            $shop->invoiceDisplayName().', '.$parcel->tracking_number.': '.$sentence, [],
+            'order_update', [$parcel->tracking_number, $shop->invoiceDisplayName(), $sentence],
+        );
+    }
+
     /** A membership ending soon. */
     public function renewalReminder(\App\Models\Membership $membership): CustomerNotification
     {

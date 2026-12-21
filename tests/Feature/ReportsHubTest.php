@@ -58,6 +58,8 @@ class ReportsHubTest extends TestCase
             'daraz seller' => ['daraz_seller', [...$stock, 'courier-settlements.index']],
             'online brand' => ['online_brand', [...$stock, 'courier-settlements.index']],
             'repair workshop' => ['repair_workshop', [...$stock, 'reports.job-cards', ...self::SERVICE_STAFF]],
+            'local courier' => ['local_courier', ['reports.courier', 'cod.index', 'shipper-invoices.index', 'dues-aging.index']],
+            'courier network' => ['courier_network', ['reports.courier', 'reports.courier-network', 'cod.index', 'shipper-invoices.index', 'dues-aging.index']],
             'salon' => ['salon', ['reports.appointments', 'memberships.index', ...self::SERVICE_STAFF]],
             'spa' => ['spa', ['reports.appointments', 'memberships.index', ...self::SERVICE_STAFF]],
             'gym' => ['gym', ['reports.appointments', 'memberships.index', ...self::SERVICE_STAFF]],

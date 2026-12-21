@@ -27,7 +27,7 @@ new class extends Component
 
     public function boot(): void
     {
-        abort_unless(Auth::user()->hasAccessTo('settings-integrations') && Auth::user()->shop?->couriers_enabled, 403);
+        abort_unless(Auth::user()->hasAccessTo('settings-integrations') && Auth::user()->shop?->connectsCouriers(), 403);
     }
 
     public function mount(): void
@@ -165,7 +165,7 @@ new class extends Component
                 <div wire:key="courier-{{ $courier->value }}" class="py-4 first:pt-0 last:pb-0" data-courier="{{ $courier->value }}">
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="min-w-0">
-                            <p class="font-semibold text-ink">{{ $courier->label() }}</p>
+                            <p class="font-semibold text-ink">{{ $courier->label() }}{{ $connection?->setting('courier_name') ? ': '.$connection->setting('courier_name') : '' }}</p>
                             @if (! $courier->isAvailable())
                                 <p class="text-sm text-ink-faint">{{ $courier->unavailableReason() }}</p>
                             @elseif ($connection?->isActive())

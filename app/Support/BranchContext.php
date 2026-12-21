@@ -12,8 +12,10 @@ use Illuminate\Support\Facades\Auth;
  * singleton; the active-branch lists are memoised per shop and dropped
  * whenever a Branch is saved.
  *
- * - A branch-restricted staff member (users.branch_id set, not the owner)
- *   always works in their own branch.
+ * - Staff given one branch on the Team screen always work in it. Given
+ *   several, they work in one of them at a time, picked in the switcher.
+ *   Given none, they see nothing (User::allowedBranchIds, EnsureShopUser).
+ *   Being at Main gives nobody the other branches (owner, 2026-12-21).
  * - Everyone else works in the branch picked in the switcher, or across
  *   all branches when none is picked. New records then go to Main.
  * - A shop with a single active branch never filters anything.
@@ -21,6 +23,9 @@ use Illuminate\Support\Facades\Auth;
 class BranchContext
 {
     public const SESSION_KEY = 'branch.selected';
+
+    /** What someone with no branch is filtered by: no branch has this id, so they see nothing. */
+    public const NO_BRANCH = 0;
 
     /** @var array<int, Collection<int, Branch>> */
     protected array $branches = [];
@@ -64,11 +69,40 @@ class BranchContext
         return $main->id;
     }
 
+    /**
+     * The branch someone kept to certain branches is working in now; null for
+     * the owner and staff who may see them all. NO_BRANCH for someone who has
+     * none, so compare with null, never as true or false.
+     */
     public function restrictedBranchId(?User $user = null): ?int
     {
         $user ??= Auth::user();
+        $allowed = $user?->allowedBranchIds();
 
-        return $user && ! $user->is_owner && $user->branch_id ? (int) $user->branch_id : null;
+        if ($allowed === null || count($allowed) < 2) {
+            return $allowed === null ? null : ($allowed[0] ?? self::NO_BRANCH);
+        }
+
+        $open = $this->branchesFor((int) $user->shop_id)->pluck('id')->intersect($allowed);
+        $picked = (int) session()->get(self::SESSION_KEY);
+
+        return $open->contains($picked) ? $picked : (int) (collect($allowed)->first(fn (int $id) => $open->contains($id)) ?? $allowed[0]);
+    }
+
+    /** The active branches this person may switch between and give others. @return Collection<int, Branch> */
+    public function choicesFor(User $user): Collection
+    {
+        $allowed = $user->allowedBranchIds();
+        $branches = $this->branchesFor((int) $user->shop_id);
+
+        return $allowed === null ? $branches : $branches->whereIn('id', $allowed)->values();
+    }
+
+    public function maySee(int $branchId): bool
+    {
+        $allowed = Auth::user()?->allowedBranchIds();
+
+        return $allowed === null || in_array($branchId, $allowed, true);
     }
 
     /** The branch the user is working in, or null for "All branches". */
@@ -80,7 +114,7 @@ class BranchContext
             return null;
         }
 
-        if ($restricted = $this->restrictedBranchId($user)) {
+        if (($restricted = $this->restrictedBranchId($user)) !== null) {
             return $restricted;
         }
 
@@ -151,7 +185,9 @@ class BranchContext
     {
         $user = Auth::user();
 
-        if ($user && (int) $user->shop_id === $shopId && ($selected = $this->selectedBranchId())) {
+        if ($user && (int) $user->shop_id === $shopId && ($selected = $this->selectedBranchId()) !== null) {
+            abort_if($selected === self::NO_BRANCH, 403);
+
             return $selected;
         }
 

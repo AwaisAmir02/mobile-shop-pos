@@ -100,10 +100,12 @@ class Entitlements
             LimitKey::Products => (int) Product::withoutGlobalScopes()->where('shop_id', $shop->id)->whereNull('archived_at')
                 ->selectRaw('COUNT(*) - COUNT(product_group_id) + COUNT(DISTINCT product_group_id) as aggregate')
                 ->value('aggregate'),
-            LimitKey::StaffUsers => User::where('shop_id', $shop->id)->where('is_owner', false)->where('is_active', true)->count(),
+            // A courier's riders sign in to their own parcels only and don't count (owner, 2026-12-21).
+            LimitKey::StaffUsers => User::where('shop_id', $shop->id)->where('is_owner', false)->where('is_rider', false)->where('is_active', true)->count(),
             // A school's fee vouchers don't count: they are its monthly bills, not counter sales (owner, 2026-11-28).
             // Nor do a food business's bills (owner, 2026-11-28): a kitchen makes hundreds a day.
-            LimitKey::SalesPerMonth => $shop->isFood() ? 0 : Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->where('status', '!=', SaleStatus::Cancelled->value)->where('source', '!=', \App\Enums\SaleSource::FeeVoucher->value)->whereBetween('created_at', [$start, $end])->count(),
+            // A courier's plan counts parcels; its bills are its shippers' charges (owner, 2026-12-21).
+            LimitKey::SalesPerMonth => $shop->isFood() || $shop->isCourier() ? 0 : Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->where('status', '!=', SaleStatus::Cancelled->value)->where('source', '!=', \App\Enums\SaleSource::FeeVoucher->value)->whereBetween('created_at', [$start, $end])->count(),
             LimitKey::WhatsAppMessagesPerMonth => CustomerNotification::withoutGlobalScopes()->where('shop_id', $shop->id)->where('status', NotificationStatus::Sent->value)->whereBetween('created_at', [$start, $end])->count(),
             LimitKey::Branches => Branch::withoutGlobalScopes()->where('shop_id', $shop->id)->whereNull('archived_at')->count(),
             // Orders the customer placed (Confirm tapped) this month, whatever the shop did with them.

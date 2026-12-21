@@ -210,7 +210,8 @@ class StoreApiTest extends TestCase
 
     public function test_every_route_in_the_api_needs_a_store_token(): void
     {
-        $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_starts_with($route->uri(), 'api/'));
+        // The courier booking API has a key of its own (ShipperApiTest checks its routes).
+        $routes = collect(Route::getRoutes()->getRoutes())->filter(fn ($route) => str_starts_with($route->uri(), 'api/') && ! str_starts_with($route->uri(), 'api/courier/'));
 
         $this->assertNotEmpty($routes);
 

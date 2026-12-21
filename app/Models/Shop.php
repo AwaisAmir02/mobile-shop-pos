@@ -124,6 +124,9 @@ class Shop extends Model
         'branch_stock_enabled',
         // A gym or trainer's own switch for enquiries (BusinessCategory::optionalSharedTools). Off by default.
         'enquiries_enabled',
+        // A local courier's own switches for its shippers' login and API (BusinessCategory::optionalCourierTools). Off by default.
+        'shipper_portal_enabled',
+        'shipper_api_enabled',
         'whatsapp_ordering_enabled',
         'whatsapp_messaging_enabled',
         'social_enabled',
@@ -192,6 +195,8 @@ class Shop extends Model
             'ledger_enabled' => 'boolean',
             'branch_stock_enabled' => 'boolean',
             'enquiries_enabled' => 'boolean',
+            'shipper_portal_enabled' => 'boolean',
+            'shipper_api_enabled' => 'boolean',
             'ledger_started_at' => 'datetime',
             'ledger_ready_at' => 'datetime',
             'ledger_frozen_at' => 'datetime',
@@ -368,7 +373,7 @@ class Shop extends Model
      * opted-in tools, plan and HisabOKitab's overrides.
      */
     /** What usesTool() reads, for a query that loads only these: closed_at too, since a closed shop uses no tool. */
-    public const TOOL_COLUMNS = ['id', 'business_category', 'business_addons', 'enquiries_enabled', 'plan_id', 'feature_overrides', 'closed_at'];
+    public const TOOL_COLUMNS = ['id', 'business_category', 'business_addons', 'enquiries_enabled', 'shipper_portal_enabled', 'shipper_api_enabled', 'plan_id', 'feature_overrides', 'closed_at'];
 
     public function planAllowsRow(string $key): bool
     {
@@ -445,13 +450,22 @@ class Shop extends Model
     }
 
     /**
+     * A courier company. The one check for "is this a courier"; the
+     * per-sub-type tools on top are usesTool().
+     */
+    public function isCourier(): bool
+    {
+        return $this->business_category?->group() === \App\Enums\BusinessGroup::Courier;
+    }
+
+    /**
      * Whether it bills other businesses, so its customer form keeps their
      * business name and NTN / STRN and its invoice names who it is billed to:
-     * a wholesale business or a company.
+     * a wholesale business, a company or a courier (its shippers are businesses).
      */
     public function billsBusinesses(): bool
     {
-        return $this->isWholesale() || $this->isCompany();
+        return $this->isWholesale() || $this->isCompany() || $this->isCourier();
     }
 
     /**
@@ -481,13 +495,13 @@ class Shop extends Model
     /**
      * One of the tools its trade uses: Wholesale P2 (BusinessCategory::wholesaleTools),
      * Online P1 (onlineTools), the Services group (serviceTradeTools) or the
-     * Education group (educationTools), the Food group (foodTools) or the
-     * Company group (companyTools); all but Online merged with any related
+     * Education group (educationTools), the Food group (foodTools), the
+     * Company group (companyTools) or the Courier group (courierTools); all but Online and Courier merged with any related
      * trade it also runs (a factory that also imports trades like a trader).
      * Only those trades have any. And only while its plan includes the tool
      * (planAllowsRow): the one place every tool screen, action and job asks.
      */
-    public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\SharedTool $tool): bool
+    public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool $tool): bool
     {
         // Its trade uses it, and its plan sells it (owner, 2026-12-18): every tool is a row its group's plans tick.
         // A closed shop uses none, so nothing a tool does runs for it: scheduled work, public pages, devices.
@@ -495,7 +509,7 @@ class Shop extends Model
     }
 
     /** Whether its trade (and any related trade it runs) has the tool, whatever its plan says. */
-    public function tradeUsesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\SharedTool $tool): bool
+    public function tradeUsesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool $tool): bool
     {
         $tools = match (true) {
             // Cross-group tools: always on for some sub-types, or switched on by the shop where its sub-type allows it.
@@ -507,6 +521,10 @@ class Shop extends Model
             // A shop from before business categories was a mobile shop (sellsDevices), so it has a retail shop's purchase returns.
             $tool instanceof WholesaleTool => array_merge(($this->business_category ?? BusinessCategory::MobileElectronics)->wholesaleTools(), ...array_map(fn (BusinessCategory $c) => $c->wholesaleTools(), $this->businessAddons())),
             $tool instanceof \App\Enums\CompanyTool => array_merge($this->business_category?->companyTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->companyTools(), $this->businessAddons())),
+            $tool instanceof \App\Enums\CourierTool => array_merge(
+                $this->business_category?->courierTools() ?? [],
+                array_filter($this->business_category?->optionalCourierTools() ?? [], fn (\App\Enums\CourierTool $t) => (bool) $this->{$t->switchColumn()}),
+            ),
             $tool instanceof \App\Enums\OnlineTool => $this->business_category?->onlineTools() ?? [],
             $tool instanceof \App\Enums\EducationTool => array_merge($this->business_category?->educationTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->educationTools(), $this->businessAddons())),
             $tool instanceof \App\Enums\FoodTool => array_merge($this->business_category?->foodTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->foodTools(), $this->businessAddons())),
@@ -543,6 +561,15 @@ class Shop extends Model
                 \App\Enums\SharedTool::PurchaseSuggestions => false,
             },
         ));
+    }
+
+    /**
+     * Whether the shop connects its own Leopards or PostEx account: to send its own
+     * parcels (the plan's Courier booking) or, as a courier, to hand some on (ParcelForwards).
+     */
+    public function connectsCouriers(): bool
+    {
+        return (bool) $this->couriers_enabled || $this->usesTool(\App\Enums\CourierTool::Forwarding);
     }
 
     /**

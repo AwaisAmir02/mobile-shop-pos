@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\BusinessCategory;
 use App\Enums\CompanyTool;
+use App\Enums\CourierTool;
 use App\Enums\EducationTool;
 use App\Enums\FeatureKey;
 use App\Enums\FoodTool;
@@ -39,7 +40,7 @@ final class PlanRow
     public function __construct(
         public readonly string $key,
         public readonly string $label,
-        public readonly LimitKey|FeatureKey|WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|SharedTool|ShopModule $subject,
+        public readonly LimitKey|FeatureKey|WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool|ShopModule $subject,
         public readonly array $audience = [],
         public readonly ?LimitKey $limitKey = null,
     ) {}

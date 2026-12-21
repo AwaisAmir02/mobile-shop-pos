@@ -138,6 +138,8 @@ class PlanBusinessGroupTest extends TestCase
             'education' => [BusinessGroup::Education, [...$everyGroup, 'result_alerts']],
             'food' => [BusinessGroup::Food, [...$everyGroup, ...$stock, 'whatsapp_ordering', 'online_store', 'couriers']],
             'company' => [BusinessGroup::Company, [...$everyGroup, ...$stock, 'whatsapp_ordering']],
+            // A courier's own tools (parcels, riders, COD) are its rows; it sells nothing from stock.
+            'courier' => [BusinessGroup::Courier, $everyGroup],
         ];
     }
 

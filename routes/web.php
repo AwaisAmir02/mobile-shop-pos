@@ -44,7 +44,7 @@ Route::middleware('throttle:site')->group(function () {
     Route::get('robots.txt', fn () => response(implode("
 ", [
         'User-agent: *',
-        ...array_map(fn ($path) => 'Disallow: '.$path, ['/admin', '/api/', '/webhooks/', '/auth/', '/signup/complete', '/billing', '/support', '/k/', '/o/', '/r/']),
+        ...array_map(fn ($path) => 'Disallow: '.$path, ['/admin', '/api/', '/webhooks/', '/auth/', '/signup/complete', '/billing', '/support', '/ship/', '/k/', '/o/', '/r/']),
         '',
         'Sitemap: '.route('site.sitemap'),
     ])."
@@ -67,6 +67,25 @@ Route::get('developers/store-api', fn () => view('developers.store-api', ['html'
 // The developer guide's share link for one own-website connection: no token or secret on it, a test order button.
 Route::get('developers/website/{token}', [\App\Http\Controllers\DeveloperGuideController::class, 'show'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('developers.website');
 Route::post('developers/website/{token}/test-order', [\App\Http\Controllers\DeveloperGuideController::class, 'testOrder'])->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:3,10')->name('developers.website.test-order');
+// Courier Network N3: a courier's shippers sign in at its own address with their own logins (guard shipper), and its booking API's guide.
+Route::get('developers/courier-api', fn () => view('developers.store-api', ['title' => 'Courier Booking API', 'html' => \Illuminate\Support\Str::markdown(file_get_contents(base_path('docs/courier-api-v1.md')), ['html_input' => 'escape', 'allow_unsafe_links' => false])]))->name('developers.courier-api');
+Route::prefix('ship/{portal}')->where(['portal' => '[a-z0-9-]{1,40}'])->name('shipper.')->controller(\App\Http\Controllers\Shipper\ShipperPortalController::class)->group(function () {
+    Route::get('/', 'showLogin')->middleware('shipper.portal:guest')->name('login');
+    Route::post('/', 'login')->middleware(['throttle:20,1', 'shipper.portal:guest'])->name('sign-in');
+    Route::middleware(['throttle:120,1', 'shipper.portal'])->group(function () {
+        Route::post('sign-out', 'logout')->name('logout');
+        Route::get('parcels', 'parcels')->name('parcels');
+        Route::get('parcels/{tracking}', 'parcel')->name('parcel');
+        Route::get('money', 'money')->name('money');
+        Route::get('money/{payout}', 'payout')->whereNumber('payout')->name('payout');
+        Route::get('invoices', 'invoices')->name('invoices');
+        Route::get('invoices/{sale}', 'invoice')->whereNumber('sale')->name('invoice');
+        Route::get('account', 'account')->name('account');
+        Route::post('account/password', 'changePassword')->middleware('throttle:10,1')->name('password');
+        Route::post('account/keys', 'createToken')->name('token.create');
+        Route::post('account/keys/{token}/off', 'revokeToken')->whereNumber('token')->name('token.revoke');
+    });
+});
 // O7: one order's JazzCash link; O8: a delivered parcel's feedback page. Token-only, like /k/.
 Route::get('o/{token}', [\App\Http\Controllers\OrderPaymentController::class, 'show'])->middleware('throttle:60,1')->name('order-payment.show');
 Route::post('o/{token}/pay', [\App\Http\Controllers\OrderPaymentController::class, 'pay'])->middleware('throttle:10,1')->name('order-payment.pay');
@@ -87,6 +106,7 @@ Route::post('webhooks/whatsapp', [\App\Http\Controllers\WhatsAppWebhookControlle
 
 Route::middleware(['auth'])->group(function () {
     Route::view('profile', 'profile')->name('profile');
+    Volt::route('no-branch', 'no-branch.index')->name('no-branch');
 
     Route::middleware('shop.user')->group(function () {
         Volt::route('welcome', 'welcome.index')->name('welcome');
@@ -299,6 +319,54 @@ Route::middleware(['auth'])->group(function () {
         // Enquiries (shared tool): companies, schools, distributors, and gyms or trainers that switch it on.
         Volt::route('enquiries', 'enquiries.index')->name('enquiries.index')->middleware(['shop.access:customers', 'shop.tool:enquiries']);
 
+        // Courier & Logistics group.
+        Volt::route('parcels', 'parcels.index')->name('parcels.index')->middleware(['shop.access:parcels', 'shop.tool:parcels']);
+        Volt::route('parcels/create', 'parcels.form')->name('parcels.create')->middleware(['shop.access:parcels', 'shop.tool:parcels']);
+        Volt::route('parcels/import', 'parcels.import')->name('parcels.import')->middleware(['shop.access:parcels', 'shop.tool:parcels']);
+        Volt::route('parcels/{parcel}', 'parcels.show')->name('parcels.show')->whereNumber('parcel')->middleware(['shop.access:parcels', 'shop.tool:parcels']);
+        Volt::route('parcels/{parcel}/edit', 'parcels.form')->name('parcels.edit')->whereNumber('parcel')->middleware(['shop.access:parcels', 'shop.tool:parcels']);
+        Route::get('parcels/{parcel}/label', fn (\App\Models\Consignment $parcel, \App\Services\ParcelLabelPdfService $labels) => $labels->download(auth()->user()->shop, collect([$parcel]), \App\Services\ParcelLabelPdfService::LAYOUT_STICKER))
+            ->name('parcels.label')->whereNumber('parcel')->middleware(['shop.access:parcels', 'shop.tool:parcels']);
+        // Proof of delivery is on the private disk: opened only by whoever may see the parcel.
+        Route::get('parcels/{parcel}/photo', function (\App\Models\Consignment $parcel) {
+            $disk = \Illuminate\Support\Facades\Storage::disk(\App\Actions\ParcelDeliveries::PHOTO_DISK);
+            abort_unless($parcel->delivery_photo_path !== null && $disk->exists($parcel->delivery_photo_path), 404);
+
+            return $disk->response($parcel->delivery_photo_path, null, ['Cache-Control' => 'private, max-age=3600']);
+        })->name('parcels.photo')->whereNumber('parcel')->middleware(['shop.access:parcels', 'shop.tool:parcels']);
+        Volt::route('pickups', 'pickups.index')->name('pickups.index')->middleware(['shop.access:parcel-dispatch', 'shop.tool:pickups']);
+        Volt::route('run-sheets', 'run-sheets.index')->name('run-sheets.index')->middleware(['shop.access:parcel-dispatch', 'shop.tool:courier_riders']);
+        Volt::route('run-sheets/{sheet}', 'run-sheets.show')->name('run-sheets.show')->whereNumber('sheet')->middleware(['shop.access:parcel-dispatch', 'shop.tool:courier_riders']);
+        Volt::route('courier-riders', 'courier-riders.index')->name('courier-riders.index')->middleware(['shop.access:parcel-dispatch', 'shop.tool:courier_riders']);
+        // The rider's phone. No shop.access: whoever is an active rider (CourierRider::forUser) sees their own parcels, and nothing else.
+        Volt::route('my-parcels', 'rider.home')->name('rider.home')->middleware('shop.tool:courier_riders');
+        Route::controller(\App\Http\Controllers\RiderController::class)->prefix('my-parcels')->name('rider.')->middleware(['shop.tool:courier_riders', 'throttle:120,1'])->group(function () {
+            Route::post('{parcel}/delivered', 'deliver')->whereNumber('parcel')->name('deliver');
+            Route::post('{parcel}/not-delivered', 'fail')->whereNumber('parcel')->name('fail');
+            Route::post('{parcel}/handed-back', 'handBack')->whereNumber('parcel')->name('hand-back');
+            Route::post('{parcel}/try-again', 'tryAgain')->whereNumber('parcel')->name('try-again');
+            Route::post('{parcel}/code', 'sendCode')->whereNumber('parcel')->name('code');
+            Route::post('pickups/{pickup}/collected', 'collect')->whereNumber('pickup')->name('collect');
+        });
+        // Courier Network: bags and trips between branches.
+        Volt::route('hubs', 'parcel-hubs.index')->name('parcel-hubs.index')->middleware(['shop.access:parcel-hubs', 'shop.tool:parcel_hubs']);
+        Volt::route('hubs/bags/{bag}', 'parcel-hubs.bag')->name('parcel-hubs.bag')->whereNumber('bag')->middleware(['shop.access:parcel-hubs', 'shop.tool:parcel_hubs']);
+        Volt::route('franchises', 'franchises.index')->name('franchises.index')->middleware(['shop.access:franchises', 'shop.tool:parcel_franchises']);
+        Volt::route('franchises/{franchise}', 'franchises.show')->name('franchises.show')->whereNumber('franchise')->middleware(['shop.access:franchises', 'shop.tool:parcel_franchises']);
+        Volt::route('hubs/trips/{manifest}', 'parcel-hubs.trip')->name('parcel-hubs.trip')->whereNumber('manifest')->middleware(['shop.access:parcel-hubs', 'shop.tool:parcel_hubs']);
+        Volt::route('cod-cash', 'cod.index')->name('cod.index')->middleware(['shop.access:cod-cash', 'shop.tool:cod_payouts']);
+        Volt::route('cod-cash/pay/{customer}', 'cod.pay')->name('cod.pay')->whereNumber('customer')->middleware(['shop.access:cod-cash', 'shop.tool:cod_payouts', 'courier.office']);
+        Volt::route('cod-cash/payouts/{payout}', 'cod.payout')->name('cod.payout')->whereNumber('payout')->middleware(['shop.access:cod-cash', 'shop.tool:cod_payouts', 'courier.office']);
+        Volt::route('partner-couriers', 'parcel-forwards.index')->name('parcel-forwards.index')->middleware(['shop.access:parcel-dispatch', 'shop.tool:parcel_forwarding']);
+        Route::get('parcels/{parcel}/partner-label', \App\Http\Controllers\PartnerLabelController::class)->name('parcel-forwards.label')->whereNumber('parcel')->middleware(['shop.access:parcel-dispatch', 'shop.tool:parcel_forwarding']);
+        Volt::route('shipper-invoices', 'shipper-invoices.index')->name('shipper-invoices.index')->middleware(['shop.access:cod-cash', 'shop.tool:shipper_invoices', 'courier.office']);
+        Route::get('shipper-invoices/{sale}/parcels', function (\App\Models\Sale $sale, \App\Services\ShipperStatementPdfService $statements) {
+            abort_unless(\App\Actions\ShipperInvoices::made(auth()->user()->shop_id)->whereKey($sale->id)->exists(), 404);
+
+            return request()->query('as') === 'csv' ? app(\App\Services\ParcelListCsvService::class)->invoice($sale) : $statements->download($sale);
+        })->name('shipper-invoices.statement')->whereNumber('sale')->middleware(['shop.access:cod-cash', 'shop.tool:shipper_invoices', 'courier.office']);
+        Volt::route('courier-setup', 'courier-setup.index')->name('courier-setup.index')->middleware(['shop.access:parcel-setup', 'shop.tool:parcels']);
+
         // Company group P1: quotations and proforma invoices (another shop's are out of scope, so 404).
         Volt::route('quotations', 'quotations.index')->name('quotations.index')->middleware(['shop.access:sales', 'shop.tool:quotations']);
         Route::get('quotations/{quotation}/pdf', fn (\App\Models\Quotation $quotation, \App\Services\QuotationPdfService $pdf) => $pdf->download($quotation))
@@ -391,6 +459,8 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('reports/production', 'reports.production')->name('reports.production')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:production,manufacturing']);
         Volt::route('reports/project-profit', 'reports.project-profit')->name('reports.project-profit')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:projects']);
         Volt::route('reports/manufacturing', 'reports.manufacturing')->name('reports.manufacturing')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:manufacturing']);
+        Volt::route('reports/network', 'reports.courier-network')->name('reports.courier-network')->middleware(['shop.access:reports', 'shop.access:parcels', 'shop.tool:parcel_hubs', 'courier.office']);
+        Volt::route('reports/parcels', 'reports.courier')->name('reports.courier')->middleware(['shop.access:reports', 'shop.access:parcels', 'shop.tool:parcels']);
         Volt::route('reports/catering', 'reports.catering')->name('reports.catering')->middleware(['shop.access:reports', 'shop.access:catering', 'shop.tool:catering']);
         Volt::route('store-credit', 'store-credit.index')->name('store-credit.index')->middleware('shop.access:reports');
         Volt::route('prescriptions', 'prescriptions.index')->name('prescriptions.index')->middleware('shop.access:reports');

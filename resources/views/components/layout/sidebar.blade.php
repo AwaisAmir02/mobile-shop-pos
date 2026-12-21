@@ -52,6 +52,16 @@
             ['label' => 'Transport', 'route' => 'transport.index', 'icon' => 'truck', 'group' => 'school', 'permission' => 'transport', 'tool' => \App\Enums\EducationTool::Transport, 'hint' => 'Routes and riders'],
             // Teachers clock in on the Services group's staff attendance, as it is; service businesses reach it from Staff.
             ['label' => 'Staff Attendance', 'route' => 'staff-attendance.index', 'icon' => 'briefcase', 'group' => 'school', 'permission' => 'users', 'tool' => \App\Enums\ServiceTradeTool::StaffAttendance, 'businessGroup' => \App\Enums\BusinessGroup::Education],
+            // Courier & Logistics group.
+            ['label' => 'Parcels', 'route' => 'parcels.index', 'icon' => 'cube', 'group' => 'courier', 'permission' => 'parcels', 'tool' => \App\Enums\CourierTool::Parcels, 'hint' => 'Book, track and label'],
+            ['label' => 'Pickups', 'route' => 'pickups.index', 'icon' => 'clipboard', 'group' => 'courier', 'permission' => 'parcel-dispatch', 'tool' => \App\Enums\CourierTool::Pickups, 'hint' => 'Collect from shippers'],
+            ['label' => 'Run Sheets', 'route' => 'run-sheets.index', 'icon' => 'truck', 'group' => 'courier', 'permission' => 'parcel-dispatch', 'tool' => \App\Enums\CourierTool::Riders, 'hint' => 'Parcels out with riders', 'active' => ['run-sheets.*', 'courier-riders.*']],
+            ['label' => 'Partner Couriers', 'route' => 'parcel-forwards.index', 'icon' => 'link', 'group' => 'courier', 'permission' => 'parcel-dispatch', 'tool' => \App\Enums\CourierTool::Forwarding, 'hint' => 'Cities you don\'t reach'],
+            ['label' => 'Hubs & Bags', 'route' => 'parcel-hubs.index', 'icon' => 'layers', 'group' => 'courier', 'permission' => 'parcel-hubs', 'tool' => \App\Enums\CourierTool::Hubs, 'hint' => 'Parcels between branches', 'active' => ['parcel-hubs.*']],
+            ['label' => 'COD Cash', 'route' => 'cod.index', 'icon' => 'banknote', 'group' => 'courier', 'permission' => 'cod-cash', 'tool' => \App\Enums\CourierTool::Cod, 'hint' => 'From riders, to shippers', 'active' => ['cod.*']],
+            ['label' => 'Shipper Invoices', 'route' => 'shipper-invoices.index', 'icon' => 'receipt', 'group' => 'courier', 'permission' => 'cod-cash', 'tool' => \App\Enums\CourierTool::ShipperInvoices, 'hint' => 'Bill shippers by the month'],
+            ['label' => 'Franchises', 'route' => 'franchises.index', 'icon' => 'briefcase', 'group' => 'courier', 'permission' => 'franchises', 'tool' => \App\Enums\CourierTool::Franchises, 'hint' => 'Branches others run for you', 'active' => ['franchises.*']],
+            ['label' => 'Courier Setup', 'route' => 'courier-setup.index', 'icon' => 'cog', 'group' => 'courier', 'permission' => 'parcel-setup', 'tool' => \App\Enums\CourierTool::Parcels, 'hint' => 'Cities, rates and settings'],
             // Food group P1.
             ['label' => 'Food Orders', 'route' => 'food-orders.index', 'icon' => 'clipboard', 'group' => 'food', 'permission' => 'food-orders', 'tool' => \App\Enums\FoodTool::Orders, 'hint' => $uses(\App\Enums\FoodTool::Tables) ? 'Tables, counter and delivery' : 'Counter and delivery', 'active' => ['food-orders.*']],
             ['label' => 'Kitchen', 'route' => 'kitchen.index', 'icon' => 'bolt', 'group' => 'food', 'permission' => 'kitchen', 'tool' => \App\Enums\FoodTool::Kitchen, 'hint' => 'What to cook now'],
@@ -127,6 +137,8 @@
             ->reject(fn ($item) => isset($item['module']) && ! $user?->shop?->showsModule($item['module']))
             // A link only one kind of business sees, though another uses the same tool.
             ->reject(fn ($item) => isset($item['businessGroup']) && $user?->shop?->business_category?->group() !== $item['businessGroup'])
+            // A courier network's shippers are billed by head office only (courier.office).
+            ->reject(fn ($item) => $item['route'] === 'shipper-invoices.index' && ! \App\Support\CourierNetwork::atHeadOffice((int) $user?->shop_id))
             ->reject(fn ($item) => $item['route'] === 'services.history' && ! $user?->shop?->services_enabled)
             // Daraz waits to be connected in Settings › Integrations; once it has orders or payouts in it, it stays.
             ->reject(fn ($item) => $item['route'] === 'daraz.index' && ! (\App\Enums\Integration::Daraz->isConnected($user->shop) || \App\Actions\DarazImports::hasHistory($user->shop)))
@@ -192,6 +204,7 @@
         'school' => $term(\App\Enums\ShopTerm::SchoolSection),
         'food' => 'Food',
         'company' => 'Company',
+        'courier' => 'Courier',
         'sell' => 'Sell',
         'stock' => 'Stock',
         'counter' => 'Counter services',
