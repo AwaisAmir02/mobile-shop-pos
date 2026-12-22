@@ -253,6 +253,8 @@ new #[Layout('layouts.app')] #[Title('Customer Profile')] class extends Componen
         <x-ui.stat label="Total Sales" value="Rs {{ number_format($totalSalesRevenue, 2) }}" :sub="$sales->count().' sale(s)'" />
     </x-ui.stat-row>
 
+    <x-customers.loyalty-card :customer="$customer" />
+
     @if ($creditEntries->isNotEmpty())
         <x-ui.card title="Store Credit" :description="ShopTerm::say('Given on returns and spent on later sales. Kept apart from udhaar.')" class="mb-6" data-store-credit>
             <x-slot name="actions">

@@ -32,6 +32,11 @@
             ['label' => $term(\App\Enums\ShopTerm::Customers), 'route' => 'customers.index', 'icon' => 'customers', 'group' => 'sell', 'permission' => 'customers'],
             ['label' => $term(\App\Enums\ShopTerm::Udhaar), 'route' => 'udhaar.index', 'icon' => 'udhaar', 'group' => 'sell', 'permission' => 'udhaar'],
             ['label' => 'Orders', 'route' => 'sales-orders.index', 'icon' => 'truck', 'group' => 'sell', 'permission' => 'sales', 'tool' => \App\Enums\WholesaleTool::SalesOrders, 'hint' => 'Booked, loaded, delivered', 'active' => ['sales-orders.*', 'load-sheets.*']],
+            // The rep's phone: on top of orders, so it goes when they do.
+            ['label' => 'My Route', 'route' => 'my-route.index', 'icon' => 'phone', 'group' => 'sell', 'permission' => 'sales',
+                'tool' => $uses(\App\Enums\WholesaleTool::SalesOrders) ? \App\Enums\WholesaleTool::Routes : \App\Enums\WholesaleTool::SalesOrders, 'hint' => 'Book and deliver on the phone'],
+            ['label' => 'My Shift', 'route' => 'cash-shifts.index', 'icon' => 'coins', 'group' => 'sell', 'permission' => 'sales',
+                'tool' => \App\Enums\RetailTool::CashShifts, 'hint' => 'Float in, count out'],
             $enquiryLink('sell', \App\Enums\BusinessGroup::Wholesale),
             $enquiryLink('sell', \App\Enums\BusinessGroup::SalonFitness),
             ['label' => 'Routes', 'route' => 'delivery-routes.index', 'icon' => 'customers', 'group' => 'sell', 'permission' => 'customers', 'tool' => \App\Enums\WholesaleTool::Routes],

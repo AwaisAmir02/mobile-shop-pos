@@ -116,6 +116,8 @@ class SaleBuilder implements EntryBuilder
             $payment->payment_method === SalePaymentMethod::Cash => Chart::CASH,
             $payment->payment_method === SalePaymentMethod::Account => Chart::BANK,
             $payment->payment_method === SalePaymentMethod::TradeIn => Chart::TRADE_IN,
+            // Points are given away like a discount: nothing is owed for them once used.
+            $payment->payment_method === SalePaymentMethod::LoyaltyPoints => Chart::LOYALTY_REDEEMED,
             $payment->payment_method === SalePaymentMethod::Exchange => Chart::EXCHANGE_CLEARING,
             $payment->payment_method === SalePaymentMethod::Contra => Chart::CONTRA_CLEARING,
             // The money reaches an account with the payout, net of the courier's deductions (CourierSettlementBuilder).

@@ -2,6 +2,8 @@
 
 use App\Actions\SalesOrders;
 use App\Actions\Schemes;
+use App\Enums\StockHoldKind;
+use App\Livewire\Concerns\BooksOrderLines;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Customer;
 use App\Models\Product;
@@ -12,7 +14,9 @@ use App\Support\BranchContext;
 use App\Support\CreditControl;
 use App\Support\PriceTiers;
 use App\Support\Quantity;
+use App\Support\StockAvailability;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
@@ -24,7 +28,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
 {
-    use Toasts;
+    use BooksOrderLines, Toasts;
 
     public ?SalesOrder $order = null;
 
@@ -33,15 +37,6 @@ new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
     public string $deliveryDate = '';
     public string $note = '';
     public string $search = '';
-
-    /**
-     * Each line is ordered in pieces, packs or outer packs (level, as the
-     * register's sellAs), priced per that level; packs lists the levels the
-     * product has besides pieces.
-     *
-     * @var array<int, array{product_id: int, name: string, quantity: string, level: string, packs: array<string, array{name: string, size: int}>, unit_price: string, price_tier: ?string, discount: string, unit: string}>
-     */
-    public array $lines = [];
 
     public function boot(): void
     {
@@ -60,24 +55,7 @@ new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
             $this->bookerId = (string) ($order->booker_id ?? '');
             $this->deliveryDate = $order->delivery_date?->toDateString() ?? '';
             $this->note = (string) $order->note;
-
-            foreach ($order->lines as $line) {
-                $packs = $line->product ? self::packLevels($line->product) : [];
-                // Back in the level it was booked in: the pack whose size it was saved with, in whole packs.
-                $level = collect($packs)->search(fn (array $pack) => $line->pack_size === $pack['size'] && fmod((float) $line->quantity, $pack['size']) == 0.0) ?: PriceTiers::PIECE;
-                $size = $packs[$level]['size'] ?? 1;
-                $this->lines[] = [
-                    'product_id' => $line->product_id,
-                    'name' => $line->product_name,
-                    'quantity' => (string) ($size > 1 ? (float) $line->quantity / $size : $line->quantity),
-                    'level' => $level,
-                    'packs' => $packs,
-                    'unit_price' => (string) ($size > 1 ? round((float) $line->unit_price * $size, 2) : $line->unit_price),
-                    'price_tier' => $line->price_tier?->value,
-                    'discount' => (string) $line->discount,
-                    'unit' => $line->product?->unit->value ?? 'piece',
-                ];
-            }
+            $this->loadOrderLines($order);
         } elseif (($customerId = request()->query('customer')) !== null) {
             $this->customerId = (string) $customerId;
             $this->bookerId = (string) (Customer::find($customerId)?->deliveryRoute?->booker_id ?? Auth::id());
@@ -89,107 +67,33 @@ new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
         return ctype_digit($this->customerId) ? Customer::find((int) $this->customerId) : null;
     }
 
-    /** @return array<string, array{name: string, size: int}> the pack levels a product can be ordered in, size in pieces */
-    protected static function packLevels(Product $product): array
-    {
-        return array_filter([
-            PriceTiers::PACK => $product->hasPack() ? ['name' => (string) $product->pack_name, 'size' => (int) $product->pack_size] : null,
-            PriceTiers::OUTER => $product->hasOuterPack() ? ['name' => (string) $product->outer_pack_name, 'size' => $product->outerPackPieces()] : null,
-        ]);
-    }
-
     public function updatedCustomerId(): void
     {
         if (($deliveryRoute = $this->customer()?->deliveryRoute) && $deliveryRoute->booker_id) {
             $this->bookerId = (string) $deliveryRoute->booker_id;
         }
 
-        $customer = $this->customer();
-
-        foreach ($this->lines as $i => $line) {
-            if (($product = Product::find($line['product_id'])) !== null) {
-                $priced = PriceTiers::priceFor($product, $customer, $line['level']);
-                $this->lines[$i]['unit_price'] = (string) $priced['price'];
-                $this->lines[$i]['price_tier'] = $priced['tier']?->value;
-            }
-        }
-    }
-
-    public function add(int $productId): void
-    {
-        $product = Product::findOrFail($productId);
-        $packs = self::packLevels($product);
-        // A product with a pack is booked by the pack to begin with.
-        $level = isset($packs[PriceTiers::PACK]) ? PriceTiers::PACK : PriceTiers::PIECE;
-        $priced = PriceTiers::priceFor($product, $this->customer(), $level);
-
-        $this->lines[] = [
-            'product_id' => $product->id,
-            'name' => $product->name,
-            'quantity' => '1',
-            'level' => $level,
-            'packs' => $packs,
-            'unit_price' => (string) $priced['price'],
-            'price_tier' => $priced['tier']?->value,
-            'discount' => '0',
-            'unit' => $product->unit->value,
-        ];
-        $this->search = '';
-    }
-
-    /** Switches a line between pieces, packs and outer packs, at the customer's price for that level. */
-    public function sellAs(int $i, string $level): void
-    {
-        $line = $this->lines[$i] ?? null;
-        $product = $line ? Product::find($line['product_id']) : null;
-
-        if ($product === null || ($level !== PriceTiers::PIECE && ! isset($line['packs'][$level]))) {
-            return;
-        }
-
-        $priced = PriceTiers::priceFor($product, $this->customer(), $level);
-        $this->lines[$i] = array_merge($line, ['level' => $level, 'unit_price' => (string) $priced['price'], 'price_tier' => $priced['tier']?->value]);
-    }
-
-    public function remove(int $i): void
-    {
-        unset($this->lines[$i]);
-        $this->lines = array_values($this->lines);
-    }
-
-    /** The lines as SalesOrders::save takes them: quantity in pieces, price per piece. */
-    protected function orderLines(): array
-    {
-        return array_map(function (array $line) {
-            $pack = $line['packs'][$line['level']] ?? null;
-            $size = $pack['size'] ?? 1;
-            $quantity = is_numeric($line['quantity']) ? (float) $line['quantity'] * $size : 0;
-
-            return [
-                'product_id' => $line['product_id'],
-                'quantity' => $quantity,
-                'unit_price' => is_numeric($line['unit_price']) ? round((float) $line['unit_price'] / $size, 2) : 0,
-                'price_tier' => $line['price_tier'],
-                'discount' => is_numeric($line['discount']) ? (float) $line['discount'] : 0,
-                'pack_name' => $size > 1 ? $pack['name'] : null,
-                'pack_size' => $size > 1 ? $size : null,
-            ];
-        }, $this->lines);
+        $this->repriceLines();
     }
 
     public function save(): void
     {
         $this->validate([
-            'customerId' => ['required', 'integer', \Illuminate\Validation\Rule::exists('customers', 'id')->where('shop_id', Auth::user()->shop_id)],
-            'bookerId' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('users', 'id')->where('shop_id', Auth::user()->shop_id)],
+            'customerId' => ['required', 'integer', Rule::exists('customers', 'id')->where('shop_id', Auth::user()->shop_id)],
+            'bookerId' => ['nullable', 'integer', Rule::exists('users', 'id')->where('shop_id', Auth::user()->shop_id)],
             'deliveryDate' => ['nullable', 'date'],
             'note' => ['nullable', 'string', 'max:255'],
-            'lines.*.quantity' => ['required', 'numeric', 'gt:0'],
-            'lines.*.unit_price' => ['required', 'numeric', 'min:0'],
-            'lines.*.discount' => ['nullable', 'numeric', 'min:0'],
-        ], [], ['customerId' => 'customer', 'bookerId' => 'booker', 'deliveryDate' => 'delivery date']);
+        ] + self::lineRules(), [], ['customerId' => 'customer', 'bookerId' => 'booker', 'deliveryDate' => 'delivery date']);
 
-        $order = SalesOrders::save($this->order, (int) $this->customerId, $this->orderLines(), $this->bookerId !== '' ? (int) $this->bookerId : null, $this->deliveryDate, $this->note, Auth::id());
+        $order = SalesOrders::save(
+            $this->order,
+            (int) $this->customerId,
+            $this->orderLines(),
+            $this->bookerId !== '' ? (int) $this->bookerId : null,
+            $this->deliveryDate,
+            $this->note,
+            Auth::id(),
+        );
 
         $this->toastSuccess($order->number().' booked.');
         $this->redirectRoute('sales-orders.show', $order, navigate: true);
@@ -198,15 +102,15 @@ new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
     public function with(): array
     {
         $customer = $this->customer();
-        $total = 0.0;
-
-        foreach ($this->orderLines() as $line) {
-            $total += max(0.0, Quantity::money($line['unit_price'], $line['quantity']) - (float) $line['discount']);
-        }
+        $total = $this->orderTotal();
 
         $productIds = array_column($this->lines, 'product_id');
         $products = Product::query()->whereIn('id', $productIds)->get()->keyBy('id');
-        $free = \App\Support\StockAvailability::free($products->values(), $this->order ? [\App\Enums\StockHoldKind::SalesOrder, $this->order->id] : null, \App\Actions\SalesOrders::poolFor($this->order, (int) Auth::user()->shop_id));
+        $free = StockAvailability::free(
+            $products->values(),
+            $this->order ? [StockHoldKind::SalesOrder, $this->order->id] : null,
+            SalesOrders::poolFor($this->order, (int) Auth::user()->shop_id),
+        );
         $today = BatchExpiry::today();
 
         return [
@@ -215,7 +119,7 @@ new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
             'results' => $this->search !== '' ? Product::query()->whereNull('archived_at')->where('name', 'like', "%{$this->search}%")->orderBy('name')->limit(8)->get() : collect(),
             'free' => collect($productIds)->mapWithKeys(fn ($id) => [$id => (float) ($free[$id] ?? 0)])->all(),
             'schemes' => collect($productIds)->mapWithKeys(fn ($id) => [$id => Schemes::runningFor($id, $today)])->filter()->all(),
-            'total' => round($total, 2),
+            'total' => $total,
             'credit' => $customer ? CreditControl::check($customer, $total) : null,
             'tierLabel' => PriceTiers::label(Auth::user()->shop),
         ];
@@ -252,7 +156,7 @@ new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
                                     <div class="min-w-0">
                                         <p class="text-sm font-semibold text-ink">{{ $line['name'] }}</p>
                                         <p class="text-xs text-ink-faint">
-                                            {{ \App\Support\Quantity::grouped($free[$line['product_id']] ?? 0) }} free to book
+                                            {{ Quantity::grouped($free[$line['product_id']] ?? 0) }} free to book
                                             @if ($line['price_tier'])
                                                 · {{ $tierLabel }}
                                             @endif

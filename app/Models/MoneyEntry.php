@@ -25,6 +25,9 @@ class MoneyEntry extends Model
 
     public const COUNT = 'count';
 
+    /** The difference a cashier's shift count found, closing it (App\Actions\CashShifts). Undone only by reopening the shift. */
+    public const SHIFT = 'shift';
+
     protected $fillable = [
         'shop_id',
         'branch_id',
@@ -103,6 +106,7 @@ class MoneyEntry extends Model
             self::OPENING => 'Opening balance',
             self::TRANSFER => 'Money moved',
             self::COUNT => 'Count',
+            self::SHIFT => 'Shift count',
             default => ucfirst((string) $this->kind),
         };
     }

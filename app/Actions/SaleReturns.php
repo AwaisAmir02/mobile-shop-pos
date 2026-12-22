@@ -346,6 +346,9 @@ class SaleReturns
                 StoreCredit::issue($return->fresh(), $creditTo, $refund, $userId);
             }
 
+            // Points the sale earned on what came back are taken back.
+            LoyaltyPoints::syncForSale($sale->fresh(), $userId);
+
             self::afterStockChange($touched);
 
             return $return->fresh('items');
@@ -507,6 +510,11 @@ class SaleReturns
                 'snapshot' => $snapshot,
                 'created_at' => now(),
             ]);
+
+            // What came back counts again for the sale's points.
+            if (($sale = Sale::withoutGlobalScopes()->find($return->sale_id)) !== null) {
+                LoyaltyPoints::syncForSale($sale, $userId);
+            }
 
             self::afterStockChange($touched);
         });

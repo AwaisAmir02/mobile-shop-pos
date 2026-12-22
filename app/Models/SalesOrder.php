@@ -17,7 +17,11 @@ class SalesOrder extends Model
 {
     use BelongsToShop, BelongsToBranch;
 
-    protected $fillable = ['shop_id', 'customer_id', 'booker_id', 'route_id', 'load_sheet_id', 'sale_id', 'order_date', 'delivery_date', 'status', 'estimated_total', 'note', 'delivered_at', 'cancelled_at', 'cancel_reason', 'user_id'];
+    protected $fillable = [
+        'shop_id', 'customer_id', 'booker_id', 'route_id', 'load_sheet_id', 'sale_id', 'order_date', 'delivery_date', 'status', 'estimated_total', 'note',
+        'delivered_at', 'cancelled_at', 'cancel_reason', 'user_id',
+        'received_by', 'proof_photo_path', 'proof_signature_path',
+    ];
     /**
      * Round B: recorded at a branch (where its stock moves from or to), but its
      * lists stay shop-wide until per-branch stock is switched on.

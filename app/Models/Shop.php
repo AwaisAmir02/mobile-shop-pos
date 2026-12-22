@@ -6,6 +6,7 @@ use App\Enums\BusinessCategory;
 use App\Enums\BusinessGroup;
 use App\Enums\FeatureKey;
 use App\Enums\PlanType;
+use App\Enums\RetailTool;
 use App\Enums\ShopModule;
 use App\Enums\ShopScreen;
 use App\Enums\ShopStatus;
@@ -51,6 +52,10 @@ class Shop extends Model
         // The shop's own sales tax (App\Support\SalesTax): off until switched on.
         'sales_tax_enabled' => false,
         'sales_tax_inclusive' => false,
+        // Retail: selling without an open shift is allowed, and loyalty is off, until the owner says otherwise.
+        'cash_shifts_required' => false,
+        'loyalty_enabled' => false,
+        'loyalty_min_redeem' => 0,
     ];
 
     protected $fillable = [
@@ -114,6 +119,12 @@ class Shop extends Model
         'return_window_days',
         'cash_refunds_allowed',
         'store_credit_expiry_days',
+        'cash_shifts_required',
+        'loyalty_enabled',
+        'loyalty_rupees_per_point',
+        'loyalty_point_value',
+        'loyalty_min_redeem',
+        'loyalty_expiry_days',
         'payroll_enabled',
         'online_store_enabled',
         'couriers_enabled',
@@ -174,6 +185,12 @@ class Shop extends Model
             'return_window_days' => 'integer',
             'cash_refunds_allowed' => 'boolean',
             'store_credit_expiry_days' => 'integer',
+            'cash_shifts_required' => 'boolean',
+            'loyalty_enabled' => 'boolean',
+            'loyalty_rupees_per_point' => 'decimal:2',
+            'loyalty_point_value' => 'decimal:2',
+            'loyalty_min_redeem' => 'integer',
+            'loyalty_expiry_days' => 'integer',
             'payroll_enabled' => 'boolean',
             'online_store_enabled' => 'boolean',
             'couriers_enabled' => 'boolean',
@@ -501,7 +518,10 @@ class Shop extends Model
      * Only those trades have any. And only while its plan includes the tool
      * (planAllowsRow): the one place every tool screen, action and job asks.
      */
-    public function usesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool $tool): bool
+    public function usesTool(
+        WholesaleTool|RetailTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool
+            |\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool $tool,
+    ): bool
     {
         // Its trade uses it, and its plan sells it (owner, 2026-12-18): every tool is a row its group's plans tick.
         // A closed shop uses none, so nothing a tool does runs for it: scheduled work, public pages, devices.
@@ -509,7 +529,10 @@ class Shop extends Model
     }
 
     /** Whether its trade (and any related trade it runs) has the tool, whatever its plan says. */
-    public function tradeUsesTool(WholesaleTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool|\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool $tool): bool
+    public function tradeUsesTool(
+        WholesaleTool|RetailTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool
+            |\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool $tool,
+    ): bool
     {
         $tools = match (true) {
             // Cross-group tools: always on for some sub-types, or switched on by the shop where its sub-type allows it.
@@ -520,6 +543,8 @@ class Shop extends Model
             ),
             // A shop from before business categories was a mobile shop (sellsDevices), so it has a retail shop's purchase returns.
             $tool instanceof WholesaleTool => array_merge(($this->business_category ?? BusinessCategory::MobileElectronics)->wholesaleTools(), ...array_map(fn (BusinessCategory $c) => $c->wholesaleTools(), $this->businessAddons())),
+            // A shop from before business categories was a mobile shop: a retail shop.
+            $tool instanceof RetailTool => ($this->business_category ?? BusinessCategory::MobileElectronics)->retailTools(),
             $tool instanceof \App\Enums\CompanyTool => array_merge($this->business_category?->companyTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->companyTools(), $this->businessAddons())),
             $tool instanceof \App\Enums\CourierTool => array_merge(
                 $this->business_category?->courierTools() ?? [],

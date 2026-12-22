@@ -41,6 +41,8 @@ class SidebarVisibilityGuardTest extends TestCase
         'Dashboard' => '/dashboard',
         'Products' => '/products',
         'Sales' => '/sales',
+        // A retail shop's own tool (RetailTool::CashShifts), on every plan by default.
+        'My Shift' => '/cash-shifts',
         'Promotions' => '/promotions',
         'Wallet Loads' => '/wallet-loads/history',
         'NADRA Verification' => '/nadra-verifications/history',
@@ -134,7 +136,7 @@ class SidebarVisibilityGuardTest extends TestCase
             'stock-ins' => [['Stock In' => '/stock-ins/history']],
             'vendors' => [['Vendors' => '/vendors']],
             'customers' => [['Customers' => '/customers']],
-            'sales' => [['Sales' => '/sales']],
+            'sales' => [['Sales' => '/sales', 'My Shift' => '/cash-shifts']],
             'sales-edit-cancel' => [[]],
             'sales-returns' => [[]],
             'promotions' => [['Promotions' => '/promotions']],

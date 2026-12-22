@@ -24,5 +24,18 @@ return [
                 ],
             ],
         ],
+        [
+            'id' => 'phone',
+            'heading' => 'My Route, phone par',
+            'intro' => 'Order booker aur van salesman apne phone par My Route se kaam karte hain. Is mein sirf woh routes hote hain '
+                .'jin ke woh booker hain aur woh gaariyan jo woh le kar jate hain; owner sab dekhta hai. Location darj nahin '
+                .'hoti.',
+            'items' => [
+                ['label' => 'Book orders', 'text' => 'Route ke customers chakkar ki tarteeb mein. Ek par tap karein, items daalein, Book Order dabayein: wahi order '
+                    .'jo yahan book hota hai, unke naam se.'],
+                ['label' => 'Deliveries', 'text' => 'Unki gaari ke stops. Delivered ke liye photo ya customer ka signature zaroori hai; Not Delivered se order agle'
+                    .' din ke liye booked rehta hai. Connection toot jaye to page wapas aane par khud dobara bhejta hai.'],
+            ],
+        ],
     ],
 ];

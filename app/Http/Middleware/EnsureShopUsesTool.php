@@ -7,6 +7,7 @@ use App\Enums\CourierTool;
 use App\Enums\EducationTool;
 use App\Enums\FoodTool;
 use App\Enums\OnlineTool;
+use App\Enums\RetailTool;
 use App\Enums\ServiceTradeTool;
 use App\Enums\SharedTool;
 use App\Enums\WholesaleTool;
@@ -21,7 +22,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Several tools (shop.tool:production,manufacturing) open the screen when the
  * shop uses any one of them: one Production screen serves a bakery and a
  * factory. Goes after shop.access, so a user without the screen still gets 403
- * first. Tool values are unique across the eight enums (SharedTool: tools several groups use).
+ * first. Tool values are unique across the nine enums (SharedTool: tools several groups use).
  */
 class EnsureShopUsesTool
 {
@@ -34,9 +35,17 @@ class EnsureShopUsesTool
         return $next($request);
     }
 
-    public static function tool(string $value): WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool
+    public static function tool(string $value): WholesaleTool|RetailTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool
     {
-        return WholesaleTool::tryFrom($value) ?? OnlineTool::tryFrom($value) ?? ServiceTradeTool::tryFrom($value) ?? EducationTool::tryFrom($value) ?? FoodTool::tryFrom($value) ?? CompanyTool::tryFrom($value) ?? CourierTool::tryFrom($value) ?? SharedTool::tryFrom($value)
+        return WholesaleTool::tryFrom($value)
+            ?? RetailTool::tryFrom($value)
+            ?? OnlineTool::tryFrom($value)
+            ?? ServiceTradeTool::tryFrom($value)
+            ?? EducationTool::tryFrom($value)
+            ?? FoodTool::tryFrom($value)
+            ?? CompanyTool::tryFrom($value)
+            ?? CourierTool::tryFrom($value)
+            ?? SharedTool::tryFrom($value)
             ?? throw new \InvalidArgumentException("No shop tool is called \"{$value}\".");
     }
 }

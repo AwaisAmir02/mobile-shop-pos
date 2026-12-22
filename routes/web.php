@@ -1,5 +1,8 @@
 <?php
 
+use App\Enums\DeliveryProofKind;
+use App\Http\Controllers\DeliveryProofController;
+use App\Http\Controllers\RepDeliveryController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
@@ -246,6 +249,15 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('sales-orders/create', 'sales-orders.form')->name('sales-orders.create')->middleware(['shop.access:sales', 'shop.tool:orders']);
         Volt::route('sales-orders/{order}/edit', 'sales-orders.form')->name('sales-orders.edit')->whereNumber('order')->middleware(['shop.access:sales', 'shop.tool:orders']);
         Volt::route('sales-orders/{order}', 'sales-orders.show')->name('sales-orders.show')->whereNumber('order')->middleware(['shop.access:sales', 'shop.tool:orders']);
+        // Proof of delivery is on the private disk: opened only by whoever may see the order.
+        Route::get('sales-orders/{order}/proof/{kind}', DeliveryProofController::class)
+            ->name('sales-orders.proof')->whereNumber('order')->whereIn('kind', array_column(DeliveryProofKind::cases(), 'value'))
+            ->middleware(['shop.access:sales', 'shop.tool:orders']);
+        // The order booker's and van salesman's phone: their route's customers to book, and their van's stops to deliver.
+        Volt::route('my-route', 'my-route.index')->name('my-route.index')->middleware(['shop.access:sales', 'shop.tool:orders', 'shop.tool:routes']);
+        Route::post('my-route/orders/{order}/delivered', RepDeliveryController::class)
+            ->name('my-route.deliver')->whereNumber('order')
+            ->middleware(['shop.access:sales', 'shop.tool:orders', 'shop.tool:routes', 'throttle:120,1']);
         Volt::route('load-sheets', 'load-sheets.index')->name('load-sheets.index')->middleware(['shop.access:sales', 'shop.tool:orders']);
         Volt::route('load-sheets/{sheet}', 'load-sheets.show')->name('load-sheets.show')->whereNumber('sheet')->middleware(['shop.access:sales', 'shop.tool:orders']);
         Volt::route('sales-performance', 'sales-performance.index')->name('sales-performance.index')->middleware(['shop.access:reports', 'shop.tool:routes']);
@@ -528,6 +540,8 @@ Route::middleware(['auth'])->group(function () {
 
         Volt::route('party-ledger', 'party-ledger.index')->name('party-ledger.index')->middleware('shop.access:party-ledger');
         Volt::route('cash-balances', 'cash-balances.index')->name('cash-balances.index')->middleware('shop.access:cash-balances');
+        // Retail: a cashier's own shift, opened with a float and closed with a count.
+        Volt::route('cash-shifts', 'cash-shifts.index')->name('cash-shifts.index')->middleware(['shop.access:sales', 'shop.tool:cash_shifts']);
 
         Volt::route('settings', 'settings.index')->name('settings.index')->middleware('shop.access:settings,users,shop-accounts,settings-categories,settings-networks,settings-bill-config,settings-percentage,settings-brands,settings-branding,settings-services,settings-integrations');
 

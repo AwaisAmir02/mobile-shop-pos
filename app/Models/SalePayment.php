@@ -55,6 +55,18 @@ class SalePayment extends Model
         return $this->hasOne(Buyback::class, 'sale_payment_id')->withoutGlobalScopes();
     }
 
+    /** How many points a Loyalty points payment used, or null for any other payment. */
+    public function loyaltyPointsUsed(): ?int
+    {
+        if ($this->payment_method !== SalePaymentMethod::LoyaltyPoints) {
+            return null;
+        }
+
+        $points = LoyaltyEntry::withoutGlobalScopes()->where('sale_payment_id', $this->id)->value('points');
+
+        return $points !== null ? abs((int) $points) : null;
+    }
+
     public function methodLabel(): string
     {
         if ($this->payment_method === SalePaymentMethod::TradeIn) {
@@ -66,6 +78,7 @@ class SalePayment extends Model
         return match ($this->payment_method) {
             SalePaymentMethod::Cash => 'Cash',
             SalePaymentMethod::StoreCredit => 'Store credit',
+            SalePaymentMethod::LoyaltyPoints => 'Loyalty points'.(($used = $this->loyaltyPointsUsed()) ? ': '.$used.' points' : ''),
             SalePaymentMethod::Contra => 'Contra'.($this->note ? ': '.$this->note : ''),
             SalePaymentMethod::Courier => 'Courier payout'.($this->note ? ': '.$this->note : ''),
             SalePaymentMethod::TaxWithheld => 'Tax withheld by client'.($this->note ? ': '.$this->note : ''),

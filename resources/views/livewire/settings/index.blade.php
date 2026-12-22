@@ -31,6 +31,7 @@ use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
+use App\Enums\RetailTool;
 use Livewire\Volt\Component;
 use Livewire\WithFileUploads;
 
@@ -48,7 +49,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
      * Settings opens on: the shop's own sections first, the user's Profile last.
      */
     protected const TAB_GROUPS = [
-        'Your shop' => ['branding', 'shop-accounts', 'returns', 'sales-tax', 'branch-stock'],
+        'Your shop' => ['branding', 'shop-accounts', 'returns', 'shifts-loyalty', 'sales-tax', 'branch-stock'],
         'Catalogue' => ['accessory-categories', 'brands', 'networks'],
         'Pricing & services' => ['percentage', 'bills', 'services', 'deduction-types'],
         'Team & access' => ['roles', 'modules'],
@@ -233,6 +234,11 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             // Goods back: for a shop that sells any.
             if ($shop?->keepsStock()) {
                 $tabs[] = 'returns';
+            }
+
+            // Retail: cashier shifts and loyalty points, while its plan has either.
+            if ($shop !== null && ($shop->usesTool(RetailTool::CashShifts) || $shop->usesTool(RetailTool::Loyalty))) {
+                $tabs[] = 'shifts-loyalty';
             }
 
             // Round B: only a shop with branches has anything to switch (or one already switched on, to switch off).
@@ -1172,6 +1178,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             'returns' => 'Returns',
             'branch-stock' => 'Stock per Branch',
             'sales-tax' => 'Sales tax',
+            'shifts-loyalty' => 'Shifts & loyalty',
         ];
     @endphp
 
@@ -1753,6 +1760,8 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
         </div>
     @elseif ($tab === 'sales-tax')
         <livewire:settings.sales-tax />
+    @elseif ($tab === 'shifts-loyalty')
+        <livewire:settings.shifts-loyalty />
     @elseif ($tab === 'returns')
         <div class="max-w-2xl space-y-6">
             <x-ui.card title="Returns" description="How this shop takes goods back on Sale Receipt > Return Items.">

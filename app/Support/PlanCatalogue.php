@@ -11,6 +11,7 @@ use App\Enums\FeatureKey;
 use App\Enums\FoodTool;
 use App\Enums\LimitKey;
 use App\Enums\OnlineTool;
+use App\Enums\RetailTool;
 use App\Enums\ServiceTradeTool;
 use App\Enums\SharedTool;
 use App\Enums\ShopModule;
@@ -98,7 +99,7 @@ final class PlanCatalogue
     }
 
     /** The row key a tool is stored under. */
-    public static function toolKey(WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool $tool): string
+    public static function toolKey(WholesaleTool|RetailTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool $tool): string
     {
         return 'tool:'.$tool->value;
     }
@@ -174,7 +175,7 @@ final class PlanCatalogue
     protected static function toolsOf(BusinessCategory $type): array
     {
         return [
-            ...$type->wholesaleTools(), ...$type->onlineTools(), ...$type->serviceTradeTools(), ...$type->educationTools(),
+            ...$type->retailTools(), ...$type->wholesaleTools(), ...$type->onlineTools(), ...$type->serviceTradeTools(), ...$type->educationTools(),
             ...$type->foodTools(), ...$type->companyTools(), ...$type->courierTools(), ...$type->optionalCourierTools(), ...$type->sharedTools(), ...$type->optionalSharedTools(),
         ];
     }
@@ -183,7 +184,8 @@ final class PlanCatalogue
     protected static function toolOrder(BusinessGroup $group): array
     {
         $own = match ($group) {
-            BusinessGroup::Retail, BusinessGroup::Wholesale => WholesaleTool::cases(),
+            BusinessGroup::Retail => [...RetailTool::cases(), ...WholesaleTool::cases()],
+            BusinessGroup::Wholesale => WholesaleTool::cases(),
             BusinessGroup::Online => OnlineTool::cases(),
             BusinessGroup::SalonFitness, BusinessGroup::RepairCentres => ServiceTradeTool::cases(),
             BusinessGroup::Education => EducationTool::cases(),
@@ -203,9 +205,11 @@ final class PlanCatalogue
         return $order;
     }
 
-    public static function toolLabel(WholesaleTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool $tool): string
+    public static function toolLabel(WholesaleTool|RetailTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool $tool): string
     {
         return match ($tool) {
+            RetailTool::CashShifts => 'Cashier shifts & cash drawer counts',
+            RetailTool::Loyalty => 'Loyalty points',
             WholesaleTool::Cheques => 'Cheques & PDC register',
             WholesaleTool::PurchaseReturns => 'Purchase returns to suppliers',
             WholesaleTool::BonusQuantity => 'Bonus stock on purchases',

@@ -45,7 +45,9 @@ class TypeProfileTest extends TestCase
         $shopTabs = [...self::TABS, ...self::STOCK_TABS, 'sales-tax'];
         $base = ['Branches', 'Expenses', 'Party Ledger', 'Cash & Balances', 'Reports', 'Team', 'Settings', 'Plan & Usage', 'Help & Support', 'Dashboard'];
 
-        $retailMenu = [...$base, 'Sales', 'Promotions', 'Customers', 'Udhaar', 'Products', 'Stock In', 'Vendors', 'Get a Website'];
+        // Retail shops' own tools (RetailTool): My Shift in the menu, Shifts & loyalty in Settings.
+        $retailTabs = [...$shopTabs, 'shifts-loyalty'];
+        $retailMenu = [...$base, 'Sales', 'Promotions', 'Customers', 'Udhaar', 'Products', 'Stock In', 'Vendors', 'Get a Website', 'My Shift'];
         $wholesaleMenu = [...$base, 'Sales', 'Promotions', 'Customers', 'Receivables', 'Products', 'Stock In', 'Suppliers', 'Cheques', 'Purchase Suggestions', 'Get a Website'];
         $onlineMenu = [...$base, 'Sales', 'Promotions', 'Customers', 'Payments Due', 'Products', 'Stock In', 'Vendors', 'Shipments', 'Courier Payouts', 'Get a Website'];
         $beautyMenu = [...$base, 'Billing', 'Promotions', 'Clients', 'Balance Due', 'Appointments', 'Members', 'Gift Vouchers', 'Broadcasts', 'Service Menu', 'Staff', 'Get a Website'];
@@ -64,19 +66,19 @@ class TypeProfileTest extends TestCase
         return [
             'mobile_electronics' => [
                 'has' => [...self::SHOP, 'brands', 'buybacks'], 'on' => ['balance-loads', 'wallet-loads', 'sim-sales', 'bills', 'nadra', 'repairs'],
-                'categories' => [], 'tabs' => [...$shopTabs, 'modules', 'brands', 'networks', 'bills', 'percentage'],
+                'categories' => [], 'tabs' => [...$retailTabs, 'modules', 'brands', 'networks', 'bills', 'percentage'],
                 'menu' => [...$retailMenu, 'Repairs', 'Used Phone Buyback', 'Wallet Loads', 'NADRA Verification', 'SIM Sale', 'Balance Loads', 'Bills'],
             ],
-            'kiryana' => ['has' => self::SHOP, 'optional' => self::COUNTER, 'categories' => ['Grocery', 'Household'], 'tabs' => [...$shopTabs, 'modules'], 'menu' => $retailMenu],
-            'pharmacy' => ['has' => self::SHOP, 'categories' => ['Medicines', 'Personal care'], 'terms' => ['products' => 'Medicines & Products'], 'tabs' => $shopTabs,
+            'kiryana' => ['has' => self::SHOP, 'optional' => self::COUNTER, 'categories' => ['Grocery', 'Household'], 'tabs' => [...$retailTabs, 'modules'], 'menu' => $retailMenu],
+            'pharmacy' => ['has' => self::SHOP, 'categories' => ['Medicines', 'Personal care'], 'terms' => ['products' => 'Medicines & Products'], 'tabs' => $retailTabs,
                 'menu' => array_map(fn ($label) => $label === 'Products' ? 'Medicines & Products' : $label, $retailMenu)],
-            'clothing' => ['has' => self::SHOP, 'categories' => ['Men', 'Women', 'Kids'], 'tabs' => $shopTabs, 'menu' => $retailMenu],
-            'other' => ['has' => self::SHOP, 'optional' => self::COUNTER, 'categories' => ['General'], 'tabs' => [...$shopTabs, 'modules'], 'menu' => $retailMenu],
+            'clothing' => ['has' => self::SHOP, 'categories' => ['Men', 'Women', 'Kids'], 'tabs' => $retailTabs, 'menu' => $retailMenu],
+            'other' => ['has' => self::SHOP, 'optional' => self::COUNTER, 'categories' => ['General'], 'tabs' => [...$retailTabs, 'modules'], 'menu' => $retailMenu],
 
             'wholesaler' => ['has' => self::SHOP, 'categories' => ['General'], 'terms' => $wholesale, 'tabs' => $shopTabs, 'menu' => $wholesaleMenu],
             'trader' => ['has' => self::SHOP, 'categories' => ['General'], 'terms' => $wholesale, 'tabs' => $shopTabs, 'menu' => $wholesaleMenu],
             'distributor' => ['has' => self::SHOP, 'categories' => ['General'], 'terms' => [...$wholesale, 'customers' => 'Shops & Dealers', 'customer' => 'Shop / Dealer'], 'tabs' => $shopTabs,
-                'menu' => [...array_diff($wholesaleMenu, ['Customers']), 'Shops & Dealers', 'Orders', 'Enquiries', 'Routes', 'Schemes']],
+                'menu' => [...array_diff($wholesaleMenu, ['Customers']), 'Shops & Dealers', 'Orders', 'My Route', 'Enquiries', 'Routes', 'Schemes']],
 
             'social_seller' => $online,
             'daraz_seller' => $online,

@@ -239,6 +239,7 @@ class UpdateSale
 
             // The register follows the new quantities and keeps the sale's details.
             Prescriptions::syncForSale($sale, null, $userId);
+            LoyaltyPoints::syncForSale($sale, $userId);
 
             return $sale->fresh(['items', 'payments']);
         });

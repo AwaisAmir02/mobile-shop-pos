@@ -432,6 +432,7 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
                     @endforeach
                 </ul>
             @endif
+            <x-sales.loyalty-line :sale="$sale" />
 
             @if ($sale->currency && ! $sale->isCancelled() && $sale->amountDue() > 0 && auth()->user()->hasAccessTo('sales'))
                 <form wire:submit="receiveForeign" class="mt-4 space-y-3 rounded-xl border border-line px-4 py-3" data-foreign-payment-form>

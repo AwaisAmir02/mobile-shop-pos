@@ -163,6 +163,21 @@ enum BusinessCategory: string
     }
 
     /**
+     * The Retail group's own tools (RetailTool): every retail sub-type has
+     * them. A shop decides whether to use them (loyalty is off until the
+     * owner sets its rates). Every other trade gets none.
+     *
+     * @return list<RetailTool>
+     */
+    public function retailTools(): array
+    {
+        return match ($this) {
+            self::MobileElectronics, self::Kiryana, self::Pharmacy, self::Clothing, self::Other => RetailTool::cases(),
+            default => [],
+        };
+    }
+
+    /**
      * The Online P1 tools each online trade uses (OnlineTool), in one place so
      * widening one (say, delivery charges for a kiryana) is a one-line change.
      * Every other trade gets none.

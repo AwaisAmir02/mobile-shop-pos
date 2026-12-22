@@ -90,6 +90,68 @@ document.addEventListener('alpine:init', () => {
             this.$wire.$set(toProperty, to);
         },
     }));
+
+    // A signature drawn with a finger (x-ui.signature-pad). value is a PNG
+    // data URL, or '' while nothing is drawn; with a property name it is also
+    // kept on the Livewire component. A 'signed' event carries it to a parent.
+    Alpine.data('signaturePad', (property = null) => ({
+        value: '',
+        drawing: false,
+
+        // Sized on the first stroke: the pad may start hidden (a modal, a closed form) with no width yet.
+        fit() {
+            const canvas = this.$refs.canvas;
+            const ratio = window.devicePixelRatio || 1;
+            if (canvas.width === Math.round(canvas.offsetWidth * ratio)) return;
+            canvas.width = Math.round(canvas.offsetWidth * ratio);
+            canvas.height = Math.round(canvas.offsetHeight * ratio);
+            const pen = canvas.getContext('2d');
+            pen.scale(ratio, ratio);
+            pen.lineWidth = 2.5;
+            pen.lineCap = 'round';
+            pen.lineJoin = 'round';
+            pen.strokeStyle = '#111827';
+        },
+
+        point(event) {
+            const box = this.$refs.canvas.getBoundingClientRect();
+            return [event.clientX - box.left, event.clientY - box.top];
+        },
+
+        start(event) {
+            if (this.value === '') this.fit();
+            this.drawing = true;
+            this.$refs.canvas.setPointerCapture(event.pointerId);
+            const pen = this.$refs.canvas.getContext('2d');
+            pen.beginPath();
+            pen.moveTo(...this.point(event));
+        },
+
+        move(event) {
+            if (! this.drawing) return;
+            const pen = this.$refs.canvas.getContext('2d');
+            pen.lineTo(...this.point(event));
+            pen.stroke();
+        },
+
+        end() {
+            if (! this.drawing) return;
+            this.drawing = false;
+            this.keep(this.$refs.canvas.toDataURL('image/png'));
+        },
+
+        clear() {
+            const canvas = this.$refs.canvas;
+            canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+            this.keep('');
+        },
+
+        keep(value) {
+            this.value = value;
+            this.$dispatch('signed', value);
+            if (property) this.$wire.$set(property, value, false);
+        },
+    }));
 });
 
 document.addEventListener('livewire:init', () => {

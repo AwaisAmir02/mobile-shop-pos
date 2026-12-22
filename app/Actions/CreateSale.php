@@ -48,8 +48,14 @@ class CreateSale
         // The shop's own sales tax (App\Support\SalesTax) on a bill that isn't a food bill: the register,
         // a delivered sales order, a quotation, a milestone or a retainer ask for it. Off for the rest.
         bool $salesTax = false,
+        // Retail: the customer's loyalty points used on this sale (App\Actions\LoyaltyPoints), the register only.
+        int $loyaltyPoints = 0,
     ): Sale {
-        return DB::transaction(function () use ($lines, $invoiceDiscount, $customerId, $userId, $saleDate, $amountPaid, $shopId, $attributes, $paymentMethod, $shopAccountId, $installments, $tradeIn, $storeCredit, $applyPromotions, $prescription, $deliveryCharge, $delivery, $services, $prepaid, $food, $salesTax) {
+        return DB::transaction(function () use (
+            $lines, $invoiceDiscount, $customerId, $userId, $saleDate, $amountPaid, $shopId, $attributes, $paymentMethod, $shopAccountId,
+            $installments, $tradeIn, $storeCredit, $applyPromotions, $prescription, $deliveryCharge, $delivery, $services, $prepaid, $food,
+            $salesTax, $loyaltyPoints,
+        ) {
             $subtotal = 0;
             $allItemsData = [];
             $redemptions = [];
@@ -216,10 +222,14 @@ class CreateSale
             $creditValue = round($storeCredit, 2) > 0 ? self::addStoreCredit($sale, round($storeCredit, 2), $amountPaid + $tradeInValue, $userId) : 0.0;
             // Gift vouchers and deposits (Services group): payments that move no money now.
             $creditValue += $prepaid !== [] ? ServiceLines::applyPrepaid($sale, $prepaid, $amountPaid + $tradeInValue + $creditValue, $userId, $saleDate) : 0.0;
+            $creditValue += $loyaltyPoints > 0 ? LoyaltyPoints::redeem($sale, $loyaltyPoints, $userId, $amountPaid + $tradeInValue + $creditValue) : 0.0;
 
             if ($installments !== []) {
                 self::createInstallments($sale, $installments, $amountPaid + $tradeInValue + $creditValue);
             }
+
+            // Retail: points for the customer on what this sale was paid for in money.
+            LoyaltyPoints::syncForSale($sale, $userId);
 
             return $sale;
         });

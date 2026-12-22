@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\MoneyEntries;
+use App\Enums\RetailTool;
 use App\Livewire\Concerns\Toasts;
 use App\Models\MoneyEntry;
 use App\Support\BranchContext;
@@ -42,7 +43,7 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
 
     public function mount(): void
     {
-        if (! in_array($this->tab, ['balances', 'flow', 'entries'], true)) {
+        if (! in_array($this->tab, $this->tabs(), true)) {
             $this->tab = 'balances';
         }
 
@@ -62,9 +63,20 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
         return new MoneyFlow($shopId, CourierNetwork::usedBy(Auth::user()->shop) ? BranchContext::current()->restrictedBranchId() : null);
     }
 
+    /** The sections this shop has: Shifts only where cashiers can open them. */
+    protected function tabs(): array
+    {
+        return [
+            'balances',
+            'flow',
+            'entries',
+            ...(Auth::user()->shop?->usesTool(RetailTool::CashShifts) ? ['shifts'] : []),
+        ];
+    }
+
     public function setTab(string $tab): void
     {
-        if (in_array($tab, ['balances', 'flow', 'entries'], true)) {
+        if (in_array($tab, $this->tabs(), true)) {
             $this->tab = $tab;
         }
     }
@@ -192,7 +204,7 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
     {
         $flow = $this->flow();
         $buckets = $flow->buckets();
-        $data = ['buckets' => $buckets];
+        $data = ['buckets' => $buckets, 'tabNames' => $this->tabs()];
 
         if ($this->tab === 'balances') {
             $since = CarbonImmutable::parse(MoneyFlow::today())->subDays(29)->toDateString();
@@ -254,7 +266,7 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
 
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
         <nav class="flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 shadow-soft" aria-label="Cash & Balances sections">
-            @foreach (['balances' => 'Balances', 'flow' => 'Daily flow', 'entries' => 'Moves & counts'] as $key => $label)
+            @foreach (array_intersect_key(['balances' => 'Balances', 'flow' => 'Daily flow', 'entries' => 'Moves & counts', 'shifts' => 'Shifts'], array_flip($tabNames)) as $key => $label)
                 <button
                     type="button"
                     wire:click="setTab('{{ $key }}')"
@@ -410,6 +422,10 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
         @endforelse
     @endif
 
+    @if ($tab === 'shifts')
+        <livewire:cash-balances.shifts />
+    @endif
+
     @if ($tab === 'entries')
         @if ($entries->isEmpty())
             <x-ui.empty-state title="No openings, moves or counts yet" description="Set opening balances on the Balances tab, use Move money when cash goes into an account (or the other way), and Count to check a balance." />
@@ -442,7 +458,7 @@ new #[Layout('layouts.app')] #[Title('Cash & Balances')] class extends Component
                         </x-ui.table-cell>
                         <x-ui.table-cell label="By">{{ $entry->user?->name ?? '—' }}</x-ui.table-cell>
                         <x-ui.table-cell actions align="right">
-                            @unless ($entry->isCancelled())
+                            @unless ($entry->isCancelled() || $entry->kind === \App\Models\MoneyEntry::SHIFT)
                                 <x-ui.button size="sm" variant="ghost" wire:click="cancelEntry({{ $entry->id }})" confirm="Cancel this {{ strtolower($entry->kindLabel()) }}? It stops counting in the balances." confirm-title="Cancel entry?" confirm-label="Cancel entry">Cancel</x-ui.button>
                             @endunless
                         </x-ui.table-cell>

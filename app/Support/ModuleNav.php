@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\RetailTool;
 use App\Models\Payslip;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -37,6 +38,7 @@ class ModuleNav
                 ['label' => 'Warranty Check', 'route' => 'sales.warranty', 'show' => (bool) $shop?->sellsDevices()],
                 ['label' => 'Orders', 'route' => 'sales-orders.index', 'show' => (bool) $shop?->usesTool(\App\Enums\WholesaleTool::SalesOrders)],
                 ['label' => 'Load Sheets', 'route' => 'load-sheets.index', 'show' => (bool) $shop?->usesTool(\App\Enums\WholesaleTool::SalesOrders)],
+                ['label' => 'My Shift', 'route' => 'cash-shifts.index', 'show' => (bool) $shop?->usesTool(RetailTool::CashShifts)],
             ],
             'stock' => [
                 ['label' => 'Receipts', 'route' => 'stock-ins.history', 'show' => true],

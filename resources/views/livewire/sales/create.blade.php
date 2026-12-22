@@ -6,7 +6,9 @@ use App\Actions\CreateSale;
 use App\Actions\Promotions;
 use App\Enums\QuantityUnit;
 use App\Enums\SaleStatus;
+use App\Actions\CashShifts;
 use App\Livewire\Concerns\PicksPaymentMethod;
+use App\Livewire\Concerns\RedeemsLoyaltyPoints;
 use App\Livewire\Concerns\PromptsForMeasuredQuantity;
 use App\Livewire\Concerns\SellsOnline;
 use App\Livewire\Concerns\SellsServices;
@@ -33,7 +35,8 @@ use Livewire\Volt\Component;
 
 new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 {
-    use \App\Livewire\Concerns\ChargesSalesTax, PicksPaymentMethod, PromptsForMeasuredQuantity, \App\Livewire\Concerns\SellsFromBranch, SellsOnline, SellsServices, SellsWholesale, Toasts, \Livewire\WithFileUploads;
+    use \App\Livewire\Concerns\ChargesSalesTax, PicksPaymentMethod, PromptsForMeasuredQuantity, RedeemsLoyaltyPoints;
+    use \App\Livewire\Concerns\SellsFromBranch, SellsOnline, SellsServices, SellsWholesale, Toasts, \Livewire\WithFileUploads;
 
     /** Register details for prescription medicines in the cart (App\Actions\Prescriptions). */
     public array $prescription = [];
@@ -143,7 +146,9 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
     /** What's left to pay after the trade-in and store credit. */
     public function toPay(): float
     {
-        return round(max(0.0, $this->total() - $this->tradeInValue() - $this->exchangeValue() - $this->creditValue() - $this->servicePrepaidValue()), 2);
+        $otherwise = $this->tradeInValue() + $this->exchangeValue() + $this->creditValue() + $this->servicePrepaidValue() + $this->loyaltyValue();
+
+        return round(max(0.0, $this->total() - $otherwise), 2);
     }
 
     /** Starts exchange mode for a sale this person may take goods back from. */
@@ -319,6 +324,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
     {
         $this->useCredit = false;
         $this->creditAmount = '';
+        $this->resetLoyalty();
 
         if ($this->customerId === '__create__') {
             $this->customerId = '';
@@ -745,6 +751,9 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
     public function completeSale(): void
     {
+        // Where the owner asks for one, a sale waits for the cashier's shift to be open.
+        CashShifts::assertCanSell(Auth::user());
+
         if (empty($this->cart) && empty($this->serviceLines)) {
             $this->toastError($this->servicesOn() ? 'Add at least one product or service.' : 'Add at least one product to the cart.');
 
@@ -757,7 +766,8 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
         $tradeInValue = $withTradeIn ? $this->tradeInValue() : 0.0;
         // Gift vouchers and deposits (SellsServices) count here like store credit; 0 for every other shop.
         $prepaid = $this->exchangeSaleId === null ? $this->prepaidParts() : [];
-        $creditValue = round($this->creditValue() + array_sum(array_column($prepaid, 'amount')), 2);
+        // Loyalty points (RedeemsLoyaltyPoints) count here too; 0 in an exchange or a shop without them.
+        $creditValue = round($this->creditValue() + array_sum(array_column($prepaid, 'amount')) + $this->loyaltyValue(), 2);
         $exchangeValue = $this->exchangeValue();
         $toPay = round(max(0.0, $total - $tradeInValue - $exchangeValue - $creditValue), 2);
         $paidNow = $this->amountPaidNow !== '' ? (float) $this->amountPaidNow : ($onInstallments ? 0.0 : $toPay);
@@ -877,6 +887,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                 services: $this->serviceSaleLines(),
                 prepaid: $prepaid,
                 salesTax: $this->chargesSalesTax(),
+                loyaltyPoints: $this->loyaltyPointsUsed(),
             );
         } catch (ValidationException $e) {
             $errors = [];
@@ -962,6 +973,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
     </x-slot>
 
     <x-ui.module-tabs module="sales" label="Sales sections" />
+    <x-cash-shifts.register-banner />
 
     <x-billing.limit-notice limit="sales_per_month" informational />
 
@@ -1245,6 +1257,12 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                                 <span class="font-medium tabular-nums text-ink">− Rs {{ number_format($this->creditValue(), 2) }}</span>
                             </div>
                         @endif
+                        @if ($this->loyaltyValue() > 0)
+                            <div class="flex items-center justify-between" data-loyalty-line>
+                                <span class="text-ink-faint">Loyalty points ({{ $this->loyaltyPointsUsed() }})</span>
+                                <span class="font-medium tabular-nums text-ink">− Rs {{ number_format($this->loyaltyValue(), 2) }}</span>
+                            </div>
+                        @endif
 @if ($servicesOn)
                         @foreach ($this->prepaidParts() as $part)
                             <div class="flex items-center justify-between" data-prepaid-line>
@@ -1253,7 +1271,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                             </div>
                         @endforeach
 @endif
-                        @if ($this->tradeInValue() > 0 || $this->creditValue() > 0 || $this->exchangeValue() > 0 || ($servicesOn && $this->servicePrepaidValue() > 0))
+                        @if ($this->toPay() < $this->total())
                             <div class="flex items-center justify-between font-semibold">
                                 <span class="text-ink">To pay</span>
                                 <span class="tabular-nums text-ink">Rs {{ number_format($this->toPay(), 2) }}</span>
@@ -1306,6 +1324,11 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
                                 </x-ui.field>
                             @endif
                         </div>
+                    @endif
+
+                    @if (($pointsAvailable = $this->pointsAvailable()) > 0)
+                        <x-sales.loyalty-panel :available="$pointsAvailable" :minimum="$this->pointsMinimum()" :used="$this->loyaltyPointsUsed()"
+                            :value="$this->loyaltyValue()" :use-points="$usePoints" />
                     @endif
 
 @if ($servicesOn && ! $exchangeSaleId)

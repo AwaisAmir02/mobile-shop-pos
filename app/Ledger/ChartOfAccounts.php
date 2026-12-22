@@ -59,6 +59,8 @@ class ChartOfAccounts
     public const SALES = '4000';
     public const SALES_RETURNS = '4050';
     public const DISCOUNTS = '4100';
+    /** What customers' loyalty points paid for on their bills (Retail, LoyaltyPoints): given away like a discount. */
+    public const LOYALTY_REDEEMED = '4120';
     public const SERVICE_INCOME = '4200';
     public const SERVICE_SALES = '4210';
     public const FEE_INCOME = '4220';
@@ -119,6 +121,7 @@ class ChartOfAccounts
         self::SALES => ['Sales', LedgerAccount::INCOME],
         self::SALES_RETURNS => ['Sales Returns', LedgerAccount::INCOME],
         self::DISCOUNTS => ['Discounts Given', LedgerAccount::INCOME],
+        self::LOYALTY_REDEEMED => ['Loyalty Points Redeemed', LedgerAccount::INCOME],
         self::SERVICE_INCOME => ['Service & Commission Income', LedgerAccount::INCOME],
         self::SERVICE_SALES => ['Service & Membership Sales', LedgerAccount::INCOME],
         self::FEE_INCOME => ['Tuition & Fee Income', LedgerAccount::INCOME],
@@ -182,6 +185,7 @@ class ChartOfAccounts
         self::COD_TO_HAND_IN, self::COD_OWED, self::CASH_IN_TRANSIT,
         self::FRANCHISE_OWED, self::FRANCHISE_SHARES,
         self::REPAIRS_MAINTENANCE,
+        self::LOYALTY_REDEEMED,
     ];
 
     public static function ensureFor(Shop $shop): void
@@ -228,6 +232,7 @@ class ChartOfAccounts
             $method === 'account' => self::BANK,
             $method === 'trade_in' => self::TRADE_IN,
             $method === 'store_credit' => self::CUSTOMER_CREDIT,
+            $method === 'loyalty_points' => self::LOYALTY_REDEEMED,
             $method === 'exchange' => self::EXCHANGE_CLEARING,
             $method === 'vendor_credit' => self::VENDOR_CREDITS,
             $method === 'contra' => self::CONTRA_CLEARING,

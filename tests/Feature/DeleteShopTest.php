@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\CreateUdhaarTransaction;
 use App\Actions\DeleteShop;
+use App\Actions\DeliveryProofs;
 use App\Actions\Payroll;
 use App\Actions\ReceiveGoods;
 use App\Actions\SavePurchaseOrder;
@@ -88,6 +89,7 @@ class DeleteShopTest extends TestCase
 
         Storage::disk('local')->put('support/'.$shop->id.'/1/photo.jpg', 'x');
         Storage::disk('local')->put('payment-proofs/'.$shop->id.'/slip.jpg', 'x');
+        Storage::disk(DeliveryProofs::DISK)->put(DeliveryProofs::folder($shop->id).'/goods.jpg', 'x');
         DB::table('sessions')->insert(['id' => 'sess-'.$name, 'user_id' => $staff->id, 'payload' => '', 'last_activity' => time()]);
 
         app(LedgerPoster::class)->drain();
@@ -130,7 +132,7 @@ class DeleteShopTest extends TestCase
         $this->assertSame(0, User::whereIn('id', $doomedUsers)->count(), 'logins are deleted, not left without a shop');
         $this->assertSame(0, DB::table('sessions')->where('id', 'sess-Doomed')->count());
         $this->assertGreaterThan(0, $result['tables']['sales'] ?? 0);
-        $this->assertSame(3, $result['files'], 'product image, avatar and support photo; not the payment proof');
+        $this->assertSame(4, $result['files'], 'product image, avatar, support photo and delivery proof; not the payment proof');
 
         // HisabOKitab's bills stay, named, with no shop behind them.
         $this->assertNotEmpty($doomedInvoices);
@@ -143,6 +145,8 @@ class DeleteShopTest extends TestCase
         Storage::disk('public')->assertMissing('shop-'.$doomed->id.'/products/cable.jpg');
         Storage::disk('public')->assertMissing('avatars/Doomed.jpg');
         Storage::disk('local')->assertMissing('support/'.$doomed->id.'/1/photo.jpg');
+        Storage::disk(DeliveryProofs::DISK)->assertMissing(DeliveryProofs::folder($doomed->id).'/goods.jpg');
+        Storage::disk(DeliveryProofs::DISK)->assertExists(DeliveryProofs::folder($kept->id).'/goods.jpg');
         Storage::disk('local')->assertExists('payment-proofs/'.$doomed->id.'/slip.jpg');
         Storage::disk('public')->assertExists('shop-'.$kept->id.'/products/cable.jpg');
         Storage::disk('public')->assertExists('avatars/Kept.jpg');

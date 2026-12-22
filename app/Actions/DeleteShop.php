@@ -222,6 +222,7 @@ class DeleteShop
             ['disk' => 'local', 'path' => 'broadcasts/'.$id, 'dir' => true],
             ['disk' => 'local', 'path' => 'students/'.$id, 'dir' => true],
             ['disk' => 'local', 'path' => 'parcel-proofs/'.$id, 'dir' => true],
+            ['disk' => DeliveryProofs::DISK, 'path' => DeliveryProofs::folder($id), 'dir' => true],
             ['disk' => config('deliverables.disk'), 'path' => (string) $id, 'dir' => true],
         ];
 

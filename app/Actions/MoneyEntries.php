@@ -73,8 +73,26 @@ class MoneyEntries
         });
     }
 
-    public static function cancel(MoneyEntry $entry, ?int $userId, ?string $reason = null): void
+    /** What a cashier's shift count came to over or under what was expected: a correction like a count's (CashShifts). */
+    public static function shiftDifference(int $shopId, string $bucket, float $difference, string $date, ?int $userId, string $note): MoneyEntry
     {
+        return MoneyEntry::create([
+            'shop_id' => $shopId,
+            'user_id' => $userId,
+            'kind' => MoneyEntry::SHIFT,
+            'entry_date' => $date,
+            'amount' => round($difference, 2),
+            'note' => mb_substr($note, 0, 255),
+        ] + self::side('to', $bucket));
+    }
+
+    /** @param  bool  $fromShift  a shift's own correction, undone only by reopening that shift */
+    public static function cancel(MoneyEntry $entry, ?int $userId, ?string $reason = null, bool $fromShift = false): void
+    {
+        if ($entry->kind === MoneyEntry::SHIFT && ! $fromShift) {
+            throw ValidationException::withMessages(['entry' => 'This came from closing a cashier\'s shift. Reopen that shift under Shifts to undo it.']);
+        }
+
         $entry->update([
             'status' => RecordStatus::Cancelled,
             'cancelled_at' => now(),

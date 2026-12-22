@@ -11,6 +11,7 @@ use App\Models\MoneyEntry;
 use App\Models\ShopAccount;
 use App\Services\Billing\Entitlements;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -97,6 +98,29 @@ class MoneyFlow
 
     /** @param  ?int  $onlyBranchId  that branch's cash and accounts and nothing else (a courier network's branch staff) */
     public function __construct(private readonly int $shopId, private readonly ?int $onlyBranchId = null) {}
+
+    /**
+     * Tables a cashier's shift can't be read from: they keep no user who recorded them.
+     * Everything else a source reads has user_id and created_at.
+     */
+    private const NOT_BY_USER = ['exchange_differences'];
+
+    /** @var array{0: int, 1: string, 2: string}|null a user and two UTC moments: only what they recorded in between */
+    private ?array $window = null;
+
+    /**
+     * The same movements, narrowed to what one person recorded between two
+     * moments, whatever date each record carries: a cashier's shift
+     * (App\Actions\CashShifts). Read movements() with no dates on it.
+     * A deposit's later refund keeps the person and time it was taken in.
+     */
+    public function recordedBy(int $userId, CarbonInterface $from, CarbonInterface $to): self
+    {
+        $flow = clone $this;
+        $flow->window = [$userId, $from->copy()->utc()->toDateTimeString(), $to->copy()->utc()->toDateTimeString()];
+
+        return $flow;
+    }
 
     /** @return array<string, array{key: string, kind: string, label: string, sub: string, branch_id: ?int, account_id: ?int}> */
     public function buckets(): array
@@ -282,7 +306,7 @@ class MoneyFlow
 
     private function salePayments(?string $from, ?string $to): QueryBuilder
     {
-        return DB::table('sale_payments')
+        return $this->source('sale_payments')
             ->join('sales', 'sales.id', '=', 'sale_payments.sale_id')
             ->where('sale_payments.shop_id', $this->shopId)
             ->where('sales.status', '!=', 'cancelled')
@@ -292,7 +316,9 @@ class MoneyFlow
             // A gift voucher or deposit was money when it came in (prepaid()).
             // Tax a client withheld went to the tax department, never to the shop.
             // A courier's charges kept out of a shipper's COD were already here with the deposit (codDeposits()).
-            ->where(fn ($q) => $q->whereNull('sale_payments.payment_method')->orWhereNotIn('sale_payments.payment_method', ['trade_in', 'store_credit', 'exchange', 'contra', 'courier', 'gift_voucher', 'deposit', 'tax_withheld', 'cod']))
+            ->where(fn ($q) => $q->whereNull('sale_payments.payment_method')->orWhereNotIn('sale_payments.payment_method', [
+                'trade_in', 'store_credit', 'loyalty_points', 'exchange', 'contra', 'courier', 'gift_voucher', 'deposit', 'tax_withheld', 'cod',
+            ]))
             ->when($from, fn ($q) => $q->where('sale_payments.payment_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('sale_payments.payment_date', '<=', $to));
     }
@@ -325,7 +351,7 @@ class MoneyFlow
     /** A courier's payout (O4): what reached the account, after its charges and tax. Counted with sales. */
     private function courierPayouts(?string $from, ?string $to): array
     {
-        return DB::table('courier_settlements')
+        return $this->source('courier_settlements')
             ->where('shop_id', $this->shopId)
             ->where('status', '!=', 'cancelled')
             ->when($from, fn ($q) => $q->where('settlement_date', '>=', $from))
@@ -346,7 +372,7 @@ class MoneyFlow
     /** COD reaching a courier's office, in full: a shortage goes back out with its advance (payroll()). */
     private function codDeposits(?string $from, ?string $to): array
     {
-        return DB::table('cod_deposits')
+        return $this->source('cod_deposits')
             ->leftJoin('courier_riders', 'courier_riders.id', '=', 'cod_deposits.courier_rider_id')
             ->leftJoin('employees', 'employees.id', '=', 'courier_riders.employee_id')
             ->where('cod_deposits.shop_id', $this->shopId)->where('cod_deposits.status', '!=', 'cancelled')
@@ -367,7 +393,7 @@ class MoneyFlow
     /** What a courier paid its shippers: their COD less tax and charges. */
     private function shipperPayouts(?string $from, ?string $to): array
     {
-        return DB::table('shipper_payouts')
+        return $this->source('shipper_payouts')
             ->join('customers', 'customers.id', '=', 'shipper_payouts.customer_id')
             ->where('shipper_payouts.shop_id', $this->shopId)->where('shipper_payouts.status', '!=', 'cancelled')
             ->when($from, fn ($q) => $q->where('shipper_payouts.payout_date', '>=', $from))
@@ -386,7 +412,7 @@ class MoneyFlow
 
     private function refunds(?string $from, ?string $to): array
     {
-        return DB::table('sale_returns')
+        return $this->source('sale_returns')
             ->where('shop_id', $this->shopId)
             ->where('status', '!=', 'cancelled')
             ->where('refund_cash', '!=', 0)
@@ -406,7 +432,7 @@ class MoneyFlow
 
     private function creditCashOuts(?string $from, ?string $to): array
     {
-        return DB::table('store_credit_entries')
+        return $this->source('store_credit_entries')
             ->join('customers', 'customers.id', '=', 'store_credit_entries.customer_id')
             ->where('store_credit_entries.shop_id', $this->shopId)
             ->where('store_credit_entries.type', 'cash_out')
@@ -435,7 +461,7 @@ class MoneyFlow
         $rows = [];
         $between = fn ($q, string $column) => $q->when($from, fn ($q) => $q->where($column, '>=', $from))->when($to, fn ($q) => $q->where($column, '<=', $to));
 
-        $deposits = DB::table('customer_deposits')->join('customers', 'customers.id', '=', 'customer_deposits.customer_id')
+        $deposits = $this->source('customer_deposits')->join('customers', 'customers.id', '=', 'customer_deposits.customer_id')
             ->where('customer_deposits.shop_id', $this->shopId)->where('customer_deposits.status', '!=', 'cancelled');
 
         foreach ($between(clone $deposits, 'customer_deposits.received_on')->get(['customer_deposits.*', 'customers.name as customer_name']) as $row) {
@@ -448,7 +474,7 @@ class MoneyFlow
                 'Deposit refunded DP-'.str_pad((string) $row->id, 6, '0', STR_PAD_LEFT).': '.$row->customer_name, ['customers.show', $row->customer_id], $row->id);
         }
 
-        foreach ($between(DB::table('gift_vouchers')->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled'), 'sold_on')->get() as $row) {
+        foreach ($between($this->source('gift_vouchers')->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled'), 'sold_on')->get() as $row) {
             $rows[] = $this->row($this->dateOf($row->sold_on), $this->bucketFor($row->payment_method, $row->shop_account_id, $row->branch_id), (float) $row->amount, 'prepaid',
                 'Gift voucher '.$row->code.' sold', ['gift-vouchers.index', []], $row->id);
         }
@@ -458,7 +484,7 @@ class MoneyFlow
 
     private function udhaar(?string $from, ?string $to): array
     {
-        return DB::table('udhaar_transactions')
+        return $this->source('udhaar_transactions')
             ->join('customers', 'customers.id', '=', 'udhaar_transactions.customer_id')
             ->where('udhaar_transactions.shop_id', $this->shopId)
             ->where('udhaar_transactions.status', '!=', 'cancelled')
@@ -495,7 +521,7 @@ class MoneyFlow
         foreach (self::COUNTER as $key => [$table, $totalColumn, $label, $prefix]) {
             $documents = DB::table($table)->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled');
 
-            DB::table('counter_service_payments')
+            $this->source('counter_service_payments')
                 ->joinSub($documents->clone()->select(['id', 'branch_id']), 'doc', 'doc.id', '=', 'counter_service_payments.source_id')
                 ->where('counter_service_payments.shop_id', $this->shopId)
                 ->where('counter_service_payments.source_type', $key)
@@ -518,7 +544,7 @@ class MoneyFlow
             $recorded = DB::table('counter_service_payments')->where('source_type', $key)
                 ->selectRaw('source_id, SUM(amount) as paid')->groupBy('source_id');
 
-            $documents->clone()
+            $this->windowed($documents->clone(), $table)
                 ->leftJoinSub($recorded, 'csp', 'csp.source_id', '=', $table.'.id')
                 ->whereRaw('amount_paid - COALESCE(csp.paid, 0) <> 0')
                 ->when($from, fn ($q) => $q->where(DB::raw($this->localDate($table.'.created_at')), '>=', $from))
@@ -547,7 +573,7 @@ class MoneyFlow
     /** What the shop itself sends on a Wallet Load: from its account (Cash In) or out of cash (Cash Out). */
     private function walletPrincipal(?string $from, ?string $to): array
     {
-        return $this->byCreatedDay(DB::table('wallet_loads')->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled'), 'wallet_loads', $from, $to)
+        return $this->byCreatedDay($this->source('wallet_loads')->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled'), 'wallet_loads', $from, $to)
             ->map(function ($load) {
                 $cashIn = $load->direction === WalletLoadDirection::CashIn->value;
 
@@ -565,7 +591,7 @@ class MoneyFlow
 
     private function billPrincipal(?string $from, ?string $to): array
     {
-        return $this->byCreatedDay(DB::table('bill_payments')->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled')->whereNotNull('shop_account_id'), 'bill_payments', $from, $to)
+        return $this->byCreatedDay($this->source('bill_payments')->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled')->whereNotNull('shop_account_id'), 'bill_payments', $from, $to)
             ->map(fn ($bill) => $this->row(
                 $bill->local_day,
                 $this->bucketFor('account', $bill->shop_account_id, $bill->branch_id),
@@ -579,7 +605,7 @@ class MoneyFlow
 
     private function vendorPayments(?string $from, ?string $to): array
     {
-        return DB::table('stock_in_payments')
+        return $this->source('stock_in_payments')
             ->join('stock_ins', 'stock_ins.id', '=', 'stock_in_payments.stock_in_id')
             ->leftJoin('vendors', 'vendors.id', '=', 'stock_ins.vendor_id')
             ->where('stock_in_payments.shop_id', $this->shopId)
@@ -604,7 +630,7 @@ class MoneyFlow
     /** A vendor paying back credit they owe the shop (a debit note, a scheme claim). */
     private function vendorRefunds(?string $from, ?string $to): array
     {
-        return DB::table('vendor_credit_refunds')
+        return $this->source('vendor_credit_refunds')
             ->join('vendor_credits', 'vendor_credits.id', '=', 'vendor_credit_refunds.vendor_credit_id')
             ->join('vendors', 'vendors.id', '=', 'vendor_credits.vendor_id')
             ->where('vendor_credit_refunds.shop_id', $this->shopId)
@@ -625,7 +651,7 @@ class MoneyFlow
     /** Duty, clearing, freight paid to land an import (Company group P2). */
     private function landedCharges(?string $from, ?string $to): array
     {
-        return DB::table('landed_charges')
+        return $this->source('landed_charges')
             ->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled')
             ->when($from, fn ($q) => $q->where('paid_on', '>=', $from))
             ->when($to, fn ($q) => $q->where('paid_on', '<=', $to))
@@ -648,7 +674,7 @@ class MoneyFlow
      */
     private function exchangeDifferences(?string $from, ?string $to): array
     {
-        return DB::table('exchange_differences')
+        return $this->source('exchange_differences')
             ->where('shop_id', $this->shopId)
             ->when($from, fn ($q) => $q->where('moved_on', '>=', $from))
             ->when($to, fn ($q) => $q->where('moved_on', '<=', $to))
@@ -666,7 +692,7 @@ class MoneyFlow
 
     private function expenses(?string $from, ?string $to): array
     {
-        return DB::table('expenses')
+        return $this->source('expenses')
             ->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled')
             // Parts used on a machine (maintenance_job_id) were paid for when bought: no cash moves.
             ->whereNull('payslip_id')->whereNull('employee_advance_id')->whereNull('maintenance_job_id')
@@ -687,7 +713,7 @@ class MoneyFlow
     /** Net pay leaves cash or the chosen account; advances go out and come back. Cash is assumed when no account was picked, as Payroll does. */
     private function payroll(?string $from, ?string $to): array
     {
-        $rows = DB::table('payslips')
+        $rows = $this->source('payslips')
             ->where('shop_id', $this->shopId)->where('status', 'paid')
             ->when($from, fn ($q) => $q->where('paid_on', '>=', $from))
             ->when($to, fn ($q) => $q->where('paid_on', '<=', $to))
@@ -702,7 +728,7 @@ class MoneyFlow
                 $row->id,
             ))->all();
 
-        $advances = DB::table('employee_advances')
+        $advances = $this->source('employee_advances')
             ->join('employees', 'employees.id', '=', 'employee_advances.employee_id')
             ->where('employee_advances.shop_id', $this->shopId)->where('employee_advances.status', '!=', 'cancelled')
             ->whereIn('employee_advances.type', ['given', 'repaid'])
@@ -727,7 +753,7 @@ class MoneyFlow
         $rows = [];
 
         foreach (['owner_withdrawals' => 'Owner took out', 'withholding_payments' => 'Withheld salary paid over'] as $table => $label) {
-            DB::table($table)
+            $this->source($table)
                 ->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled')
                 ->when($from, fn ($q) => $q->where('paid_on', '>=', $from))
                 ->when($to, fn ($q) => $q->where('paid_on', '<=', $to))
@@ -753,6 +779,7 @@ class MoneyFlow
         $rows = [];
 
         MoneyEntry::withoutGlobalScopes()->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled')
+            ->when($this->window, fn ($q) => $q->where('user_id', $this->window[0])->whereBetween('created_at', [$this->window[1], $this->window[2]]))
             ->when($from, fn ($q) => $q->where('entry_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('entry_date', '<=', $to))
             ->get()
@@ -772,7 +799,11 @@ class MoneyFlow
                     $entry->toBucket() ?? 'unrecorded',
                     (float) $entry->amount,
                     'entry',
-                    ($entry->kind === MoneyEntry::OPENING ? 'Opening balance' : 'Count correction').$note,
+                    match ($entry->kind) {
+                        MoneyEntry::OPENING => 'Opening balance',
+                        MoneyEntry::SHIFT => 'Shift count difference',
+                        default => 'Count correction',
+                    }.$note,
                     null,
                     // Openings sort first on their day, counts last.
                     $entry->kind === MoneyEntry::OPENING ? 0 : PHP_INT_MAX - $entry->id,
@@ -780,6 +811,27 @@ class MoneyFlow
             });
 
         return $rows;
+    }
+
+    /** A source table, narrowed to the shift's cashier and hours when there is one. */
+    private function source(string $table): QueryBuilder
+    {
+        return $this->windowed(DB::table($table), $table);
+    }
+
+    private function windowed(QueryBuilder $query, string $table): QueryBuilder
+    {
+        if ($this->window === null) {
+            return $query;
+        }
+
+        if (in_array($table, self::NOT_BY_USER, true)) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        [$userId, $from, $to] = $this->window;
+
+        return $query->where($table.'.user_id', $userId)->whereBetween($table.'.created_at', [$from, $to]);
     }
 
     private function byCreatedDay($query, string $table, ?string $from, ?string $to): Collection
@@ -803,7 +855,7 @@ class MoneyFlow
     {
         $rows = [];
         $within = fn (string $date) => ($from === null || $date >= $from) && ($to === null || $date <= $to);
-        $remittances = DB::table('cod_remittances')->join('branches', 'branches.id', '=', 'cod_remittances.branch_id')
+        $remittances = $this->source('cod_remittances')->join('branches', 'branches.id', '=', 'cod_remittances.branch_id')
             ->where('cod_remittances.shop_id', $this->shopId)->where('cod_remittances.status', '!=', RemittanceStatus::Cancelled->value)
             ->when($from, fn ($q) => $q->where(fn ($q) => $q->where('sent_on', '>=', $from)->orWhere('received_on', '>=', $from)))
             ->when($to, fn ($q) => $q->where('sent_on', '<=', $to))

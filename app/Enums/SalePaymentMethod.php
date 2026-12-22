@@ -28,6 +28,8 @@ enum SalePaymentMethod: string
     case TaxWithheld = 'tax_withheld';
     /** A courier's charges kept out of the COD it holds for the shipper (App\Actions\ShipperPayouts). No money moves. */
     case Cod = 'cod';
+    /** The customer's loyalty points, at the shop's value per point (App\Actions\LoyaltyPoints). No money moves. */
+    case LoyaltyPoints = 'loyalty_points';
 
     public function label(): string
     {
@@ -43,6 +45,7 @@ enum SalePaymentMethod: string
             self::Deposit => 'Deposit',
             self::TaxWithheld => 'Tax withheld by client',
             self::Cod => 'Taken off COD',
+            self::LoyaltyPoints => 'Loyalty points',
         };
     }
 
@@ -93,6 +96,10 @@ enum SalePaymentMethod: string
 
         if ($case === self::Cod) {
             throw ValidationException::withMessages(['paymentMethod' => 'Charges come off a shipper\'s COD when you pay them, under COD Cash.']);
+        }
+
+        if ($case === self::LoyaltyPoints) {
+            throw ValidationException::withMessages(['paymentMethod' => 'Loyalty points are used through their own option on New Sale.']);
         }
 
         if ($case === self::StoreCredit) {

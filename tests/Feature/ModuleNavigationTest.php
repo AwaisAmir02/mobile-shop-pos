@@ -130,8 +130,8 @@ class ModuleNavigationTest extends TestCase
     public static function moduleTabs(): array
     {
         return [
-            'sales register' => ['sales.index', ['sales'], ['sales.index', 'sales.history', 'sales.installments', 'sales.warranty']],
-            'sales history' => ['sales.history', ['sales'], ['sales.index', 'sales.history', 'sales.installments', 'sales.warranty']],
+            'sales register' => ['sales.index', ['sales'], ['sales.index', 'sales.history', 'sales.installments', 'sales.warranty', 'cash-shifts.index']],
+            'sales history' => ['sales.history', ['sales'], ['sales.index', 'sales.history', 'sales.installments', 'sales.warranty', 'cash-shifts.index']],
             // A shop from before categories is a retail (mobile) shop, so it has purchase returns.
             'stock receipts' => ['stock-ins.history', ['stock-ins'], ['stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs', 'purchase-returns.index']],
             'stock write-offs' => ['stock-ins.write-offs', ['stock-ins'], ['stock-ins.history', 'stock-ins.expiry', 'stock-ins.write-offs', 'purchase-returns.index']],
