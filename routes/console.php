@@ -33,6 +33,10 @@ Schedule::command('school:alerts')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('food:reminders')->everyFifteenMinutes()->withoutOverlapping();
 // Courier group: delivery photos are kept for six months.
 Schedule::command('parcels:clean-photos')->dailyAt('00:50')->timezone('Asia/Karachi')->withoutOverlapping();
+// Project files are kept twelve months after the project closes, with a warning first.
+Schedule::command('deliverables:clean')->dailyAt('01:00')->timezone('Asia/Karachi')->withoutOverlapping();
+// Factories: one email per maintenance task due now or within a week.
+Schedule::command('maintenance:reminders')->dailyAt('08:00')->timezone('Asia/Karachi')->withoutOverlapping();
 
 // Last on purpose: schedule:run does these one at a time, and a slow store can take
 // about a minute here. Nothing after it means it can't hold up anything else.

@@ -4,6 +4,7 @@ namespace App\Enums;
 
 use App\Models\Customer;
 use App\Models\Membership;
+use App\Models\Proposal;
 use App\Models\Quotation;
 use App\Models\Student;
 
@@ -17,6 +18,8 @@ enum EnquiryOutcome: string
 {
     /** A company: a quotation (or proforma invoice) for the new customer. */
     case Quotation = 'quotation';
+    /** An agency: a proposal the client accepted (it is won then, not when the proposal is written). */
+    case Proposal = 'proposal';
     /** A school, college or academy: the child admitted. */
     case Student = 'student';
     /** A gym or trainer that switched enquiries on: a membership sold on the bill. */
@@ -29,6 +32,7 @@ enum EnquiryOutcome: string
     {
         return match ($this) {
             self::Quotation => 'Make quotation',
+            self::Proposal => 'Make proposal',
             self::Student => 'Admit student',
             self::Membership => 'Sell membership',
             self::RouteCustomer => 'Add to a route',
@@ -39,6 +43,7 @@ enum EnquiryOutcome: string
     {
         return match ($this) {
             self::Quotation => 'Quotation',
+            self::Proposal => 'Proposal',
             self::Student => 'Student',
             self::Membership => 'Membership',
             self::RouteCustomer => 'Customer on a route',
@@ -50,6 +55,7 @@ enum EnquiryOutcome: string
     {
         return match ($this) {
             self::Quotation => Quotation::class,
+            self::Proposal => Proposal::class,
             self::Student => Student::class,
             self::Membership => Membership::class,
             self::RouteCustomer => Customer::class,

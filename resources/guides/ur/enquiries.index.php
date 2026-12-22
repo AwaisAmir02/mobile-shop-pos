@@ -43,6 +43,10 @@ return [
                     'text' => 'Company ke liye: woh customer ban jate hain aur un ke liye quotation form khulta hai. Quotation save karne par enquiry won ho jati hai.',
                 ],
                 [
+                    'label' => 'Make proposal',
+                    'text' => 'Agency ke liye: proposal likh kar us ka link bhejein. Enquiry khuli rehti hai, aur jab wo online accept karein to won ho jati hai.',
+                ],
+                [
                     'label' => 'Admit student',
                     'text' => 'School ya academy ke liye: admission form walid/walida ki details ke saath khulta hai. Bachay ka admission hote hi enquiry won.',
                 ],

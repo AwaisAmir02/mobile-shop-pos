@@ -60,6 +60,15 @@ return [
             'report' => false,
         ],
 
+        // What agencies hand over to clients (config/deliverables.php): outside app/private
+        // and app/public, so the nightly backup leaves it out.
+        'deliverables' => [
+            'driver' => 'local',
+            'root' => env('DELIVERABLES_ROOT', storage_path('app/deliverables')),
+            'throw' => true,
+            'report' => false,
+        ],
+
         'backups' => [
             'driver' => 'local',
             'root' => storage_path('app/backups'),

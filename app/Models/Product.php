@@ -61,6 +61,7 @@ class Product extends Model
         'details',
         // Purchase suggestions (SharedTool::PurchaseSuggestions): reorder at or below this; who it's bought from.
         'reorder_level',
+        'reorder_up_to',
         'usual_vendor_id',
     ];
 
@@ -75,6 +76,7 @@ class Product extends Model
             'wholesale_price' => 'decimal:2',
             'stock_quantity' => QuantityCast::class,
             'reorder_level' => QuantityCast::class,
+            'reorder_up_to' => QuantityCast::class,
             'unit' => QuantityUnit::class,
             'shelf_life_days' => 'integer',
             'warranty_months' => 'integer',
@@ -320,6 +322,12 @@ class Product extends Model
     public function mainCategory(): BelongsTo
     {
         return $this->belongsTo(MainCategory::class, 'type', 'slug');
+    }
+
+    /** Its routing (App\Actions\Routings), in order. */
+    public function routingSteps(): HasMany
+    {
+        return $this->hasMany(RoutingStep::class)->withoutGlobalScopes()->orderBy('position')->orderBy('id');
     }
 
     public function stockIns(): HasMany

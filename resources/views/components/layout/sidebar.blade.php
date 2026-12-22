@@ -78,11 +78,20 @@
             // Company group P1: a factory, importer or agency; production is the bakery's screen, staff attendance the Services group's.
             $enquiryLink('company', \App\Enums\BusinessGroup::Company),
             ['label' => 'Quotations', 'route' => 'quotations.index', 'icon' => 'clipboard', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Quotations, 'hint' => 'Quotes and proforma invoices'],
-            ['label' => 'Projects', 'route' => 'projects.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Projects, 'hint' => 'Billed by milestone', 'active' => ['projects.*']],
-            ['label' => 'Timesheets', 'route' => 'timesheets.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Projects, 'hint' => 'Hours on projects'],
+            ['label' => 'Proposals', 'route' => 'proposals.index', 'icon' => 'clipboard', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Proposals, 'hint' => 'Accepted by the client online'],
+            ['label' => 'Projects', 'route' => 'projects.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => ['projects', 'sales'], 'tool' => \App\Enums\CompanyTool::Projects, 'hint' => 'Billed by milestone', 'active' => ['projects.*']],
+            // On top of projects, so it goes when they do.
+            ['label' => 'Tasks', 'route' => 'tasks.index', 'icon' => 'clipboard', 'group' => 'company', 'permission' => ['projects', 'sales'], 'tool' => $uses(\App\Enums\CompanyTool::Projects) ? \App\Enums\CompanyTool::Tasks : \App\Enums\CompanyTool::Projects, 'hint' => 'Who does what, by when'],
+            ['label' => 'Timesheets', 'route' => 'timesheets.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => ['projects', 'sales'], 'tool' => \App\Enums\CompanyTool::Projects, 'hint' => 'Hours on projects'],
+            ['label' => 'Staff', 'route' => 'staff.index', 'icon' => 'users', 'group' => 'company', 'permission' => 'users', 'tool' => \App\Enums\CompanyTool::Projects, 'hint' => 'Who works on projects'],
             ['label' => 'Retainers', 'route' => 'retainers.index', 'icon' => 'clipboard', 'group' => 'company', 'permission' => 'sales', 'tool' => \App\Enums\CompanyTool::Retainers, 'hint' => 'Monthly bills, made for you'],
             ['label' => 'Production', 'route' => 'production.index', 'icon' => 'cube', 'group' => 'company', 'permission' => 'production', 'tool' => \App\Enums\CompanyTool::Manufacturing, 'hint' => 'Made from materials, into stock'],
             ['label' => 'Work Orders', 'route' => 'work-orders.index', 'icon' => 'clipboard', 'group' => 'company', 'permission' => 'production', 'tool' => \App\Enums\CompanyTool::Manufacturing, 'hint' => 'Over days, in-house or job work', 'active' => ['work-orders.*']],
+            ['label' => 'Warehouse', 'route' => 'warehouse.index', 'icon' => 'cube', 'group' => 'company', 'permission' => 'warehouse', 'tool' => \App\Enums\CompanyTool::Warehouse, 'hint' => 'Bins, counts & pick lists', 'active' => ['warehouse.*']],
+            ['label' => 'Quality', 'route' => 'quality.index', 'icon' => 'shield', 'group' => 'company', 'permission' => 'quality', 'tool' => \App\Enums\CompanyTool::Quality, 'hint' => 'Inspections & problems', 'active' => ['quality.*']],
+            ['label' => 'Capacity', 'route' => 'capacity.index', 'icon' => 'chart', 'group' => 'company', 'permission' => 'production', 'tool' => \App\Enums\CompanyTool::Capacity, 'hint' => 'Machines, routings & load', 'active' => ['capacity.*', 'work-centres.*']],
+            // The machine register is Capacity's when that is on, else Maintenance's.
+            ['label' => 'Maintenance', 'route' => 'maintenance.index', 'icon' => 'wrench', 'group' => 'company', 'permission' => 'production', 'tool' => \App\Enums\CompanyTool::Maintenance, 'hint' => 'Schedules, breakdowns & parts', 'active' => $shop !== null && \App\Actions\CapacityLoad::enabled($shop) ? ['maintenance.*'] : ['maintenance.*', 'work-centres.*']],
             ['label' => 'Staff Attendance', 'route' => 'staff-attendance.index', 'icon' => 'briefcase', 'group' => 'company', 'permission' => 'users', 'tool' => \App\Enums\ServiceTradeTool::StaffAttendance, 'businessGroup' => \App\Enums\BusinessGroup::Company],
             ['label' => 'Repairs', 'route' => 'repairs.history', 'icon' => 'wrench', 'group' => 'sell', 'permission' => 'repairs'],
             ['label' => 'Services', 'route' => 'services.history', 'icon' => 'sparkles', 'group' => 'sell', 'permission' => 'services'],
@@ -140,6 +149,8 @@
             // A courier network's shippers are billed by head office only (courier.office).
             ->reject(fn ($item) => $item['route'] === 'shipper-invoices.index' && ! \App\Support\CourierNetwork::atHeadOffice((int) $user?->shop_id))
             ->reject(fn ($item) => $item['route'] === 'services.history' && ! $user?->shop?->services_enabled)
+            ->reject(fn ($item) => $item['route'] === 'capacity.index' && ! \App\Actions\CapacityLoad::enabled($user->shop))
+            ->reject(fn ($item) => $item['route'] === 'maintenance.index' && ! $uses(\App\Enums\CompanyTool::Manufacturing))
             // Daraz waits to be connected in Settings › Integrations; once it has orders or payouts in it, it stays.
             ->reject(fn ($item) => $item['route'] === 'daraz.index' && ! (\App\Enums\Integration::Daraz->isConnected($user->shop) || \App\Actions\DarazImports::hasHistory($user->shop)))
             ->reject(fn ($item) => $item['route'] === 'ledger.trial-balance' && ! $user?->shop?->ledger_enabled)
@@ -165,6 +176,7 @@
     $icons = [
         'phone' => 'M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3',
         'home' => 'M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75',
+        'shield' => 'M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z',
         'cube' => 'M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9',
         'cart' => 'M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 00-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 00-16.536-1.84M7.5 14.25L5.106 5.272M6 20.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm12.75 0a.75.75 0 11-1.5 0 .75.75 0 011.5 0z',
         'signal' => 'M9.348 14.652a3.75 3.75 0 010-5.304m5.304 0a3.75 3.75 0 010 5.304m-7.425 2.121a6.75 6.75 0 010-9.546m9.546 0a6.75 6.75 0 010 9.546M5.106 18.894c-3.808-3.807-3.808-9.98 0-13.788m13.788 0c3.808 3.807 3.808 9.98 0 13.788M12 12h.008v.008H12V12z',

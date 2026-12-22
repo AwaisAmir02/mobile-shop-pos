@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\PurchaseSuggestions;
+use App\Enums\CompanyTool;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Product;
 use App\Models\Vendor;
@@ -31,6 +32,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Suggestions')] class extends Comp
 
     public ?int $editingId = null;
     public string $reorderLevel = '';
+    public string $reorderUpTo = '';
     public string $usualVendorId = '';
 
     public function openReorder(int $productId): void
@@ -40,6 +42,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Suggestions')] class extends Comp
         $product = Product::query()->findOrFail($productId);
         $this->editingId = $product->id;
         $this->reorderLevel = $product->reorder_level !== null ? (string) $product->reorder_level : '';
+        $this->reorderUpTo = $product->reorder_up_to !== null ? (string) $product->reorder_up_to : '';
         $this->usualVendorId = (string) ($product->usual_vendor_id ?? '');
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'reorder-form');
@@ -50,7 +53,9 @@ new #[Layout('layouts.app')] #[Title('Purchase Suggestions')] class extends Comp
         abort_unless(Auth::user()->hasAccessTo('products'), 403);
         $this->resetErrorBag();
 
-        PurchaseSuggestions::setReorder(Product::query()->findOrFail($this->editingId), $this->reorderLevel, $this->usualVendorId);
+        $product = Product::query()->findOrFail($this->editingId);
+        $upTo = Auth::user()->shop->usesTool(CompanyTool::Warehouse) ? $this->reorderUpTo : $product->reorder_up_to;
+        PurchaseSuggestions::setReorder($product, $this->reorderLevel, $this->usualVendorId, $upTo);
 
         $this->editingId = null;
         $this->dispatch('close-modal', name: 'reorder-form');
@@ -69,6 +74,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Suggestions')] class extends Comp
             ->when(ctype_digit($this->vendor), fn ($rows) => $rows->filter(fn (PurchaseSuggestion $row) => $row->vendor?->id === (int) $this->vendor));
 
         return [
+            'topsUp' => Auth::user()->shop->usesTool(CompanyTool::Warehouse),
             'groups' => $suggestions->groupBy(fn (PurchaseSuggestion $row) => $row->vendor?->id ?? 0),
             'count' => $suggestions->count(),
             'shortCount' => $suggestions->filter->isShort()->count(),
@@ -170,6 +176,11 @@ new #[Layout('layouts.app')] #[Title('Purchase Suggestions')] class extends Comp
                 <x-ui.field :label="$editing?->unit->allowsDecimals() ? 'Reorder level ('.$editing->unit->symbol().')' : 'Reorder level'" name="reorderLevel" for="reorderLevel" help="Suggested for buying at or below this, topped up to twice it. Blank uses {{ \App\Models\Product::LOW_STOCK_THRESHOLD }}; 0 only when orders need it.">
                     <x-ui.input wire:model="reorderLevel" id="reorderLevel" type="number" min="0" :step="$editing?->unit->inputStep() ?? '1'" />
                 </x-ui.field>
+                @if ($topsUp)
+                    <x-ui.field label="Top up to" name="reorderUpTo" for="reorderUpTo" help="Optional: what a suggestion fills it up to. Blank is twice the reorder level.">
+                        <x-ui.input wire:model="reorderUpTo" id="reorderUpTo" type="number" min="0" :step="$editing?->unit->inputStep() ?? '1'" />
+                    </x-ui.field>
+                @endif
                 <x-ui.field label="Usual vendor" name="usualVendorId" for="usualVendorId" help="Blank uses whoever it was last bought from">
                     <select wire:model="usualVendorId" id="usualVendorId" class="block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link">
                         <option value="">Last bought from</option>

@@ -85,6 +85,12 @@ enum ShopScreen: string
     case Menu = 'menu';
     case Production = 'production';
     case Catering = 'catering';
+    // Agencies: the work on projects without the money on them, which stays with Sales (App\Support\ProjectScope).
+    case Projects = 'projects';
+    // Factories and trading companies with warehouse management.
+    case Warehouse = 'warehouse';
+    // Factories and trading companies inspecting what arrives and what they make.
+    case Quality = 'quality';
     // Courier group: listed only for courier companies (grouped()). A rider has none of these: the
     // rider's phone login opens its own screen and nothing else (User::$is_rider).
     case Parcels = 'parcels';
@@ -173,6 +179,9 @@ enum ShopScreen: string
             self::Menu => 'Menu & Recipes',
             self::Production => 'Production',
             self::Catering => 'Catering: Events, Quotes & Bills',
+            self::Projects => 'Projects: Work & Timesheets (no amounts)',
+            self::Warehouse => 'Warehouse: Bins, Counts & Pick Lists',
+            self::Quality => 'Quality: Inspections & Problems',
             self::Parcels => 'Parcels: Booking, Labels & Tracking',
             self::ParcelDispatch => 'Pickups, Riders & Run Sheets',
             self::ParcelHubs => 'Hubs & Bags: Between Branches',
@@ -212,6 +221,9 @@ enum ShopScreen: string
             self::Products => $shop->showsModule(TypeModule::Stock) || $shop->usesTool(ServiceTradeTool::ServiceMenu),
             self::ParcelHubs => $shop->usesTool(\App\Enums\CourierTool::Hubs) && ! $shop->isScreenHidden($this),
             self::Franchises => $shop->usesTool(\App\Enums\CourierTool::Franchises) && ! $shop->isScreenHidden($this),
+            self::Projects => $shop->usesTool(CompanyTool::Projects) && ! $shop->isScreenHidden($this),
+            self::Warehouse => $shop->usesTool(CompanyTool::Warehouse) && ! $shop->isScreenHidden($this),
+            self::Quality => $shop->usesTool(CompanyTool::Quality) && ! $shop->isScreenHidden($this),
             default => ! $shop->isScreenHidden($this),
         };
     }
@@ -294,6 +306,9 @@ enum ShopScreen: string
             self::Menu => 'menu.index',
             self::Production => 'production.index',
             self::Catering => 'catering.index',
+            self::Projects => 'projects.index',
+            self::Warehouse => 'warehouse.index',
+            self::Quality => 'quality.index',
             self::Parcels => 'parcels.index',
             self::ParcelDispatch => 'run-sheets.index',
             self::ParcelHubs => 'parcel-hubs.index',
@@ -326,6 +341,8 @@ enum ShopScreen: string
             'School' => [self::Students, self::StudentAttendance, self::FeeVouchers, self::FeeSetup, self::Exams, self::Timetable, self::Transport, self::Batches],
             'Food' => [self::FoodOrders, self::Kitchen, self::Menu, self::Production, self::Catering],
             'Courier' => [self::Parcels, self::ParcelDispatch, self::ParcelHubs, self::CodCash, self::Franchises, self::ParcelSetup],
+            // Each only for the companies whose tools have it (usedBy).
+            'Company' => [self::Projects, self::Warehouse, self::Quality],
         ];
 
         if ($shop !== null && ! $shop->isEducation()) {

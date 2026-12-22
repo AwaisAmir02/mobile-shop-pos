@@ -37,6 +37,9 @@ class Expense extends Model
         'cancelled_at',
         // Company group P2: an agency's expense on a project, for its profit.
         'project_id',
+        'retainer_id',
+        // Spare parts used on a machine (App\Actions\MaintenanceJobs): no cash paid.
+        'maintenance_job_id',
         'cancelled_by',
         'cancel_reason',
     ];

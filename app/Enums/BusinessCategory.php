@@ -264,9 +264,9 @@ enum BusinessCategory: string
     public function companyTools(): array
     {
         return match ($this) {
-            self::Manufacturer => [CompanyTool::Manufacturing, CompanyTool::Quotations, CompanyTool::ClientWithholding],
-            self::TradingCompany => [CompanyTool::Quotations, CompanyTool::ClientWithholding, CompanyTool::Imports],
-            self::Agency => [CompanyTool::Quotations, CompanyTool::Projects, CompanyTool::Retainers, CompanyTool::ClientWithholding],
+            self::Manufacturer => [CompanyTool::Manufacturing, CompanyTool::ProductionPlanning, CompanyTool::Warehouse, CompanyTool::Quality, CompanyTool::Capacity, CompanyTool::Maintenance, CompanyTool::Quotations, CompanyTool::ClientWithholding],
+            self::TradingCompany => [CompanyTool::Quotations, CompanyTool::ClientWithholding, CompanyTool::Imports, CompanyTool::Warehouse, CompanyTool::Quality],
+            self::Agency => [CompanyTool::Quotations, CompanyTool::Proposals, CompanyTool::Projects, CompanyTool::Tasks, CompanyTool::Deliverables, CompanyTool::ClientPortal, CompanyTool::Retainers, CompanyTool::ClientWithholding],
             default => [],
         };
     }

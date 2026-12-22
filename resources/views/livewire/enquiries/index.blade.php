@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Enquiries;
+use App\Enums\CompanyTool;
 use App\Enums\EnquiryOutcome;
 use App\Enums\EnquirySource;
 use App\Enums\EnquiryStatus;
@@ -266,6 +267,8 @@ new #[Layout('layouts.app')] #[Title('Enquiries')] class extends Component
             'today' => BatchExpiry::today(),
             'outcome' => $outcome,
             'canConvert' => $outcome !== null && $user->hasAccessTo(Enquiries::permissionFor($outcome)),
+            // Agencies: a proposal goes out while the enquiry stays open, and wins it when the client accepts.
+            'canPropose' => $shop->usesTool(CompanyTool::Proposals) && $user->hasAccessTo('sales'),
             'usesRoutes' => $shop->usesTool(WholesaleTool::Routes),
             'routes' => $shop->usesTool(WholesaleTool::Routes) ? DeliveryRoute::query()->orderBy('name')->get(['id', 'name']) : collect(),
             'staff' => User::query()->where('shop_id', $shop->id)->where('is_active', true)->orderBy('name')->get(['id', 'name']),
@@ -317,6 +320,9 @@ new #[Layout('layouts.app')] #[Title('Enquiries')] class extends Component
                         @if ($enquiry->isOpen())
                             <x-ui.button size="sm" variant="ghost" wire:click="openFollowUp({{ $enquiry->id }})" data-follow-up="{{ $enquiry->id }}">Follow up</x-ui.button>
                             <x-ui.button size="sm" variant="ghost" wire:click="openForm({{ $enquiry->id }})">Edit</x-ui.button>
+                            @if ($canPropose)
+                                <x-ui.button size="sm" variant="secondary" href="{{ route('proposals.index', ['enquiry' => $enquiry->id]) }}" wire:navigate data-propose="{{ $enquiry->id }}">Make proposal</x-ui.button>
+                            @endif
                             @if ($canConvert)
                                 <x-ui.button size="sm" wire:click="convert({{ $enquiry->id }})" data-convert="{{ $enquiry->id }}">{{ $outcome->actionLabel() }}</x-ui.button>
                             @endif
@@ -325,6 +331,8 @@ new #[Layout('layouts.app')] #[Title('Enquiries')] class extends Component
                             @php($document = $enquiry->outcomeDocument())
                             @if ($document instanceof \App\Models\Quotation)
                                 <a href="{{ route('quotations.pdf', $document) }}" class="text-xs font-semibold text-link" data-outcome>{{ $document->reference() }}</a>
+                            @elseif ($document instanceof \App\Models\Proposal)
+                                <a href="{{ route('proposals.index', ['open' => $document->id]) }}" class="text-xs font-semibold text-link" data-outcome>{{ $document->reference() }}</a>
                             @elseif ($document instanceof \App\Models\Student)
                                 <a href="{{ route('students.show', $document) }}" class="text-xs font-semibold text-link" data-outcome>{{ $document->name }} ({{ $document->admission_no }})</a>
                             @elseif ($enquiry->customer_id)

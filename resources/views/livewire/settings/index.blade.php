@@ -111,6 +111,8 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
     public array $rolePermissions = [];
     // Education group: a teacher's role sees only their own classes (App\Support\ClassScope).
     public bool $roleOwnClassesOnly = false;
+    // Agencies: a role that sees only the projects its people are on the team of (App\Support\ProjectScope).
+    public bool $roleOwnProjectsOnly = false;
 
     // Commission Percentages
     // Returns policy (owner only)
@@ -998,7 +1000,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
     {
         abort_unless(Auth::user()->hasAccessTo('users'), 403);
 
-        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly']);
+        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly', 'roleOwnProjectsOnly']);
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'role-form');
     }
@@ -1013,6 +1015,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
         $this->roleName = $role->name;
         $this->rolePermissions = $role->permissions ?? [];
         $this->roleOwnClassesOnly = (bool) $role->own_classes_only;
+        $this->roleOwnProjectsOnly = (bool) $role->own_projects_only;
 
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'role-form');
@@ -1040,11 +1043,16 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             $role->own_classes_only = $this->roleOwnClassesOnly;
         }
 
+        // Only agencies have projects to limit a role to.
+        if (Auth::user()->shop->usesTool(\App\Enums\CompanyTool::Projects)) {
+            $role->own_projects_only = $this->roleOwnProjectsOnly;
+        }
+
         $role->save();
 
         $this->toastSuccess($this->roleEditingId ? 'Role updated.' : 'Role created.');
         $this->dispatch('close-modal', name: 'role-form');
-        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly']);
+        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly', 'roleOwnProjectsOnly']);
     }
 
     public function deleteRole(int $id): void
@@ -1066,7 +1074,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
     public function closeRoleForm(): void
     {
         $this->dispatch('close-modal', name: 'role-form');
-        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly']);
+        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly', 'roleOwnProjectsOnly']);
     }
 
     // ── Commission Percentages ───────────────────────────────────────
@@ -2171,6 +2179,12 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                 <div data-own-classes>
                     <x-ui.checkbox wire:model="roleOwnClassesOnly" value="1" label="Only their own classes (for teachers)" />
                     <p class="mt-1 text-xs text-ink-faint">They see only the students, attendance and fees of the sections they teach (Students → Classes → Teachers).</p>
+                </div>
+@endif
+@if (auth()->user()->shop->usesTool(\App\Enums\CompanyTool::Projects))
+                <div data-own-projects>
+                    <x-ui.checkbox wire:model="roleOwnProjectsOnly" value="1" label="Only their own projects" />
+                    <p class="mt-1 text-xs text-ink-faint">They see only the projects they are on the team of (a project’s page → Team). It limits projects and timesheets, not invoices: leave Sales off for a role that shouldn’t see amounts.</p>
                 </div>
 @endif
             </div>

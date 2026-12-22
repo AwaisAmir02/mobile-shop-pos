@@ -1,13 +1,25 @@
 <?php
 
+use App\Actions\Bins;
 use App\Actions\ProductionRuns;
+use App\Actions\Recipes;
 use App\Actions\WorkOrders;
+use App\Actions\WorkOrderSchedule;
+use App\Enums\CompanyTool;
+use App\Enums\RecipeOwner;
 use App\Enums\RejectReason;
+use App\Enums\WorkOrderStatus;
+use App\Livewire\Concerns\RecordsFinalInspection;
+use App\Livewire\Concerns\SchedulesWorkOrders;
+use App\Livewire\Concerns\ShowsOrderCapacity;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Product;
 use App\Models\ProductionRun;
+use App\Models\RecipeLine;
 use App\Models\WorkOrder;
 use App\Support\BatchExpiry;
+use App\Support\BranchContext;
+use App\Support\Quantity;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -15,13 +27,37 @@ use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
 
 /**
- * One work order (Company group P2): issue its materials (all at once or in
+ * One work order: issue its materials (all at once or in
  * parts, plus extra), return what wasn't used, complete it as the goods are
  * made (with rejects and why), or cancel it.
  */
 new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
 {
-    use Toasts;
+    use RecordsFinalInspection, SchedulesWorkOrders, ShowsOrderCapacity, Toasts;
+
+    public string $dueOn = '';
+
+    public function editSchedule(): void
+    {
+        $this->fillSchedule($this->workOrder);
+        $this->dueOn = (string) $this->workOrder->due_on?->toDateString();
+        $this->resetErrorBag();
+        $this->dispatch('open-modal', name: 'work-order-schedule');
+    }
+
+    public function saveSchedule(): void
+    {
+        abort_unless($this->plansProduction(), 404);
+        $this->resetErrorBag();
+        WorkOrderSchedule::save($this->workOrder, $this->scheduleInput() + ['due_on' => $this->dueOn]);
+        $this->dispatch('close-modal', name: 'work-order-schedule');
+        $this->toastSuccess('Schedule saved.');
+    }
+
+    public function useCurrentRecipe(): void
+    {
+        $this->act(fn () => WorkOrders::useCurrentRecipe($this->workOrder), 'This order now uses the bill of materials as it is today.');
+    }
 
     public WorkOrder $workOrder;
 
@@ -73,7 +109,10 @@ new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
     public function complete(): void
     {
         $this->act(
-            fn () => WorkOrders::complete($this->workOrder, $this->made, $this->rejected, $this->rejects, $this->madeOn, $this->expiryDate ?: null, $this->final, $this->outsideCharge === '' ? 0 : $this->outsideCharge, $this->completeNote, Auth::id()),
+            fn () => $this->withFinalInspection(fn () => WorkOrders::complete(
+                $this->workOrder, $this->made, $this->rejected, $this->rejects, $this->madeOn, $this->expiryDate ?: null, $this->final,
+                $this->outsideCharge === '' ? 0 : $this->outsideCharge, $this->completeNote, Auth::id(),
+            )),
             'Into stock.',
             ['made', 'rejected', 'outsideCharge', 'completeNote', 'expiryDate'],
         );
@@ -114,11 +153,29 @@ new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
 
     public function with(): array
     {
+        $planning = $this->plansProduction();
+        $toIssue = $this->workOrder->isOpen() && Quantity::compare($this->workOrder->quantity, $this->workOrder->issued_quantity) > 0;
+
         return [
+            'planning' => $planning,
+            'capacity' => $this->orderCapacity($this->workOrder),
+            'today' => BatchExpiry::today(),
+            'parts' => $this->workOrder->parts()->with('product')->get(),
+            'pickList' => $toIssue && Auth::user()->shop->usesTool(CompanyTool::Warehouse) ? Bins::pickList(
+                (int) $this->workOrder->shop_id,
+                (int) ($this->workOrder->branch_id ?? BranchContext::current()->mainBranchIdFor((int) $this->workOrder->shop_id)),
+                Recipes::times(WorkOrders::perUnit($this->workOrder), Quantity::subtract($this->workOrder->quantity, $this->workOrder->issued_quantity)),
+            ) : [],
+            'shortages' => $planning && $toIssue ? (WorkOrderSchedule::shortages($this->workOrder->shop_id)[$this->workOrder->id] ?? []) : null,
+            'hasParts' => $planning && $toIssue && RecipeLine::query()->where('recipeable_type', RecipeOwner::Product->value)->whereIn('recipeable_id', array_keys(WorkOrders::perUnit($this->workOrder)))->exists(),
+            'recipeChanged' => $this->workOrder->isOpen() && WorkOrders::recipeChanged($this->workOrder),
+            'salesOrders' => $this->salesOrderOptions(),
+            'seesSalesOrders' => $this->seesSalesOrders(),
             'figures' => WorkOrders::figures($this->workOrder),
             'runs' => $this->workOrder->runs()->with(['rejects', 'batch'])->get(),
             'materials' => Product::query()->where('id', '!=', $this->workOrder->product_id)->orderBy('name')->limit(500)->get(['id', 'name', 'unit', 'stock_quantity']),
             'reasons' => RejectReason::cases(),
+            'finalChecks' => $this->workOrder->isOpen() ? $this->finalChecks((int) $this->workOrder->product_id) : collect(),
         ];
     }
 }; ?>
@@ -129,8 +186,52 @@ new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
     </x-slot>
 
     @if ($workOrder->isOpen())
-        <div class="mb-4 flex justify-end" data-page-actions>
-            <x-ui.button variant="ghost" wire:click="cancelOrder" confirm="Cancel {{ $workOrder->reference() }}? Every material it holds goes back to stock.">Cancel order</x-ui.button>
+        <div class="mb-4 flex flex-wrap justify-end gap-2" data-page-actions>
+            @if ($hasParts)
+                <x-ui.button variant="secondary" href="{{ route('work-orders.plan', ['order' => $workOrder->id]) }}" wire:navigate data-plan-parts>Plan its parts</x-ui.button>
+            @endif
+            @if ($planning)
+                <x-ui.button variant="secondary" wire:click="editSchedule" data-edit-schedule>Schedule</x-ui.button>
+            @endif
+            <x-ui.button variant="ghost" wire:click="cancelOrder" confirm="Cancel {{ $workOrder->reference() }}? Every material it holds goes back to stock.{{ $parts->contains(fn ($part) => $part->isOpen()) ? ' The orders for its parts stay open.' : '' }}">Cancel order</x-ui.button>
+        </div>
+    @endif
+
+    @if ($planning || $workOrder->parent || $parts->isNotEmpty())
+        <div class="mb-4 space-y-1 text-sm text-ink-muted" data-schedule>
+            @if ($planning)
+                @php($late = $workOrder->lateNote($today))
+                <p><span class="font-semibold text-ink">Planned:</span> {{ $workOrder->plannedDates('d M Y') ?? 'No dates yet' }} · {{ $workOrder->priority->label() }} priority @if ($late)<x-ui.badge variant="danger">{{ $late }}</x-ui.badge>@endif</p>
+                @if ($shortages !== null)
+                    <p data-materials><span class="font-semibold text-ink">Materials:</span> @if ($shortages === [])<x-ui.badge variant="success">Ready</x-ui.badge>@else<x-ui.badge variant="warning">Short</x-ui.badge> {{ collect($shortages)->map(fn ($row) => $row['product']->unit->amount($row['short']).' '.$row['product']->name)->implode(', ') }}@endif</p>
+                @endif
+                @if ($workOrder->salesOrder)
+                    <p><span class="font-semibold text-ink">For order:</span> @if ($seesSalesOrders)<a href="{{ route('sales-orders.show', $workOrder->salesOrder) }}" wire:navigate class="font-semibold text-link">{{ $workOrder->salesOrder->number() }}</a> {{ $workOrder->salesOrder->customer?->displayName() }}@else{{ $workOrder->salesOrder->number() }}@endif{{ $workOrder->salesOrder->delivery_date ? ', to deliver '.$workOrder->salesOrder->delivery_date->format('d M Y') : '' }}</p>
+                @endif
+            @endif
+            @if ($workOrder->parent)
+                <p><span class="font-semibold text-ink">A part for:</span> <a href="{{ route('work-orders.show', $workOrder->parent) }}" wire:navigate class="font-semibold text-link">{{ $workOrder->parent->reference() }}</a></p>
+            @endif
+            @if ($parts->isNotEmpty())
+                <p data-parts><span class="font-semibold text-ink">Its parts:</span> @foreach ($parts as $part)<a href="{{ route('work-orders.show', $part) }}" wire:navigate class="font-semibold text-link">{{ $part->reference() }}</a> {{ $part->product?->unit->amount($part->quantity) }} {{ $part->product?->name }} ({{ strtolower($part->status->label()) }}){{ $loop->last ? '' : ', ' }}@endforeach</p>
+            @endif
+        </div>
+    @endif
+
+    @if ($capacity !== null)
+        @include('livewire.capacity.partials.order-card')
+    @endif
+
+    @if ($pickList !== [])
+        @include('livewire.warehouse.partials.pick-list')
+    @endif
+
+    @if ($recipeChanged)
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-ink-muted" data-recipe-changed>
+            <span>The bill of materials has changed since this was planned. This order keeps the one it was planned with.</span>
+            @if ($workOrder->status === WorkOrderStatus::Planned)
+                <x-ui.button size="sm" variant="secondary" wire:click="useCurrentRecipe">Use the new one</x-ui.button>
+            @endif
         </div>
     @endif
 
@@ -225,12 +326,26 @@ new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
                         @endforeach
                         <x-ui.button size="sm" variant="ghost" wire:click="addRejectRow">Another reason</x-ui.button>
                     </div>
+                    @include('livewire.quality.partials.final-checks')
                     <label class="flex items-center gap-2 text-sm text-ink"><input type="checkbox" wire:model="final" class="rounded border-line-strong text-link focus:ring-link" /> This finishes the order (it takes every material it still holds)</label>
                     <x-ui.field label="Note" name="completeNote" for="completeNote" help="Optional"><x-ui.input wire:model="completeNote" id="completeNote" maxlength="255" /></x-ui.field>
                     <x-ui.button type="submit" size="sm">Into stock</x-ui.button>
                 </form>
             </x-ui.card>
         </div>
+    @endif
+
+    @if ($planning && $workOrder->isOpen())
+        <x-ui.modal name="work-order-schedule" max-width="lg">
+            <form wire:submit="saveSchedule" class="space-y-4 p-6" data-schedule-form>
+                <h2 class="text-lg font-bold text-ink">Schedule</h2>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <x-ui.field label="Due" name="dueOn" for="woDueOn" help="Optional"><x-ui.input wire:model="dueOn" id="woDueOn" type="date" /></x-ui.field>
+                    @include('livewire.work-orders.partials.schedule-fields')
+                </div>
+                <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'work-order-schedule' })">Cancel</x-ui.button><x-ui.button type="submit">Save</x-ui.button></div>
+            </form>
+        </x-ui.modal>
     @endif
 
     @if ($runs->isNotEmpty())

@@ -3,6 +3,7 @@
 use App\Actions\CancelPurchaseOrder;
 use App\Actions\ForeignPayments;
 use App\Actions\ImportShipments;
+use App\Actions\Inspections;
 use App\Enums\CompanyTool;
 use App\Livewire\Concerns\ChoosesPaymentSource;
 use App\Livewire\Concerns\Toasts;
@@ -47,6 +48,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
 
         return [
             'order' => $order,
+            'awaiting' => Inspections::awaitingLines($order->grns->flatMap(fn ($grn) => $grn->lines->modelKeys())),
             'enabled' => $enabled,
             'canEdit' => $canManage && $order->isEditable(),
             'canCancel' => $canManage && ! $order->isCancelled() && $order->grns->isEmpty(),
@@ -187,7 +189,7 @@ new #[Layout('layouts.app')] #[Title('Purchase Order')] class extends Component
                             <x-ui.table-row wire:key="po-grn-{{ $grn->id }}">
                                 <x-ui.table-cell primary class="font-medium text-ink">{{ $grn->number() }}</x-ui.table-cell>
                                 <x-ui.table-cell label="Received">{{ $grn->received_on->format('d M Y') }}</x-ui.table-cell>
-                                <x-ui.table-cell label="Products">{{ $grn->lines->map(fn ($line) => $line->product_name.' × '.$line->unit->amount($line->quantity))->implode(', ') }}</x-ui.table-cell>
+                                <x-ui.table-cell label="Products">{{ $grn->lines->map(fn ($line) => $line->product_name.' × '.$line->unit->amount($line->quantity).(in_array($line->id, $awaiting, true) ? ' (awaiting inspection)' : ''))->implode(', ') }}</x-ui.table-cell>
                                 <x-ui.table-cell label="By">{{ $grn->user?->name ?? '—' }}</x-ui.table-cell>
                             </x-ui.table-row>
                         @endforeach

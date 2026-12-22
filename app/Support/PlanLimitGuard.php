@@ -63,7 +63,7 @@ final class PlanLimitGuard
 
             $limit = $entitlements->rowLimit($shop, $row);
 
-            if ($limit !== null && PlanCounters::usage($shop->id, $row->key) + 1 > $limit) {
+            if ($limit !== null && PlanCounters::wouldExceed($record, $shop->id, $row->key, $limit)) {
                 throw UsageLimitReached::forRow($row, $limit);
             }
         }

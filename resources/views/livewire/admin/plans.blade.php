@@ -6,6 +6,7 @@ use App\Enums\PlanType;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Plan;
 use App\Services\Billing\Entitlements;
+use App\Support\CompanyPlanRows;
 use App\Support\PlanCatalogue;
 use App\Support\PlanRow;
 use Illuminate\Support\Facades\Auth;
@@ -102,13 +103,16 @@ new #[Layout('layouts.app')] #[Title('Plans')] class extends Component
 
     /**
      * The chosen group's rows as a new plan starts: tools and counter modules
-     * ticked (they came free with every plan until 2026-12-18), features
-     * unticked, every number blank. A row already on the form keeps its value.
+     * ticked (they came free with every plan until 2026-12-18) except
+     * CompanyPlanRows' tools, features unticked, every number blank. A row
+     * already on the form keeps its value.
      */
     protected function fillRows(): void
     {
+        $byHand = CompanyPlanRows::tickedByHand();
+
         foreach ($this->formRows() as $row) {
-            $this->featureFlags[$row->key] ??= $row->feature() === null;
+            $this->featureFlags[$row->key] ??= $row->feature() === null && ! in_array($row->key, $byHand, true);
         }
 
         foreach ($this->formLimitKeys() as $key) {

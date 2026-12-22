@@ -20,6 +20,11 @@ return [
                     'text' => 'Takes the ingredients from stock and adds what you made as its own batch, costed from the ingredients. Anything short shows on Food Reports.',
                 ],
                 [
+                    'label' => 'Checks when made',
+                    'text' => 'With quality inspection, the product\'s checks when made, answered with the batch. A failed check stops nothing; enter the failed units as rejects.',
+                    'needs' => 'quality',
+                ],
+                [
                     'label' => 'Expires on',
                     'text' => 'It sells soonest-expiry first and can\'t be sold after this date.',
                 ],

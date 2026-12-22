@@ -47,6 +47,8 @@ class CancelGrn
                 CancelStockIn::handle($entry, $userId, $reason, fromGrn: true);
             }
 
+            Inspections::cancelForGrn($grn);
+
             $grn->update([
                 'status' => RecordStatus::Cancelled,
                 'cancelled_at' => now(),

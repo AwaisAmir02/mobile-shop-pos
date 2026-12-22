@@ -3,9 +3,11 @@
 namespace App\Actions;
 
 use App\Enums\CompanyTool;
+use App\Enums\InspectionStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\RecordStatus;
 use App\Models\FoodIngredientUse;
+use App\Models\Inspection;
 use App\Models\Product;
 use App\Models\ProductionRun;
 use App\Models\WorkOrder;
@@ -265,6 +267,8 @@ class ProductionRuns
             if ($run->isCancelled()) {
                 return;
             }
+
+            Inspection::withoutGlobalScopes()->where('production_run_id', $run->id)->update(['status' => InspectionStatus::Cancelled->value, 'cancelled_at' => now()]);
 
             $batch = StockIn::withoutGlobalScopes()->where('production_run_id', $run->id)->lockForUpdate()->first();
 

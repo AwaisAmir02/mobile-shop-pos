@@ -79,6 +79,8 @@ class ChartOfAccounts
     public const EXPENSES = '6100';
     public const COURIER_CHARGES = '6150';
     public const FRANCHISE_SHARES = '6160';
+    /** Spare parts used on a factory's machines (MaintenanceJobs), out of Inventory at cost: the accountant should confirm. */
+    public const REPAIRS_MAINTENANCE = '6170';
 
     /** @var array<string, array{0: string, 1: string}> code => [name, type] */
     public const ACCOUNTS = [
@@ -135,6 +137,7 @@ class ChartOfAccounts
         self::EXPENSES => ['General Expenses', LedgerAccount::EXPENSE],
         self::COURIER_CHARGES => ['Courier & Delivery Charges', LedgerAccount::EXPENSE],
         self::FRANCHISE_SHARES => ['Franchise Shares', LedgerAccount::EXPENSE],
+        self::REPAIRS_MAINTENANCE => ['Repairs & Maintenance', LedgerAccount::EXPENSE],
     ];
 
     /**
@@ -178,6 +181,7 @@ class ChartOfAccounts
         self::STOCK_IN_TRANSIT,
         self::COD_TO_HAND_IN, self::COD_OWED, self::CASH_IN_TRANSIT,
         self::FRANCHISE_OWED, self::FRANCHISE_SHARES,
+        self::REPAIRS_MAINTENANCE,
     ];
 
     public static function ensureFor(Shop $shop): void

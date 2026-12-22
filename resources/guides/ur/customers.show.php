@@ -21,6 +21,7 @@ return [
             'heading' => 'Neeche',
             'items' => [
                 ['label' => 'Sales History', 'text' => 'Is customer ki har sale. Kisi par tap karein, receipt khul jayegi.'],
+                ['label' => 'Client Portal', 'text' => 'Agency ke liye: is client ke kisi shakhs ko login dein. Woh apne projects, files aur invoices dekhta hai, aur kaam approve karta ya tabdeeli maangta hai. Login kabhi bhi band kar sakte hain.', 'needs' => 'sales'],
                 ['label' => 'Open their Udhaar', 'text' => 'Unka udhaar page: udhaar ya wapsi darj karein, ya kisi unpaid sale ki payment lein.', 'needs' => 'udhaar'],
             ],
         ],

@@ -93,11 +93,11 @@ class CourierSettlementsTest extends TestCase
 
         $this->assertSame(['7500.00', '400.00', '150.00', '36.00', '6914.00'], [$settlement->cod_total, $settlement->charges_total, $settlement->tax_withheld, $settlement->other_deductions, $settlement->net_amount]);
         $this->assertSame([0.0, 0.0], [$first->fresh()->amountDue(), $second->fresh()->amountDue()]);
-        $this->assertSame('Leopards Courier payout CS-000001', $first->fresh()->payments()->latest('id')->first()->note);
+        $this->assertSame('Leopards Courier payout '.$settlement->number(), $first->fresh()->payments()->latest('id')->first()->note);
         $this->assertSame([$settlement->id, $settlement->id], [$one->fresh()->courier_settlement_id, $two->fresh()->courier_settlement_id]);
 
         // Only the net reached the bank, once, as a sales receipt; the per-parcel payments move no money.
-        $flow = (new MoneyFlow($this->shop->id))->movements()->where('label', 'Courier payout CS-000001');
+        $flow = (new MoneyFlow($this->shop->id))->movements()->where('label', 'Courier payout '.$settlement->number());
         $this->assertSame([['account:'.$this->bank->id, 6914.0]], $flow->map(fn ($row) => [$row['bucket'], $row['amount']])->values()->all());
         $this->assertSame(6914.0, round($this->netMoneyMoved() - $moneyBefore, 2));
         $this->assertSame(0.0, (new SalesReport)->totalOutstanding());
@@ -118,7 +118,7 @@ class CourierSettlementsTest extends TestCase
         $this->assertNull($parcel->fresh()->courier_settlement_id);
         $this->assertSame(3750.0, $sale->fresh()->amountDue());
         $this->assertSame(0.0, $this->customerOwes($sale));
-        $this->assertSame(0.0, round((float) (new MoneyFlow($this->shop->id))->movements()->where('label', 'Courier payout CS-000001')->sum('amount'), 2));
+        $this->assertSame(0.0, round((float) (new MoneyFlow($this->shop->id))->movements()->where('label', 'Courier payout '.$settlement->number())->sum('amount'), 2));
     }
 
     public function test_a_payout_refuses_what_doesnt_add_up(): void

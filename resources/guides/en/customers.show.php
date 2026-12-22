@@ -21,6 +21,7 @@ return [
             'heading' => 'Further down',
             'items' => [
                 ['label' => 'Sales History', 'text' => 'Every sale linked to this customer. Tap one to open its receipt.'],
+                ['label' => 'Client Portal', 'text' => 'Agencies: give someone at this client a login. They see their own projects, files and invoices, and approve work or ask for changes. Turn a login off any time.', 'needs' => 'sales'],
                 ['label' => 'Open their Udhaar', 'text' => 'Their udhaar page, to add a loan or a repayment, or to take a payment on an unpaid sale.', 'needs' => 'udhaar'],
             ],
         ],

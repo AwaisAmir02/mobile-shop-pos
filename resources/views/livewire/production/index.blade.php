@@ -4,6 +4,7 @@ use App\Actions\ProductionRuns;
 use App\Actions\Recipes;
 use App\Enums\CompanyTool;
 use App\Enums\RecipeOwner;
+use App\Livewire\Concerns\RecordsFinalInspection;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Product;
 use App\Models\ProductionRun;
@@ -27,7 +28,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] #[Title('Production')] class extends Component
 {
-    use Toasts;
+    use RecordsFinalInspection, Toasts;
 
     public string $productId = '';
     public string $quantity = '';
@@ -57,7 +58,11 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
         $this->resetErrorBag();
 
         try {
-            $run = ProductionRuns::record(Auth::user()->shop_id, (int) $this->productId, $this->quantity, $this->madeOn, $this->expiryDate ?: null, $this->note, Auth::id(), $this->manufacturing ? $this->rejectedQuantity : 0, $this->manufacturing && $this->rejectReason !== '' ? [['reason' => $this->rejectReason, 'quantity' => $this->rejectedQuantity]] : []);
+            $rejects = $this->manufacturing && $this->rejectReason !== '' ? [['reason' => $this->rejectReason, 'quantity' => $this->rejectedQuantity]] : [];
+            $run = $this->withFinalInspection(fn () => ProductionRuns::record(
+                Auth::user()->shop_id, (int) $this->productId, $this->quantity, $this->madeOn, $this->expiryDate ?: null, $this->note, Auth::id(),
+                $this->manufacturing ? $this->rejectedQuantity : 0, $rejects,
+            ));
         } catch (ValidationException $e) {
             $this->setErrorBag($e->errors());
 
@@ -127,6 +132,7 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
             'withRecipe' => $withRecipe,
             'runs' => ProductionRun::query()->with(['product', 'batch'])->latest('made_on')->latest('id')->limit(50)->get(),
             'recipeProduct' => $this->recipeFor ? Product::find($this->recipeFor) : null,
+            'finalChecks' => $this->finalChecks(is_numeric($this->productId) ? (int) $this->productId : null),
         ];
     }
 }; ?>
@@ -141,7 +147,7 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
             <form wire:submit="record" class="space-y-3" data-production-form>
                 <h2 class="text-base font-bold text-ink">Record what was made</h2>
                 <x-ui.field label="Product" name="productId" for="productionProduct">
-                    <select wire:model="productId" id="productionProduct" class="block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link">
+                    <select wire:model.live="productId" id="productionProduct" class="block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link">
                         <option value="">Choose…</option>
                         @foreach ($products->filter(fn ($p) => in_array($p->id, $withRecipe, true)) as $product)
                             <option value="{{ $product->id }}">{{ $product->name }}</option>
@@ -165,6 +171,7 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
                         </x-ui.field>
                     </div>
                 @endif
+                @include('livewire.quality.partials.final-checks')
                 <x-ui.field label="Expires on" name="expiryDate" for="productionExpiry" help="Sold soonest-expiry first; can't be sold after it."><x-ui.input wire:model="expiryDate" id="productionExpiry" type="date" /></x-ui.field>
                 <x-ui.field label="Note" name="note" for="productionNote" help="Optional"><x-ui.input wire:model="note" id="productionNote" /></x-ui.field>
                 <div class="flex justify-end"><x-ui.button type="submit">Record</x-ui.button></div>

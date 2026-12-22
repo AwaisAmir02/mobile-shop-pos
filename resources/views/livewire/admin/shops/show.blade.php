@@ -1221,8 +1221,8 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                                                 @if ($feature && $governed && $feature->planControlled())
                                                     <x-ui.badge class="ml-1">Plan</x-ui.badge>
                                                 @endif
-                                                @if ($module->includesLabel())
-                                                    <p class="text-xs text-ink-faint">{{ $module->includesLabel() }}</p>
+                                                @if ($module->includesLabel($shop))
+                                                    <p class="text-xs text-ink-faint">{{ $module->includesLabel($shop) }}</p>
                                                 @endif
                                                 @if ($shop->isScreenHidden($module->mainScreen()))
                                                     <p class="text-xs text-ink-faint">Hidden by the shop in Settings → Modules</p>

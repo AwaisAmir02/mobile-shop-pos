@@ -87,6 +87,18 @@ class PlanBusinessGroupEditorTest extends TestCase
         $this->assertArrayNotHasKey('products', $plan->limits, 'A number forged for a row the group lacks is never stored.');
     }
 
+    public function test_a_new_company_plan_leaves_the_agency_rounds_tools_for_the_admin_to_tick(): void
+    {
+        $component = Livewire::test('admin.plans')->call('openCreate')->set('businessGroup', 'company');
+
+        foreach (['tool:project_tasks', 'tool:proposals', 'tool:deliverables', 'tool:client_portal', 'tool:production_planning'] as $key) {
+            $component->assertSet('featureFlags.'.$key, false);
+        }
+        // Older tools start ticked as before, features unticked.
+        $component->assertSet('featureFlags.tool:projects', true)->assertSet('featureFlags.tool:manufacturing', true)->assertSet('featureFlags.tool:retainers', true);
+        $component->set('businessGroup', 'retail')->assertSet('featureFlags.module:repairs', true);
+    }
+
     public function test_a_plan_needs_a_business_type(): void
     {
         Livewire::test('admin.plans')

@@ -1,5 +1,9 @@
 <?php
 
+use App\Actions\Bins;
+use App\Actions\Inspections;
+use App\Enums\CompanyTool;
+use App\Enums\ShopScreen;
 use App\Enums\ShopTerm;
 use App\Enums\SaleStatus;
 use App\Models\Product;
@@ -98,6 +102,9 @@ new #[Layout('layouts.app')] class extends Component
             'inTransit' => $perBranch ? \App\Actions\StockTransfers::inTransit($this->product) : 0,
             'viewingBranch' => $viewing !== null ? \App\Support\BranchContext::current()->branchesFor((int) $user->shop_id)->firstWhere('id', $viewing)?->name : null,
             'perBranch' => $perBranch,
+            'awaitingInspection' => $user->shop?->usesTool(CompanyTool::Quality) && $user->hasAccessTo(ShopScreen::Quality)
+                ? (Inspections::awaiting((int) $this->product->shop_id, [$this->product->id])[$this->product->id] ?? 0) : 0,
+            'bins' => $user->shop?->usesTool(CompanyTool::Warehouse) && $user->hasAccessTo(ShopScreen::Warehouse) ? Bins::bins($this->product, null) : null,
             'variantPrices' => $variants->isNotEmpty() ? Product::sellingPricesFor($variants) : [],
             'batches' => $this->tab === 'batches' && $user->hasAccessTo('stock-ins')
                 ? StockIn::query()->costed()->where('product_id', $this->product->id)->with(['vendor', 'branch'])->latest('stock_date')->latest('id')->limit(50)->get()
@@ -163,6 +170,26 @@ new #[Layout('layouts.app')] class extends Component
                 <x-ui.stat label="Sold, last 30 days" :value="$product->unit->amount($soldLast30)" />
             @endif
         </x-ui.stat-row>
+
+        @if ($awaitingInspection > 0)
+            <x-ui.alert variant="warning" class="mb-6" data-awaiting-inspection>
+                {{ $product->unit->amount($awaitingInspection) }} more has arrived and is awaiting inspection: it isn't in stock until it passes.
+                <a href="{{ route('quality.index') }}" wire:navigate class="font-semibold underline">Inspect it</a>
+            </x-ui.alert>
+        @endif
+
+        @if ($bins !== null && $bins->isNotEmpty())
+            <x-ui.card title="In bins" description="The rest is under No bin" class="mb-6" data-product-bins>
+                <ul class="divide-y divide-line text-sm">
+                    @foreach ($bins as $bin)
+                        <li class="flex justify-between gap-3 py-2" wire:key="product-bin-{{ $bin->id }}">
+                            <a href="{{ route('warehouse.bin', $bin->location) }}" wire:navigate class="text-link hover:underline">{{ $bin->location->code }}{{ $perBranch ? ' · '.$bin->location->branch?->name : '' }}</a>
+                            <span class="tabular-nums text-ink">{{ $product->unit->amount($bin->quantity) }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            </x-ui.card>
+        @endif
 
         @if ($branchStock !== null)
             <x-ui.card title="Stock by branch" class="mb-6" data-branch-stock>

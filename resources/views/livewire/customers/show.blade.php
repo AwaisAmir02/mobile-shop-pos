@@ -238,6 +238,9 @@ new #[Layout('layouts.app')] #[Title('Customer Profile')] class extends Componen
 @if (auth()->user()->shop?->isServiceTrade())
     <livewire:customers.service-panel :customer-id="$customer->id" />
 @endif
+@if (auth()->user()->shop && \App\Actions\ClientAccess::offered(auth()->user()->shop))
+    <livewire:customers.client-access :customer-id="$customer->id" />
+@endif
 @if (auth()->user()->shop?->usesTool(\App\Enums\CourierTool::Parcels))
     <livewire:customers.courier-terms :customer-id="$customer->id" />
     @if (auth()->user()->shop->usesTool(\App\Enums\CourierTool::ShipperPortal) || auth()->user()->shop->usesTool(\App\Enums\CourierTool::ShipperApi))<livewire:customers.shipper-access :customer-id="$customer->id" />@endif

@@ -24,6 +24,7 @@ return [
                 ['label' => 'Cost price', 'text' => 'Agla bikne wala batch aap ko kitne ka para.', 'needs' => 'sales-view-cost-price'],
                 ['label' => 'Sold, last 30 days', 'text' => 'Pichhle 30 din mein kitne bike.', 'needs' => 'sales'],
                 ['label' => 'Details', 'text' => 'Category, brand, unit, barcode waghera, jaise product mein likhe hain.'],
+                ['label' => 'In bins', 'text' => 'Warehouse management ke saath, yeh kin bins mein hai aur har ek mein kitna; baqi No bin mein.', 'needs' => 'warehouse'],
             ],
         ],
         [

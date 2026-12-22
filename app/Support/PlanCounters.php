@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models;
 use App\Services\Billing\Entitlements;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -14,6 +15,9 @@ use Illuminate\Support\Facades\Schema;
  * editor gives it no number. A feature paired with a LimitKey is counted by
  * Entitlements::usage instead and isn't listed.
  *
+ * A row with 'bytes' counts storage, not records: that column added up, in
+ * whole GB (a part of one shows as one; the limit itself is kept to the byte).
+ *
  * The limit is enforced when one of these records is created
  * (PlanLimitGuard), so every screen, action, import and API path is covered
  * without a check of its own.
@@ -21,7 +25,7 @@ use Illuminate\Support\Facades\Schema;
 final class PlanCounters
 {
     /**
-     * @return array<string, array{model: class-string<\Illuminate\Database\Eloquent\Model>, monthly: bool, unit: string, units: string}>
+     * @return array<string, array{model: class-string<\Illuminate\Database\Eloquent\Model>, monthly: bool, unit: string, units: string, bytes?: string}>
      */
     public static function all(): array
     {
@@ -60,6 +64,8 @@ final class PlanCounters
             'tool:schemes' => $held(Models\Scheme::class, 'scheme'),
             'tool:manufacturing' => $m(Models\WorkOrder::class, 'work order'),
             'tool:quotations' => $m(Models\Quotation::class, 'quotation'),
+            'tool:proposals' => $m(Models\Proposal::class, 'proposal'),
+            'tool:deliverables' => $held(Models\DeliverableVersion::class, 'GB of project files', 'GB of project files') + ['bytes' => 'file_size'],
             'tool:projects' => $m(Models\Project::class, 'project'),
             'tool:retainers' => $held(Models\Retainer::class, 'retainer'),
             'tool:imports' => $m(Models\ImportShipment::class, 'import shipment'),
@@ -92,7 +98,7 @@ final class PlanCounters
         ];
     }
 
-    /** @return array{model: class-string<\Illuminate\Database\Eloquent\Model>, monthly: bool, unit: string, units: string}|null */
+    /** @return array{model: class-string<\Illuminate\Database\Eloquent\Model>, monthly: bool, unit: string, units: string, bytes?: string}|null */
     public static function for(string $key): ?array
     {
         static $all = null;
@@ -106,7 +112,34 @@ final class PlanCounters
     {
         $counter = self::for($key) ?? throw new \InvalidArgumentException("Plan row {$key} isn't counted.");
 
-        return self::query($counter['model'], $shopId, $counter['monthly'])->count();
+        return isset($counter['bytes'])
+            ? (int) ceil(self::bytes($shopId, $key) / self::GB)
+            : self::query($counter['model'], $shopId, $counter['monthly'])->count();
+    }
+
+    public const GB = 1024 ** 3;
+
+    /** What a storage row's files take, in bytes. */
+    public static function bytes(int $shopId, string $key): int
+    {
+        $counter = self::for($key);
+
+        return (int) self::query($counter['model'], $shopId, $counter['monthly'])->sum($counter['bytes']);
+    }
+
+    /** Whether making $record would take the shop past $limit on row $key. */
+    public static function wouldExceed(Model $record, int $shopId, string $key, int $limit): bool
+    {
+        $column = self::for($key)['bytes'] ?? null;
+
+        if ($column === null) {
+            return self::usage($shopId, $key) + 1 > $limit;
+        }
+
+        // A record that stores nothing (a link) always fits.
+        $adding = (int) $record->getAttribute($column);
+
+        return $adding > 0 && self::bytes($shopId, $key) + $adding > $limit * self::GB;
     }
 
     /** @param  class-string<\Illuminate\Database\Eloquent\Model>  $model */

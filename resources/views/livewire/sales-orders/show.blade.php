@@ -1,13 +1,18 @@
 <?php
 
+use App\Actions\Bins;
 use App\Actions\LoadSheets;
 use App\Actions\SalesOrders;
+use App\Enums\CompanyTool;
+use App\Enums\ShopScreen;
 use App\Enums\WholesaleTool;
 use App\Livewire\Concerns\ChoosesPaymentSource;
 use App\Livewire\Concerns\Toasts;
 use App\Models\SalesOrder;
+use App\Models\WorkOrder;
 use App\Services\DeliveryChallanPdfService;
 use App\Support\BranchContext;
+use App\Support\Quantity;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -83,6 +88,15 @@ new #[Layout('layouts.app')] #[Title('Order')] class extends Component
         $this->order->load(['lines', 'customer', 'booker', 'deliveryRoute', 'loadSheet', 'sale']);
 
         return [
+            // Work orders a factory is making for it.
+            'pickList' => $this->order->isOpen() && Auth::user()->shop?->usesTool(CompanyTool::Warehouse) ? Bins::pickList(
+                (int) $this->order->shop_id,
+                (int) ($this->order->branch_id ?? BranchContext::current()->recordingBranchIdFor((int) $this->order->shop_id)),
+                $this->order->lines->groupBy('product_id')->map(fn ($lines) => Quantity::sum($lines->pluck('quantity')->all()))->all(),
+            ) : [],
+            'workOrders' => Auth::user()->shop?->usesTool(CompanyTool::ProductionPlanning) && Auth::user()->hasAccessTo(ShopScreen::Production)
+                ? WorkOrder::query()->with('product')->where('sales_order_id', $this->order->id)->orderBy('number')->get()
+                : collect(),
             'owed' => $this->order->customer ? \App\Support\CustomerDuesStatement::for($this->order->customer)->total() : 0.0,
         ];
     }
@@ -127,6 +141,9 @@ new #[Layout('layouts.app')] #[Title('Order')] class extends Component
                 @if ($order->sale)
                     <div class="flex justify-between gap-3"><dt class="text-ink-faint">Sale</dt><dd><a href="{{ route('sales.show', $order->sale) }}" wire:navigate class="text-link hover:underline">{{ $order->sale->invoiceNumber() }}</a></dd></div>
                 @endif
+                @if ($workOrders->isNotEmpty())
+                    <div class="flex justify-between gap-3" data-work-orders><dt class="text-ink-faint">Being made</dt><dd class="text-right text-ink">@foreach ($workOrders as $workOrder)<a href="{{ route('work-orders.show', $workOrder) }}" wire:navigate class="block text-link hover:underline">{{ $workOrder->reference() }}, {{ $workOrder->product?->name }} ({{ strtolower($workOrder->status->label()) }})</a>@endforeach</dd></div>
+                @endif
                 <div class="flex justify-between gap-3"><dt class="text-ink-faint">Customer owes now</dt><dd class="tabular-nums text-ink">Rs {{ number_format($owed, 2) }}</dd></div>
                 @if ($order->cancel_reason)
                     <div class="flex justify-between gap-3"><dt class="text-ink-faint">Cancelled</dt><dd class="text-ink">{{ $order->cancel_reason }}</dd></div>
@@ -142,6 +159,10 @@ new #[Layout('layouts.app')] #[Title('Order')] class extends Component
             @endif
         </x-ui.card>
     </div>
+
+    @if ($pickList !== [])
+        <div class="mt-6">@include('livewire.warehouse.partials.pick-list')</div>
+    @endif
 
     <x-ui.modal name="deliver-order" max-width="lg">
         <form wire:submit="deliver" class="p-6">

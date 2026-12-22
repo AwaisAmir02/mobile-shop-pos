@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\CancelGrn;
+use App\Actions\Inspections;
 use App\Livewire\Concerns\GuardsExportSize;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Grn;
@@ -44,8 +45,11 @@ new #[Layout('layouts.app')] #[Title('Goods Receipts')] class extends Component
     {
         $report = $this->report();
 
+        $grns = $report->query()->latest('received_on')->latest('id')->paginate(15);
+
         return [
-            'grns' => $report->query()->latest('received_on')->latest('id')->paginate(15),
+            'grns' => $grns,
+            'awaiting' => Inspections::awaitingLines($grns->getCollection()->flatMap(fn (Grn $grn) => $grn->lines->modelKeys())),
             'cards' => $report->summaryCards(),
         ];
     }
@@ -121,7 +125,7 @@ new #[Layout('layouts.app')] #[Title('Goods Receipts')] class extends Component
                     <x-ui.table-cell label="PO"><a href="{{ route('purchase-orders.show', $grn->purchase_order_id) }}" wire:navigate class="font-semibold text-link hover:underline">{{ $grn->order?->number() ?? '—' }}</a></x-ui.table-cell>
                     <x-ui.table-cell label="Vendor">{{ $grn->order?->vendor?->name ?? '—' }}</x-ui.table-cell>
                     <x-ui.table-cell label="Products" class="!whitespace-normal">
-                        <span class="block max-w-md">{{ $grn->lines->map(fn ($line) => $line->product_name.' × '.$line->unit->amount($line->quantity))->implode(', ') }}</span>
+                        <span class="block max-w-md">{{ $grn->lines->map(fn ($line) => $line->product_name.' × '.$line->unit->amount($line->quantity).(in_array($line->id, $awaiting, true) ? ' (awaiting inspection)' : ''))->implode(', ') }}</span>
                     </x-ui.table-cell>
                     <x-ui.table-cell actions align="right">
                         @if ($grn->isCancelled())

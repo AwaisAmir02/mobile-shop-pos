@@ -44,7 +44,7 @@ Route::middleware('throttle:site')->group(function () {
     Route::get('robots.txt', fn () => response(implode("
 ", [
         'User-agent: *',
-        ...array_map(fn ($path) => 'Disallow: '.$path, ['/admin', '/api/', '/webhooks/', '/auth/', '/signup/complete', '/billing', '/support', '/ship/', '/k/', '/o/', '/r/']),
+        ...array_map(fn ($path) => 'Disallow: '.$path, ['/admin', '/api/', '/webhooks/', '/auth/', '/signup/complete', '/billing', '/support', '/ship/', '/k/', '/o/', '/r/', '/p/', '/client/']),
         '',
         'Sitemap: '.route('site.sitemap'),
     ])."
@@ -86,11 +86,31 @@ Route::prefix('ship/{portal}')->where(['portal' => '[a-z0-9-]{1,40}'])->name('sh
         Route::post('account/keys/{token}/off', 'revokeToken')->whereNumber('token')->name('token.revoke');
     });
 });
+// An agency's clients sign in at its own address with their own logins (guard client).
+Route::prefix('client/{portal}')->where(['portal' => '[a-z0-9-]{1,40}'])->name('client.')->controller(\App\Http\Controllers\Client\ClientPortalController::class)->group(function () {
+    Route::get('/', 'showLogin')->middleware('client.portal:guest')->name('login');
+    Route::post('/', 'login')->middleware(['throttle:20,1', 'client.portal:guest'])->name('sign-in');
+    Route::middleware(['throttle:120,1', 'client.portal'])->group(function () {
+        Route::post('sign-out', 'logout')->name('logout');
+        Route::get('projects', 'projects')->name('projects');
+        Route::get('projects/{project}', 'project')->whereNumber('project')->name('project');
+        Route::post('projects/{project}/milestones/{milestone}/approve', 'approveMilestone')->whereNumber(['project', 'milestone'])->middleware('throttle:20,1')->name('milestone.approve');
+        Route::post('deliverables/{deliverable}', 'answer')->whereNumber('deliverable')->middleware('throttle:20,1')->name('answer');
+        Route::get('files/{version}', 'file')->whereNumber('version')->name('file');
+        Route::get('invoices', 'invoices')->name('invoices');
+        Route::get('invoices/{sale}', 'invoice')->whereNumber('sale')->name('invoice');
+        Route::get('account', 'account')->name('account');
+        Route::post('account/password', 'changePassword')->middleware('throttle:10,1')->name('password');
+    });
+});
 // O7: one order's JazzCash link; O8: a delivered parcel's feedback page. Token-only, like /k/.
 Route::get('o/{token}', [\App\Http\Controllers\OrderPaymentController::class, 'show'])->middleware('throttle:60,1')->name('order-payment.show');
 Route::post('o/{token}/pay', [\App\Http\Controllers\OrderPaymentController::class, 'pay'])->middleware('throttle:10,1')->name('order-payment.pay');
 Route::get('r/{token}', [\App\Http\Controllers\ParcelReviewController::class, 'show'])->middleware('throttle:60,1')->name('parcel-review.show');
 Route::post('r/{token}', [\App\Http\Controllers\ParcelReviewController::class, 'store'])->middleware('throttle:10,1')->name('parcel-review.store');
+// A proposal its client accepts by typing their name (App\Actions\Proposals).
+Route::get('p/{token}', [\App\Http\Controllers\ProposalController::class, 'show'])->middleware('throttle:60,1')->name('proposal.show');
+Route::post('p/{token}', [\App\Http\Controllers\ProposalController::class, 'accept'])->middleware('throttle:10,1')->name('proposal.accept');
 Route::post('webhooks/payments/jazzcash', [\App\Http\Controllers\CustomerLedgerController::class, 'jazzcashReturn'])->middleware('throttle:60,1')->name('payments.jazzcash.return');
 
 Route::view('signup', 'site.signup')->middleware(['guest', 'throttle:30,1'])->name('site.signup');
@@ -237,7 +257,8 @@ Route::middleware(['auth'])->group(function () {
 
         // Services group: shop.tool 404s unless the shop's trade uses that tool (App\Enums\ServiceTradeTool).
         Volt::route('service-menu', 'service-menu.index')->name('service-menu.index')->middleware(['shop.access:products', 'shop.tool:service_menu']);
-        Volt::route('staff', 'staff.index')->name('staff.index')->middleware(['shop.access:users', 'shop.tool:commission']);
+        // An agency lists its staff here too, for its projects, with or without the payroll plan.
+        Volt::route('staff', 'staff.index')->name('staff.index')->middleware(['shop.access:users', 'shop.tool:commission,projects']);
         Volt::route('staff-earnings', 'staff-earnings.index')->name('staff-earnings.index')->middleware(['shop.access:users', 'shop.tool:commission']);
         Volt::route('staff-attendance', 'staff-attendance.index')->name('staff-attendance.index')->middleware(['shop.access:users', 'shop.tool:attendance']);
         Volt::route('appointments', 'appointments.index')->name('appointments.index')->middleware(['shop.access:sales', 'shop.tool:appointments']);
@@ -301,6 +322,36 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('production', 'production.index')->name('production.index')->middleware(['shop.access:production', 'shop.tool:production,manufacturing']);
         // Company group P2: a factory's work orders (in-house or job work).
         Volt::route('work-orders', 'work-orders.index')->name('work-orders.index')->middleware(['shop.access:production', 'shop.tool:manufacturing']);
+        // Parts planned down every level, a plan row of its own.
+        Volt::route('work-orders/plan', 'work-orders.plan')->name('work-orders.plan')->middleware(['shop.access:production', 'shop.tool:manufacturing', 'shop.tool:production_planning']);
+        // Bins, stock counts and branch restock levels.
+        Route::prefix('warehouse')->name('warehouse.')->middleware(['shop.access:warehouse', 'shop.tool:warehouse'])->group(function () {
+            Volt::route('/', 'warehouse.index')->name('index');
+            Volt::route('bins/{location}', 'warehouse.bin')->name('bin')->whereNumber('location');
+            Volt::route('counts', 'warehouse.counts')->name('counts');
+            Volt::route('counts/{count}', 'warehouse.count')->name('count')->whereNumber('count');
+            Volt::route('levels', 'warehouse.levels')->name('levels');
+        });
+        // Inspections, inspection plans and the quality problem log.
+        Route::prefix('quality')->name('quality.')->middleware(['shop.access:quality', 'shop.tool:quality'])->group(function () {
+            Volt::route('/', 'quality.index')->name('index');
+            Volt::route('inspections/{inspection}', 'quality.inspection')->name('inspection')->whereNumber('inspection');
+            Volt::route('plans', 'quality.plans')->name('plans');
+            Volt::route('problems', 'quality.issues')->name('issues');
+            Volt::route('defect-rates', 'quality.rates')->name('rates');
+        });
+        // Work centres, routings and load against capacity, on top of the production schedule.
+        Route::prefix('capacity')->name('capacity.')->middleware(['shop.access:production', 'shop.tool:manufacturing', 'shop.tool:production_planning', 'shop.tool:capacity'])->group(function () {
+            Volt::route('/', 'capacity.index')->name('index');
+            Volt::route('routings', 'capacity.routings')->name('routings');
+        });
+        // The machine register, shared by capacity and maintenance: either opens it (the screen checks capacity's own needs).
+        Volt::route('work-centres', 'work-centres.index')->name('work-centres.index')->middleware(['shop.access:production', 'shop.tool:manufacturing', 'shop.tool:capacity,maintenance']);
+        Route::prefix('maintenance')->name('maintenance.')->middleware(['shop.access:production', 'shop.tool:manufacturing', 'shop.tool:maintenance'])->group(function () {
+            Volt::route('/', 'maintenance.index')->name('index');
+            Volt::route('jobs', 'maintenance.jobs')->name('jobs');
+            Volt::route('jobs/{job}', 'maintenance.job')->name('job')->whereNumber('job');
+        });
         Volt::route('work-orders/{workOrder}', 'work-orders.show')->name('work-orders.show')->whereNumber('workOrder')->middleware(['shop.access:production', 'shop.tool:manufacturing']);
         Volt::route('cake-orders', 'cake-orders.index')->name('cake-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:cake_orders']);
         Volt::route('food-reports', 'food-reports.index')->name('food-reports.index')->middleware(['shop.access:reports', 'shop.tool:food_orders']);
@@ -372,10 +423,20 @@ Route::middleware(['auth'])->group(function () {
         Route::get('quotations/{quotation}/pdf', fn (\App\Models\Quotation $quotation, \App\Services\QuotationPdfService $pdf) => $pdf->download($quotation))
             ->name('quotations.pdf')->whereNumber('quotation')->middleware(['shop.access:sales', 'shop.tool:quotations']);
         // Company group P1, agencies: projects billed by milestone, retainers that bill themselves.
-        Volt::route('projects', 'projects.index')->name('projects.index')->middleware(['shop.access:sales', 'shop.tool:projects']);
-        Volt::route('projects/{project}', 'projects.show')->name('projects.show')->whereNumber('project')->middleware(['shop.access:sales', 'shop.tool:projects']);
+        Volt::route('proposals', 'proposals.index')->name('proposals.index')->middleware(['shop.access:sales', 'shop.tool:proposals']);
+        // Projects access shows the work; the amounts and billing on them need Sales (App\Support\ProjectScope).
+        Volt::route('projects', 'projects.index')->name('projects.index')->middleware(['shop.access:projects,sales', 'shop.tool:projects']);
+        Volt::route('projects/{project}', 'projects.show')->name('projects.show')->whereNumber('project')->middleware(['shop.access:projects,sales', 'shop.tool:projects']);
+        // A file handed over on a project.
+        Route::get('project-files/{version}', function (\App\Models\DeliverableVersion $version) {
+            abort_unless(\App\Support\ProjectScope::allows(auth()->user(), $version->load('deliverable')->deliverable->project_id), 404);
+
+            return $version->download();
+        })->name('projects.file')->whereNumber('version')->middleware(['shop.access:projects,sales', 'shop.tool:projects', 'shop.tool:deliverables']);
+        // The task board, a plan row of its own on top of projects.
+        Volt::route('tasks', 'tasks.index')->name('tasks.index')->middleware(['shop.access:projects,sales', 'shop.tool:projects', 'shop.tool:project_tasks']);
         // Company group P2: hours on projects; anyone who can see projects logs their own.
-        Volt::route('timesheets', 'timesheets.index')->name('timesheets.index')->middleware(['shop.access:sales', 'shop.tool:projects']);
+        Volt::route('timesheets', 'timesheets.index')->name('timesheets.index')->middleware(['shop.access:projects,sales', 'shop.tool:projects']);
         Volt::route('retainers', 'retainers.index')->name('retainers.index')->middleware(['shop.access:sales', 'shop.tool:retainers']);
 
         Volt::route('balance-loads', 'balance-loads.create')->name('balance-loads.index')->middleware('shop.access:balance-loads');
@@ -457,7 +518,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('reports/appointments', 'reports.appointments')->name('reports.appointments')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:appointments']);
         Volt::route('reports/job-cards', 'reports.job-cards')->name('reports.job-cards')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('reports/production', 'reports.production')->name('reports.production')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:production,manufacturing']);
-        Volt::route('reports/project-profit', 'reports.project-profit')->name('reports.project-profit')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:projects']);
+        Volt::route('reports/project-profit', 'reports.project-profit')->name('reports.project-profit')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.access:payroll', 'shop.tool:projects']);
         Volt::route('reports/manufacturing', 'reports.manufacturing')->name('reports.manufacturing')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:manufacturing']);
         Volt::route('reports/network', 'reports.courier-network')->name('reports.courier-network')->middleware(['shop.access:reports', 'shop.access:parcels', 'shop.tool:parcel_hubs', 'courier.office']);
         Volt::route('reports/parcels', 'reports.courier')->name('reports.courier')->middleware(['shop.access:reports', 'shop.access:parcels', 'shop.tool:parcels']);

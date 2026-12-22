@@ -22,6 +22,18 @@ return [
                     'label' => 'Show',
                     'text' => 'Open orders plan ya kaam mein hain; baqi mukammal ya cancel ho chuke.',
                 ],
+                [
+                    'label' => 'Plan Production',
+                    'text' => 'Ek miqdaar banane mein lagne wala har hissa aur material, har level tak, nikalta hai aur orders plan karta hai. Tab dikhta hai jab aap ke plan mein parts planning aur schedule ho.',
+                ],
+                [
+                    'label' => 'Calendar',
+                    'text' => 'Mahine ke open orders un dinon par jin par plan hain, ya jis din due hain. Surkh wale late hain. Tareekhein aap rakhte hain; khud ba khud kuch schedule nahin hota.',
+                ],
+                [
+                    'label' => 'Materials',
+                    'text' => 'Ready tab jab order ko jo kuch abhi chahiye woh stock mein ho. Stock pehle sab se zaroori aur jaldi wale orders ke liye ginta hai, is liye ek hi material wale do orders dono ready nahin dikhte.',
+                ],
             ],
         ],
     ],

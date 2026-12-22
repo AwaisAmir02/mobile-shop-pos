@@ -24,6 +24,10 @@ class UpdateExpense
                 throw ValidationException::withMessages(['editAmount' => 'This is a salary from Payroll. Cancel the payslip there instead.']);
             }
 
+            if ($expense->maintenance_job_id !== null) {
+                throw ValidationException::withMessages(['editAmount' => 'These are spare parts used on a machine. Undo them on the maintenance job instead.']);
+            }
+
             if ($expense->cod_deposit_id !== null) {
                 throw ValidationException::withMessages(['editAmount' => 'These are a partner courier\'s charges. Cancel the deposit under COD Cash and enter it again.']);
             }

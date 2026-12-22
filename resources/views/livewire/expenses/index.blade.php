@@ -19,7 +19,7 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
 
     public string $description = '';
 
-    // Company group P2: an agency tags an expense to a project, for its profit.
+    // Company group P2: an agency tags an expense to a project, for its profit; or to a retainer ("r" and its id).
     public string $projectId = '';
     public string $amount = '';
     public string $expenseDate = '';
@@ -62,7 +62,12 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
         return [
             'expenses' => $this->filteredQuery()->latest('expense_date')->latest('id')->paginate(10),
             'totalExpenses' => $this->filteredQuery()->where('status', '!=', 'cancelled')->sum('amount'),
-            'projects' => $this->tagsProjects() ? \App\Models\Project::query()->where('status', \App\Enums\ProjectStatus::Active)->orderByDesc('number')->get(['id', 'number', 'name']) : collect(),
+            'projects' => $this->tagsProjects()
+                ? \App\Support\ProjectScope::apply(\App\Models\Project::query(), Auth::user())->where('status', \App\Enums\ProjectStatus::Active)->orderByDesc('number')->get(['id', 'number', 'name'])
+                : collect(),
+            'retainers' => $this->tagsProjects() && \App\Support\ProjectScope::seesRetainers(Auth::user())
+                ? \App\Models\Retainer::query()->where('status', \App\Enums\RetainerStatus::Active)->orderBy('name')->get(['id', 'name'])
+                : collect(),
         ];
     }
 
@@ -80,6 +85,7 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
         ]);
 
         [$paymentMethod, $shopAccountId] = $this->paidFromParts();
+        $onRetainer = str_starts_with($this->projectId, 'r');
 
         Expense::create([
             'payment_method' => $paymentMethod,
@@ -88,7 +94,8 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
             'description' => $this->description,
             'amount' => $this->amount,
             'expense_date' => $this->expenseDate,
-            'project_id' => $this->tagsProjects() && $this->projectId !== '' ? \App\Models\Project::query()->findOrFail((int) $this->projectId)->id : null,
+            'retainer_id' => $this->tagsProjects() && $onRetainer && \App\Support\ProjectScope::seesRetainers(Auth::user()) ? \App\Models\Retainer::query()->findOrFail((int) substr($this->projectId, 1))->id : null,
+            'project_id' => $this->tagsProjects() && $this->projectId !== '' && ! $onRetainer ? \App\Support\ProjectScope::apply(\App\Models\Project::query(), Auth::user())->findOrFail((int) $this->projectId)->id : null,
         ]);
 
         $this->toastSuccess('Expense logged.');
@@ -188,13 +195,14 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
 
             <x-ledger.paid-from :value="$paidFrom" class="sm:w-48" />
 
-            @if ($projects->isNotEmpty())
-                <x-ui.field label="Project" name="projectId" for="projectId" class="sm:w-56" help="Optional: counts against its profit">
+            @if ($projects->isNotEmpty() || $retainers->isNotEmpty())
+                <x-ui.field :label="$retainers->isEmpty() ? 'Project' : 'Project or retainer'" name="projectId" for="projectId" class="sm:w-56" help="Optional: counts against its profit">
                     <select wire:model="projectId" id="projectId" class="block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link" data-expense-project>
                         <option value="">None</option>
                         @foreach ($projects as $project)
                             <option value="{{ $project->id }}">{{ $project->reference() }} · {{ $project->name }}</option>
                         @endforeach
+                        @include('livewire.retainers.partials.options')
                     </select>
                 </x-ui.field>
             @endif
@@ -251,6 +259,8 @@ new #[Layout('layouts.app')] #[Title('Expenses')] class extends Component
                             <span class="text-xs text-ink-faint">From Payroll</span>
                         @elseif ($expense->cod_deposit_id !== null)
                             <span class="text-xs text-ink-faint">From COD Cash</span>
+                        @elseif ($expense->maintenance_job_id !== null)
+                            <span class="text-xs text-ink-faint">From Maintenance</span>
                         @elseif ($expense->franchise_id !== null)
                             <span class="text-xs text-ink-faint">From Franchises</span>
                         @elseif (! $expense->isCancelled() && auth()->user()->hasAccessTo('expenses-edit-cancel'))

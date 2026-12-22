@@ -22,6 +22,10 @@ return [
                     'label' => 'Suggested',
                     'text' => 'Itna ke orders poore hon aur stock reorder level ka dugna ho jaye, pichli khareed ki qeemat par. Jo cheez aap recipe se khud banate hain woh kabhi list mein nahi aati.',
                 ],
+                [
+                    'label' => 'Top up to',
+                    'text' => 'Warehouse management ke saath, suggestion stock ko kahan tak bharti hai, reorder level ke dugne ki jagah.',
+                ],
             ],
         ],
         [

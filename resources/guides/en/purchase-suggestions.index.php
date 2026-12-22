@@ -22,6 +22,10 @@ return [
                     'label' => 'Suggested',
                     'text' => 'Enough to cover those orders and bring stock back to twice the reorder level, at the last price you paid. Products you make yourself from a recipe are never listed.',
                 ],
+                [
+                    'label' => 'Top up to',
+                    'text' => 'With warehouse management, what a suggestion fills the stock up to, instead of twice the reorder level.',
+                ],
             ],
         ],
         [

@@ -32,6 +32,12 @@ use Illuminate\Validation\ValidationException;
  *   materials plus the conversion cost (in-house) or the job worker's charge,
  *   which is owed to them on the batch like any purchase.
  *
+ * An order keeps the bill of materials it was planned with (recipe), so a
+ * change on Production doesn't change orders already on the floor; until
+ * anything is issued it can take the new one (useCurrentRecipe). Orders from
+ * before that was kept use the product's own. A part planned for a bigger
+ * order (ProductionPlans) names it (parent_id); it is an order like any other.
+ *
  * Unused materials go back to stock while the order is open; cancelling a
  * completion puts its materials back into work in progress; cancelling the
  * order (with no completions standing) puts every held material back.
@@ -41,7 +47,8 @@ use Illuminate\Validation\ValidationException;
  */
 class WorkOrders
 {
-    public static function create(int $shopId, int $productId, mixed $quantity, ?string $dueOn, ?int $jobWorkerId, ?string $note, ?int $userId): WorkOrder
+    /** @param  array{planned_start?: mixed, planned_finish?: mixed, priority?: mixed, sales_order_id?: mixed}  $schedule  WorkOrderSchedule::fields() */
+    public static function create(int $shopId, int $productId, mixed $quantity, ?string $dueOn, ?int $jobWorkerId, ?string $note, ?int $userId, array $schedule = [], ?int $parentId = null): WorkOrder
     {
         $product = Product::withoutGlobalScopes()->where('shop_id', $shopId)->find($productId)
             ?? throw ValidationException::withMessages(['productId' => 'Choose what to make.']);
@@ -52,7 +59,9 @@ class WorkOrders
             throw ValidationException::withMessages(['quantity' => 'Enter how many to make.']);
         }
 
-        if (Recipes::needsForProduct($product, 1) === []) {
+        $recipe = Recipes::perUnit($product);
+
+        if ($recipe === []) {
             throw ValidationException::withMessages(['productId' => $product->name.' has no recipe yet. Add what one takes on Production first.']);
         }
 
@@ -64,10 +73,14 @@ class WorkOrders
             throw ValidationException::withMessages(['jobWorkerId' => 'Choose the job worker from your vendors.']);
         }
 
-        return DB::transaction(function () use ($shopId, $product, $quantity, $dueOn, $jobWorkerId, $note, $userId) {
+        $schedule = WorkOrderSchedule::fields($shopId, $schedule);
+
+        return DB::transaction(function () use ($shopId, $product, $quantity, $dueOn, $jobWorkerId, $note, $userId, $recipe, $schedule, $parentId) {
             $number = (int) WorkOrder::withoutGlobalScopes()->where('shop_id', $shopId)->lockForUpdate()->max('number') + 1;
 
-            return WorkOrder::create([
+            return WorkOrder::create($schedule + [
+                'recipe' => $recipe,
+                'parent_id' => $parentId,
                 'shop_id' => $shopId,
                 'number' => $number,
                 'product_id' => $product->id,
@@ -78,6 +91,39 @@ class WorkOrders
                 'note' => filled($note) ? mb_substr(trim((string) $note), 0, 500) : null,
                 'user_id' => $userId,
             ]);
+        });
+    }
+
+    /** @return array<int, int|float> what one unit of the order takes: the bill it was planned with */
+    public static function perUnit(WorkOrder $order): array
+    {
+        return $order->recipe ?? ($order->product !== null ? Recipes::perUnit($order->product) : []);
+    }
+
+    /** Whether the product's bill of materials has changed since the order was planned. */
+    public static function recipeChanged(WorkOrder $order): bool
+    {
+        if ($order->recipe === null || $order->product === null) {
+            return false;
+        }
+
+        $now = Recipes::perUnit($order->product);
+
+        return $now !== [] && (count($now) !== count($order->recipe) || collect($now)->contains(fn ($quantity, $id) => Quantity::compare($quantity, $order->recipe[$id] ?? 0) !== 0));
+    }
+
+    /** Takes the product's bill of materials as it is now, before anything is issued. */
+    public static function useCurrentRecipe(WorkOrder $order): void
+    {
+        DB::transaction(function () use ($order) {
+            $order = self::lockOpen($order);
+            $recipe = Recipes::perUnit($order->product);
+
+            if ($order->status !== WorkOrderStatus::Planned || $recipe === []) {
+                throw ValidationException::withMessages(['workOrder' => 'Materials are already issued, so this order keeps the bill it was planned with.']);
+            }
+
+            $order->update(['recipe' => $recipe]);
         });
     }
 
@@ -98,7 +144,7 @@ class WorkOrders
             }
 
             self::assertDate($issuedOn, 'issuedOn');
-            $needs = Recipes::needsForProduct($product, $units);
+            $needs = Recipes::times(self::perUnit($order), $units);
             ProductionRuns::assertMaterialsInStock($order->shop_id, $needs, 'issueUnits', self::pool($order));
 
             foreach ($needs as $materialId => $needed) {
@@ -217,7 +263,7 @@ class WorkOrders
                 'user_id' => $userId,
             ]);
 
-            $claimed = self::claim($order, $run, $final ? null : Recipes::needsForProduct($product, $made));
+            $claimed = self::claim($order, $run, $final ? null : Recipes::times(self::perUnit($order), $made));
             $materials = round($claimed->sum(fn (FoodIngredientUse $use) => $use->value()), 2);
             // Done by the job worker: their charge is the work; in-house it is the product's conversion cost.
             $conversion = $order->job_worker_id === null ? Quantity::money((float) $product->conversion_cost, $made) : 0.0;

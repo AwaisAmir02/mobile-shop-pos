@@ -26,6 +26,7 @@ return [
                 ['label' => 'Selling Price', 'text' => 'Register par yeh batch is qeemat par bikega. Purana stock pehle bikta hai, apni qeemat par.'],
                 ['label' => 'Expiry Date', 'text' => 'Aakhri din jab tak bech sakte hain. Product mein Shelf Life likhi ho to khud bhar jati hai.', 'feature' => 'expiry_tracking'],
                 ['label' => '×', 'text' => 'Receipt ki line par: save karne se pehle us line ko hata deta hai.'],
+                ['label' => 'Awaiting inspection', 'text' => 'Quality inspection ke saath, jis product ke arrival checks hain woh stock mein nahi jata: Quality par inspection ka intezar karta hai, aur pass hone ke baad Stock In History par payment hoti hai.', 'needs' => 'quality'],
             ],
         ],
         [

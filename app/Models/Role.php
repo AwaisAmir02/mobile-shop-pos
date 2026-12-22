@@ -16,6 +16,8 @@ class Role extends Model
         'name',
         'permissions',
         'own_classes_only',
+        // An agency's role that sees only the projects its users are on the team of (App\Support\ProjectScope).
+        'own_projects_only',
     ];
 
     protected function casts(): array
@@ -23,6 +25,7 @@ class Role extends Model
         return [
             'permissions' => 'array',
             'own_classes_only' => 'boolean',
+            'own_projects_only' => 'boolean',
         ];
     }
 

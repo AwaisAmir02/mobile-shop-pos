@@ -4,14 +4,20 @@ namespace App\Actions;
 
 use App\Enums\ProjectStatus;
 use App\Enums\SaleLineKind;
+use App\Enums\SalePaymentMethod;
 use App\Models\Customer;
+use App\Models\Employee;
 use App\Models\Project;
 use App\Models\ProjectMilestone;
 use App\Models\Expense;
 use App\Models\Sale;
 use App\Models\Timesheet;
+use App\Models\User;
 use App\Support\BatchExpiry;
 use App\Support\ForeignMoney;
+use App\Support\ProjectScope;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -31,8 +37,13 @@ class Projects
     /**
      * @param  list<array{title?: mixed, amount?: mixed, due_on?: mixed}>  $milestones
      */
-    public static function create(int $shopId, int $customerId, string $name, ?string $startsOn, ?string $dueOn, ?string $note, array $milestones, ?int $userId, ?string $currency = null, mixed $exchangeRate = null): Project
+    public static function create(
+        int $shopId, int $customerId, string $name, ?string $startsOn, ?string $dueOn, ?string $note, array $milestones, ?int $userId,
+        ?string $currency = null, mixed $exchangeRate = null, mixed $hourlyRate = null,
+    ): Project
     {
+        // Billed by the hour too, or only by the hour, with no milestones.
+        $hourly = ProjectHours::rate($hourlyRate);
         // Company group P2: a project billed in a foreign currency; its milestones are in it.
         $foreign = ForeignMoney::currency($currency);
         $rate = $foreign !== null ? ForeignMoney::rate($exchangeRate) : null;
@@ -49,9 +60,9 @@ class Projects
             throw ValidationException::withMessages(['dueOn' => 'It can\'t be due before it starts.']);
         }
 
-        $rows = self::milestoneRows($milestones);
+        $rows = self::milestoneRows($milestones, allowNone: $hourly !== null);
 
-        return DB::transaction(function () use ($shopId, $customer, $name, $startsOn, $dueOn, $note, $rows, $userId, $foreign, $rate) {
+        return DB::transaction(function () use ($shopId, $customer, $name, $startsOn, $dueOn, $note, $rows, $userId, $foreign, $rate, $hourly) {
             $number = (int) Project::withoutGlobalScopes()->where('shop_id', $shopId)->lockForUpdate()->max('number') + 1;
 
             $project = Project::create([
@@ -66,10 +77,19 @@ class Projects
                 'user_id' => $userId,
                 'currency' => $foreign,
                 'exchange_rate' => $rate,
+                'hourly_rate' => $hourly,
             ]);
 
             foreach ($rows as $position => $row) {
+                unset($row['id']);
                 $project->milestones()->create($row + ['shop_id' => $shopId, 'position' => $position]);
+            }
+
+            // Someone who sees only their own projects is on the team of the one they start, or it would vanish on them.
+            $creator = $userId !== null ? User::query()->where('shop_id', $shopId)->find($userId) : null;
+
+            if (ProjectScope::limited($creator)) {
+                self::setTeam($project, Employee::withoutGlobalScopes()->where('shop_id', $shopId)->where('user_id', $creator->id)->pluck('id')->all());
             }
 
             return $project->fresh('milestones');
@@ -77,10 +97,28 @@ class Projects
     }
 
     /**
-     * Replaces the milestones not billed yet; billed ones stay as they are,
-     * ahead of the new ones.
+     * Who works on it: exactly these staff records from now on.
      *
-     * @param  list<array{title?: mixed, amount?: mixed, due_on?: mixed}>  $milestones
+     * @param  list<mixed>  $employeeIds
+     */
+    public static function setTeam(Project $project, array $employeeIds): void
+    {
+        $ids = array_values(array_unique(array_map('intval', $employeeIds)));
+
+        if (Employee::withoutGlobalScopes()->where('shop_id', $project->shop_id)->whereIn('id', $ids)->count() !== count($ids)) {
+            throw ValidationException::withMessages(['team' => 'Choose people from your staff.']);
+        }
+
+        $project->members()->syncWithPivotValues($ids, ['shop_id' => $project->shop_id]);
+    }
+
+    /**
+     * Saves the milestones not billed yet: a row with an id changes that
+     * milestone in place (hours logged on it stay on it), a row without one
+     * is new, and one left out is removed (its hours stay on the project).
+     * Billed ones stay as they are, ahead of the rest.
+     *
+     * @param  list<array{id?: mixed, title?: mixed, amount?: mixed, due_on?: mixed}>  $milestones
      */
     public static function saveMilestones(Project $project, array $milestones): void
     {
@@ -88,11 +126,26 @@ class Projects
 
         DB::transaction(function () use ($project, $rows) {
             $project = self::lockActive($project);
-            $project->milestones()->whereNull('sale_id')->delete();
-            $after = (int) $project->milestones()->max('position') + 1;
+            $open = $project->milestones()->whereNull('sale_id')->lockForUpdate()->get()->keyBy('id');
+            $kept = array_values(array_filter(array_column($rows, 'id')));
+
+            if (array_diff($kept, $open->keys()->all()) !== [] || count($kept) !== count(array_unique($kept))) {
+                throw ValidationException::withMessages(['milestone' => 'A milestone here was billed or removed while you were changing it. Close this and open it again.']);
+            }
+
+            $project->milestones()->whereNull('sale_id')->whereNotIn('id', $kept)->delete();
+            $after = (int) $project->milestones()->whereNotNull('sale_id')->max('position') + 1;
 
             foreach (array_values($rows) as $i => $row) {
-                $project->milestones()->create($row + ['shop_id' => $project->shop_id, 'position' => $after + $i]);
+                $id = $row['id'];
+                unset($row['id']);
+                $row['position'] = $after + $i;
+
+                if ($id !== null) {
+                    $open[$id]->update($row);
+                } else {
+                    $project->milestones()->create($row + ['shop_id' => $project->shop_id]);
+                }
             }
         });
     }
@@ -110,6 +163,11 @@ class Projects
 
             if ($milestone->isBilled()) {
                 throw ValidationException::withMessages(['milestone' => 'This milestone has already been billed.']);
+            }
+
+            // A project that waits for its client bills only what they approved.
+            if (Deliverables::needsApproval($project) && ! Deliverables::isReady($milestone->load('deliverables'))) {
+                throw ValidationException::withMessages(['milestone' => 'This project is billed only once the client approves. '.$milestone->title.' isn\'t approved yet.']);
             }
 
             $rate = $project->currency !== null ? ForeignMoney::rate(blank($rate) ? $project->exchange_rate : $rate) : null;
@@ -160,25 +218,86 @@ class Projects
     }
 
     /**
+     * What it comes to and what of that is billed: its milestones, and the hours billed on it. In its currency.
+     *
+     * @return array{value: float, billed: float}
+     */
+    public static function value(Project $project): array
+    {
+        $hours = (float) $project->hourBills->sum('amount');
+
+        return [
+            'value' => round((float) $project->milestones->sum('amount') + $hours, 2),
+            'billed' => round((float) $project->milestones->filter(fn (ProjectMilestone $m) => $m->isBilled())->sum('amount') + $hours, 2),
+        ];
+    }
+
+    /**
      * What a project comes to, has been billed and is still owed on its bills.
      *
      * @return array{value: float, billed: float, unbilled: float, due: float}
      */
     public static function figures(Project $project): array
     {
-        $milestones = $project->milestones()->with('sale')->get();
-        $value = round((float) $milestones->sum('amount'), 2);
-        $billedMilestones = $milestones->filter(fn (ProjectMilestone $m) => $m->isBilled());
-        $billed = round((float) $billedMilestones->sum('amount'), 2);
+        $project->load(['milestones.sale', 'hourBills.sale']);
+        ['value' => $value, 'billed' => $billed] = self::value($project);
         // In the project's currency, like its milestones.
-        $due = round((float) $billedMilestones->sum(fn (ProjectMilestone $m) => $m->sale === null ? 0.0 : ($project->currency !== null ? ForeignPayments::foreignDue($m->sale) : $m->sale->amountDue())), 2);
+        $due = round((float) $project->milestones->toBase()->concat($project->hourBills)->pluck('sale')->filter()->sum(fn (Sale $sale) => $project->currency !== null ? ForeignPayments::foreignDue($sale) : $sale->amountDue()), 2);
 
         return ['value' => $value, 'billed' => $billed, 'unbilled' => round($value - $billed, 2), 'due' => $due];
     }
 
     /**
-     * What a project has made (Company group P2): what its milestones were
-     * billed at (before sales tax, in rupees, plus any exchange gain or loss
+     * What its invoices came to and what the client has paid on them, sales
+     * tax included, in the project's currency. A milestone's own amount is
+     * before sales tax, so figures()' billed less due is never what came in.
+     * Received leaves out the income tax the client withheld (it is settled
+     * by a certificate, not money); credited is anything else that settled
+     * part of an invoice, a return. invoiced = received + withheld + credited + due.
+     *
+     * @param  Collection<int, ProjectMilestone|\App\Models\ProjectHourBill>|null  $bills  its milestones and hour bills with sales already loaded (withCollected)
+     * @return array{invoiced: float, tax: float, received: float, withheld: float, credited: float, due: float}
+     */
+    public static function collected(Project $project, ?Collection $bills = null): array
+    {
+        $sum = ['invoiced' => 0.0, 'tax' => 0.0, 'received' => 0.0, 'withheld' => 0.0, 'credited' => 0.0, 'due' => 0.0];
+
+        $bills ??= $project->milestones()->with(['sale' => self::withCollected(...)])->get()->toBase()->concat($project->hourBills()->with(['sale' => self::withCollected(...)])->get());
+
+        foreach ($bills as $bill) {
+            $sale = $bill->sale;
+
+            if ($sale === null || (float) $sale->total <= 0) {
+                continue;
+            }
+
+            // A foreign invoice is kept in rupees at its booked rate; show it in its own currency.
+            $in = fn (float $rupees) => $project->currency !== null ? round((float) $sale->foreign_total * $rupees / (float) $sale->total, 2) : round($rupees, 2);
+            $withheld = $in((float) $sale->payments->where('payment_method', SalePaymentMethod::TaxWithheld)->sum('amount'));
+            $received = $in((float) $sale->payments->where('payment_method', '!=', SalePaymentMethod::TaxWithheld)->sum('amount'));
+            $due = $in($sale->amountDue());
+            $invoiced = $in((float) $sale->total);
+
+            $sum['invoiced'] += $invoiced;
+            $sum['tax'] += $in((float) $sale->tax_amount);
+            $sum['received'] += $received;
+            $sum['withheld'] += $withheld;
+            $sum['credited'] += round($invoiced - $received - $withheld - $due, 2);
+            $sum['due'] += $due;
+        }
+
+        return array_map(fn (float $amount) => round($amount, 2) + 0.0, $sum);
+    }
+
+    /** Loads a milestone's sale with what collected() reads, in one query each for a whole list. */
+    public static function withCollected(BelongsTo $query): void
+    {
+        $query->with('payments')->withSum('payments', 'amount')->withSum('returns', 'due_reduction');
+    }
+
+    /**
+     * What a project has made (Company group P2): what its milestones and
+     * hours were billed at (before sales tax, in rupees, plus any exchange gain or loss
      * on their payments), less the staff time logged on it at each hour's
      * cost and the expenses tagged to it.
      *
@@ -186,12 +305,23 @@ class Projects
      */
     public static function profit(Project $project): array
     {
-        $sales = Sale::withoutGlobalScopes()->whereIn('id', $project->milestones()->whereNotNull('sale_id')->select('sale_id'))->get()->reject(fn (Sale $sale) => $sale->isCancelled());
+        return self::profitOf('project_id', $project->id, $project->milestones()->pluck('sale_id')->concat($project->hourBills()->pluck('sale_id')));
+    }
+
+    /**
+     * The same for a project or a retainer (Retainers::profit): the invoices
+     * given, less the hours and expenses whose $column names it.
+     *
+     * @param  Collection<int, ?int>  $saleIds
+     */
+    public static function profitOf(string $column, int $id, Collection $saleIds): array
+    {
+        $sales = Sale::withoutGlobalScopes()->whereIn('id', $saleIds->filter()->unique()->all())->get()->reject(fn (Sale $sale) => $sale->isCancelled());
         $billed = round((float) $sales->sum(fn (Sale $sale) => (float) $sale->total - (float) $sale->tax_amount), 2);
         $exchange = round((float) $sales->sum(fn (Sale $sale) => ForeignPayments::gainOnSale($sale)), 2);
-        $entries = Timesheet::withoutGlobalScopes()->with('employee')->where('project_id', $project->id)->get();
+        $entries = Timesheet::withoutGlobalScopes()->with('employee')->where($column, $id)->get();
         $labour = round((float) $entries->sum(fn (Timesheet $entry) => $entry->cost()), 2);
-        $expenses = round((float) Expense::withoutGlobalScopes()->where('project_id', $project->id)->where('status', '!=', 'cancelled')->sum('amount'), 2);
+        $expenses = round((float) Expense::withoutGlobalScopes()->where($column, $id)->where('status', '!=', 'cancelled')->sum('amount'), 2);
         $cost = round($labour + $expenses, 2);
         $income = round($billed + $exchange, 2);
 
@@ -212,7 +342,7 @@ class Projects
         ];
     }
 
-    /** @return list<array{title: string, amount: float, due_on: ?string}> */
+    /** @return list<array{id: ?int, title: string, amount: float, due_on: ?string}> */
     protected static function milestoneRows(array $milestones, bool $allowNone = false): array
     {
         $rows = [];
@@ -239,7 +369,7 @@ class Projects
                 throw ValidationException::withMessages(["milestones.{$i}.due_on" => 'Enter a date.']);
             }
 
-            $rows[] = ['title' => $title, 'amount' => round((float) $amount, 2), 'due_on' => $dueOn];
+            $rows[] = ['id' => filled($row['id'] ?? null) ? (int) $row['id'] : null, 'title' => $title, 'amount' => round((float) $amount, 2), 'due_on' => $dueOn];
         }
 
         if ($rows === [] && ! $allowNone) {

@@ -48,6 +48,12 @@ return [
             'driver' => 'session',
             'provider' => 'shipper_logins',
         ],
+
+        // An agency's clients in its client portal (/client/{code}): their own logins, never staff.
+        'client' => [
+            'driver' => 'session',
+            'provider' => 'client_logins',
+        ],
     ],
 
     /*
@@ -76,6 +82,11 @@ return [
         'shipper_logins' => [
             'driver' => 'eloquent',
             'model' => App\Models\ShipperLogin::class,
+        ],
+
+        'client_logins' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\ClientLogin::class,
         ],
 
         // 'users' => [

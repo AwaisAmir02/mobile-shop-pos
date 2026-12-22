@@ -205,6 +205,11 @@ class SidebarVisibilityGuardTest extends TestCase
             'menu' => [[]],
             'production' => [[]],
             'catering' => [[]],
+            // Agencies: tool-gated, so nothing on this shop.
+            'projects' => [[]],
+            // Factories and importers: tool-gated, so nothing on this shop.
+            'warehouse' => [[]],
+            'quality' => [[]],
             // Courier group: tool-gated, so nothing on this (non-courier) shop.
             'parcels' => [[]],
             'parcel-dispatch' => [[]],

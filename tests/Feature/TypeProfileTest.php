@@ -103,10 +103,10 @@ class TypeProfileTest extends TestCase
                 'menu' => [...array_diff($foodMenu, ['Customers']), 'Clients', 'Ingredients & Stock', 'Catering', 'Purchase Suggestions']],
 
             'manufacturer' => ['has' => ['sales', 'stock'], 'categories' => ['Raw material', 'Packing', 'Finished goods'], 'terms' => $company, 'tabs' => $shopTabs,
-                'menu' => [...$companyMenu, 'Orders', 'Production', 'Work Orders', 'Purchase Suggestions']],
-            'trading_company' => ['has' => ['sales', 'stock'], 'categories' => ['General'], 'terms' => $company, 'tabs' => $shopTabs, 'menu' => $companyMenu],
+                'menu' => [...$companyMenu, 'Orders', 'Production', 'Work Orders', 'Purchase Suggestions', 'Warehouse', 'Quality', 'Capacity', 'Maintenance']],
+            'trading_company' => ['has' => ['sales', 'stock'], 'categories' => ['General'], 'terms' => $company, 'tabs' => $shopTabs, 'menu' => [...$companyMenu, 'Warehouse', 'Quality']],
             'agency' => ['has' => ['sales'], 'optional' => ['stock'], 'with' => ['promotions' => 'stock'], 'categories' => [], 'terms' => [...$clients, 'sales' => 'Invoices', 'udhaar' => 'Receivables', 'service_menu' => 'Services'], 'tabs' => [...self::TABS, 'sales-tax', 'modules'],
-                'menu' => [...array_diff($companyMenu, ['Customers', 'Materials & Goods', 'Stock In', 'Vendors', 'Cheques']), 'Clients', 'Projects', 'Timesheets', 'Retainers', 'Services']],
+                'menu' => [...array_diff($companyMenu, ['Customers', 'Materials & Goods', 'Stock In', 'Vendors', 'Cheques']), 'Clients', 'Proposals', 'Projects', 'Tasks', 'Timesheets', 'Staff', 'Retainers', 'Services']],
 
             'local_courier' => $courier,
             'courier_network' => ['menu' => [...$courier['menu'], 'Hubs & Bags', 'Franchises']] + $courier,

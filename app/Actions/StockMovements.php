@@ -137,6 +137,14 @@ final class StockMovements
         if ($rows !== []) {
             StockMovement::withoutGlobalScopes()->insert($rows);
         }
+
+        // Stock that left comes out of No bin first, then out of the bins it was in.
+        $tookFrom = array_unique(array_column(array_filter($rows, fn (array $row) => (float) $row['quantity'] < 0), 'branch_id'));
+
+        if ($tookFrom !== []) {
+            $branchHeld = array_map(fn (int $branchId) => Quantity::fromThousandths($branchBalances[$branchId]), array_combine($tookFrom, $tookFrom));
+            Bins::settle($product, $branchHeld, Quantity::fromThousandths($balance));
+        }
     }
 
     /**

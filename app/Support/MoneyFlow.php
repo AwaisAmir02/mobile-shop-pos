@@ -668,7 +668,8 @@ class MoneyFlow
     {
         return DB::table('expenses')
             ->where('shop_id', $this->shopId)->where('status', '!=', 'cancelled')
-            ->whereNull('payslip_id')->whereNull('employee_advance_id')
+            // Parts used on a machine (maintenance_job_id) were paid for when bought: no cash moves.
+            ->whereNull('payslip_id')->whereNull('employee_advance_id')->whereNull('maintenance_job_id')
             ->when($from, fn ($q) => $q->where('expense_date', '>=', $from))
             ->when($to, fn ($q) => $q->where('expense_date', '<=', $to))
             ->get()

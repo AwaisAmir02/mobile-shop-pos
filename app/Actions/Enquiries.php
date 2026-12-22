@@ -35,7 +35,8 @@ use Illuminate\Validation\ValidationException;
  * won in one transaction, so a document is never made twice from one
  * enquiry and a failed document leaves it open. A membership is sold on the
  * register, so its enquiry is won when the bill makes the membership
- * (wonByMembership). What happens to the document afterwards (a quotation
+ * (wonByMembership), and an agency's proposal wins it only when the client
+ * accepts (Proposals::accept). What happens to the document afterwards (a quotation
  * declined, a bill cancelled) is the document's own story: the enquiry stays
  * won and links to it.
  *
@@ -61,7 +62,7 @@ class Enquiries
     public static function permissionFor(EnquiryOutcome $outcome): string
     {
         return match ($outcome) {
-            EnquiryOutcome::Quotation, EnquiryOutcome::Membership => 'sales',
+            EnquiryOutcome::Quotation, EnquiryOutcome::Proposal, EnquiryOutcome::Membership => 'sales',
             EnquiryOutcome::Student => 'students',
             EnquiryOutcome::RouteCustomer => 'customers',
         };

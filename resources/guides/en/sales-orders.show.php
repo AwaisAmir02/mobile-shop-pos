@@ -15,6 +15,10 @@ return [
                     'text' => 'Enter what was handed over and any money collected. The rest is on credit with their payment terms.',
                 ],
                 [
+                    'label' => 'Pick list',
+                    'text' => 'With warehouse management: where to take each item from, stock in no bin first, then bins by code. The bins update by themselves when it is delivered.',
+                ],
+                [
                     'label' => 'Delivery challan',
                     'text' => 'The challan that goes with the goods, for the customer to sign.',
                 ],

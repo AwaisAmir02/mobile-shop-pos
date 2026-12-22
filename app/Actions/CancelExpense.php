@@ -30,6 +30,10 @@ class CancelExpense
                 throw ValidationException::withMessages(['cancelReason' => 'These are a partner courier\'s charges. Cancel the deposit under COD Cash instead.']);
             }
 
+            if ($expense->maintenance_job_id !== null && ! $fromOwner) {
+                throw ValidationException::withMessages(['cancelReason' => 'These are spare parts used on a machine. Undo them on the maintenance job instead.']);
+            }
+
             if ($expense->franchise_id !== null && ! $fromOwner) {
                 throw ValidationException::withMessages(['cancelReason' => 'This was paid to a franchise. Cancel it on their account under Franchises instead.']);
             }

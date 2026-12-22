@@ -44,6 +44,7 @@ class PrescriptionRegisterTest extends TestCase
     {
         parent::setUp();
         Storage::fake('local');
+        Storage::fake('deliverables');
 
         $this->shop = Shop::create(['name' => 'Shifa Medical', 'business_category' => 'pharmacy']);
         $this->owner = User::factory()->create(['shop_id' => $this->shop->id, 'is_owner' => true]);

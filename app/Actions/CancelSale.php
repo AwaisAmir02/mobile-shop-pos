@@ -54,6 +54,9 @@ class CancelSale
             // ...and the project milestone it billed can be billed again. (A retainer month stays recorded,
             // so the daily run never bills it on its own; Retainers shows "Bill again".)
             Projects::billCancelled($sale);
+            // Hours it billed, on a project or over a retainer's allowance, can be billed again.
+            ProjectHours::billCancelled($sale);
+            Retainers::billCancelled($sale);
 
             $snapshot = [
                 'subtotal' => (float) $sale->subtotal,

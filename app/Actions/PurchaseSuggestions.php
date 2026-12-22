@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\CateringStatus;
+use App\Enums\CompanyTool;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\RecipeOwner;
 use App\Enums\RecordStatus;
@@ -32,13 +33,14 @@ use Illuminate\Validation\ValidationException;
  *
  *   needed    = what booked sales orders, confirmed catering events (their
  *               chosen menu's recipes for the headcount) and open work orders
- *               (the recipe for the units not yet issued) still need of it
+ *               (the bill each was planned with, for the units not yet issued) still need of it
  *   projected = stock + still to come on open purchase orders - needed
  *
  * It is listed when projected is at or below its reorder level (the
  * low-stock threshold when none is set), or below zero when the level is 0
- * ("only buy it for orders"). The suggestion tops it up to twice the level
- * (exactly what the orders lack at level 0), rounded up to whole pieces; the
+ * ("only buy it for orders"). The suggestion tops it up to twice the level,
+ * or to its order-up-to level with warehouse management (exactly what the
+ * orders lack at level 0), rounded up to whole pieces; the
  * purchase order form takes it from there and it can be changed there.
  *
  * Stock is the shop's whole stock (products.stock_quantity), every branch
@@ -78,8 +80,10 @@ class PurchaseSuggestions
         [$lastVendors, $lastCosts] = self::lastPurchases($shop, $ids);
         $vendors = Vendor::withoutGlobalScopes()->where('shop_id', $shop->id)->whereIn('id', array_values($lastVendors))->get()->keyBy('id');
 
+        $topsUp = $shop->usesTool(CompanyTool::Warehouse);
+
         return $products
-            ->map(function (Product $product) use ($needs, $onOrder, $lastVendors, $lastCosts, $vendors) {
+            ->map(function (Product $product) use ($needs, $onOrder, $lastVendors, $lastCosts, $vendors, $topsUp) {
                 $levelIsSet = $product->reorder_level !== null;
                 $level = $levelIsSet ? Quantity::toThousandths($product->reorder_level) : Quantity::toThousandths(Product::LOW_STOCK_THRESHOLD);
                 $productNeeds = $needs[$product->id] ?? [];
@@ -91,7 +95,8 @@ class PurchaseSuggestions
                     return null;
                 }
 
-                $suggested = $level > 0 ? 2 * $level - $projected : -$projected;
+                $upTo = $topsUp && $product->reorder_up_to !== null ? Quantity::toThousandths($product->reorder_up_to) : 2 * $level;
+                $suggested = $level > 0 ? $upTo - $projected : -$projected;
                 $suggested = $product->unit->allowsDecimals()
                     ? Quantity::fromThousandths($suggested)
                     : (int) ceil($suggested / 1000);
@@ -121,20 +126,17 @@ class PurchaseSuggestions
     }
 
     /**
-     * Sets a product's reorder level (blank: the low-stock threshold) and usual vendor (blank: the last Stock In's).
+     * Sets a product's reorder level (blank: the low-stock threshold), usual
+     * vendor (blank: the last Stock In's) and, with warehouse management, the
+     * level it is topped up to (blank: twice the reorder level).
      */
-    public static function setReorder(Product $product, mixed $level, mixed $vendorId): Product
+    public static function setReorder(Product $product, mixed $level, mixed $vendorId, mixed $upTo = ''): Product
     {
-        $level = is_string($level) ? trim($level) : $level;
+        $level = self::level($product, $level, 'reorderLevel');
+        $upTo = self::level($product, $upTo, 'reorderUpTo');
 
-        if ($level !== null && $level !== '') {
-            if (! is_numeric($level) || (float) $level < 0 || ! Quantity::fitsScale($level) || Quantity::compare($level, Quantity::MAX) > 0) {
-                throw ValidationException::withMessages(['reorderLevel' => 'Enter a quantity of 0 or more.']);
-            }
-
-            if (! $product->unit->allowsDecimals() && ! Quantity::isWhole($level)) {
-                throw ValidationException::withMessages(['reorderLevel' => $product->name.' is counted in whole pieces.']);
-            }
+        if ($upTo !== null && Quantity::compare($upTo, $level ?? Product::LOW_STOCK_THRESHOLD) <= 0) {
+            throw ValidationException::withMessages(['reorderUpTo' => 'Top it up to more than its reorder level.']);
         }
 
         $vendorId = filled($vendorId) ? $vendorId : null;
@@ -144,11 +146,32 @@ class PurchaseSuggestions
         }
 
         $product->forceFill([
-            'reorder_level' => $level === null || $level === '' ? null : Quantity::normalize($level),
+            'reorder_level' => $level,
+            'reorder_up_to' => $upTo,
             'usual_vendor_id' => $vendorId !== null ? (int) $vendorId : null,
         ])->save();
 
         return $product;
+    }
+
+    /** A stock level typed in for $product: null when blank. */
+    public static function level(Product $product, mixed $value, string $errorKey): int|float|null
+    {
+        $value = is_string($value) ? trim($value) : $value;
+
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if (! is_numeric($value) || (float) $value < 0 || ! Quantity::fitsScale($value) || Quantity::compare($value, Quantity::MAX) > 0) {
+            throw ValidationException::withMessages([$errorKey => 'Enter a quantity of 0 or more.']);
+        }
+
+        if (! $product->unit->allowsDecimals() && ! Quantity::isWhole($value)) {
+            throw ValidationException::withMessages([$errorKey => $product->name.' is counted in whole pieces.']);
+        }
+
+        return Quantity::normalize($value);
     }
 
     /**
@@ -203,7 +226,7 @@ class PurchaseSuggestions
                     return;
                 }
 
-                foreach (Recipes::needsForProduct($order->product, $left) as $productId => $quantity) {
+                foreach (Recipes::times(WorkOrders::perUnit($order), $left) as $productId => $quantity) {
                     $add((int) $productId, $order->reference(), 'Work order', $quantity, route('work-orders.show', $order->id));
                 }
             });
@@ -230,6 +253,11 @@ class PurchaseSuggestions
             ->each(function (PoLine $line) use (&$coming) {
                 $coming[$line->product_id] = Quantity::add($coming[$line->product_id] ?? 0, $line->outstandingQuantity());
             });
+
+        // Arrived but awaiting inspection: not in stock yet, and no longer outstanding on its order.
+        foreach (Inspections::awaiting($shop->id, $productIds) as $productId => $quantity) {
+            $coming[$productId] = Quantity::add($coming[$productId] ?? 0, $quantity);
+        }
 
         return $coming;
     }

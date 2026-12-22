@@ -25,6 +25,32 @@ return [
             ],
         ],
         [
+            'id' => 'schedule',
+            'heading' => 'Schedule aur hisse',
+            'items' => [
+                [
+                    'label' => 'Schedule',
+                    'text' => 'Shuru, khatam aur due ki tareekhein, priority, aur customer ka kaun sa order hai. Late orders yahan aur list par nazar aate hain.',
+                ],
+                [
+                    'label' => 'Still needs',
+                    'text' => 'Capacity scheduling ke saath, routing ke har step ke abhi baqi ghante. Earliest dates doosre orders ke ird gird pehle khali din dhoondta hai aur schedule form mein daal deta hai, save aap karte hain.',
+                ],
+                [
+                    'label' => 'Pick list',
+                    'text' => 'Warehouse management ke saath: baqi issue hone wala maal kahan se uthana hai, pehle No bin wala stock, phir bins code ki tarteeb se. Issue hone par bins khud update ho jate hain.',
+                ],
+                [
+                    'label' => 'Plan its parts',
+                    'text' => 'Tab dikhta hai jab bill of materials ki koi cheez khud yahan banti ho. Jo kam hai woh nikal kar har hisse ka order plan karta hai.',
+                ],
+                [
+                    'label' => 'Use the new one',
+                    'text' => 'Order wohi bill of materials rakhta hai jis par plan hua. Baad mein bill badla ho to is se naya lag jata hai, jab tak koi material issue na hua ho.',
+                ],
+            ],
+        ],
+        [
             'id' => 'complete',
             'heading' => 'Complete',
             'items' => [
@@ -35,6 +61,11 @@ return [
                 [
                     'label' => 'Why rejected',
                     'text' => 'Ikhtiyari wajah, rejects ke barabar. Production costs par nazar aati hain.',
+                ],
+                [
+                    'label' => 'Checks when made',
+                    'text' => 'Quality inspection ke saath, product ke banane wale checks, stock mein jate waqt jawab diye jate hain. Fail check kuch nahi rokta; fail units rejects mein likhein.',
+                    'needs' => 'quality',
                 ],
                 [
                     'label' => 'This finishes the order',

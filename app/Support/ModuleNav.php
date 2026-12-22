@@ -51,6 +51,27 @@ class ModuleNav
                 ['label' => 'Goods Receipts', 'route' => 'purchase-orders.receipts', 'show' => $user->hasAccessTo('receive-goods')],
                 ['label' => 'Vendor Invoices', 'route' => 'purchase-orders.invoices', 'show' => $user->hasAccessTo('vendor-invoices') || $user->hasAccessTo('vendor-invoices-approve')],
             ],
+            'warehouse' => [
+                ['label' => 'Bins', 'route' => 'warehouse.index', 'show' => true],
+                ['label' => 'Stock Counts', 'route' => 'warehouse.counts', 'show' => true],
+                ['label' => 'Branch Levels', 'route' => 'warehouse.levels', 'show' => (bool) $shop?->branch_stock_enabled && BranchContext::current()->hasMultipleBranches($user->shop_id)],
+            ],
+            'quality' => [
+                ['label' => 'Inspections', 'route' => 'quality.index', 'show' => true],
+                ['label' => 'Inspection Plans', 'route' => 'quality.plans', 'show' => true],
+                ['label' => 'Problems', 'route' => 'quality.issues', 'show' => true],
+                ['label' => 'Defect Rates', 'route' => 'quality.rates', 'show' => true],
+            ],
+            'capacity' => [
+                ['label' => 'Load', 'route' => 'capacity.index', 'show' => true],
+                ['label' => 'Work Centres', 'route' => 'work-centres.index', 'show' => true],
+                ['label' => 'Routings', 'route' => 'capacity.routings', 'show' => true],
+            ],
+            'maintenance' => [
+                ['label' => 'Due', 'route' => 'maintenance.index', 'show' => true],
+                ['label' => 'Jobs', 'route' => 'maintenance.jobs', 'show' => true],
+                ['label' => 'Work Centres', 'route' => 'work-centres.index', 'show' => true],
+            ],
             'payroll' => [
                 ['label' => 'Employees', 'route' => 'payroll.employees', 'show' => $user->hasAccessTo('payroll')],
                 ['label' => 'Run Payroll', 'route' => 'payroll.run', 'show' => $user->hasAccessTo('payroll-run')],

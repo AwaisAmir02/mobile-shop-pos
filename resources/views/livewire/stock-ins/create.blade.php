@@ -2,6 +2,11 @@
 
 use App\Enums\ShopTerm;
 use App\Actions\CreateStockIn;
+use App\Actions\InspectionPlans;
+use App\Actions\Inspections;
+use App\Enums\InspectionStage;
+use App\Support\BranchContext;
+use Illuminate\Support\Facades\DB;
 use App\Enums\PaymentStatus;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\QuantityUnit;
@@ -593,18 +598,38 @@ new #[Layout('layouts.app')] #[Title('Stock In')] class extends Component
 
         $vendorId = $canUseVendors && $this->vendorId !== '' ? (int) $this->vendorId : null;
         $lines = array_values($this->cart);
+        // Products inspected on arrival wait outside stock until they pass (Quality).
+        $inspected = InspectionPlans::inspected(Auth::user()->shop, array_map(fn (array $line) => (int) $line['product_id'], $lines), InspectionStage::Incoming);
+        $held = array_values(array_filter($lines, fn (array $line) => in_array((int) $line['product_id'], $inspected, true)));
+        $lines = array_values(array_filter($lines, fn (array $line) => ! in_array((int) $line['product_id'], $inspected, true)));
 
-        CreateStockIn::handle(
-            $lines,
-            $vendorId,
-            $this->paymentStatus,
-            $this->amountPaid !== '' ? (float) $this->amountPaid : null,
-            $this->stock_date,
-            $this->note,
-            Auth::id(),
-            paymentMethod: $this->paidFromParts()[0],
-            shopAccountId: $this->paidFromParts()[1],
-        );
+        if ($held !== [] && $this->paymentStatus === PaymentStatus::Partial->value) {
+            $this->addError('paymentStatus', 'Some of these wait for inspection. Record them paid or unpaid, and pay for those once they pass.');
+
+            return;
+        }
+
+        DB::transaction(function () use ($lines, $held, $vendorId) {
+            if ($lines !== []) {
+                CreateStockIn::handle(
+                    $lines,
+                    $vendorId,
+                    $this->paymentStatus,
+                    $this->amountPaid !== '' ? (float) $this->amountPaid : null,
+                    $this->stock_date,
+                    $this->note,
+                    Auth::id(),
+                    paymentMethod: $this->paidFromParts()[0],
+                    shopAccountId: $this->paidFromParts()[1],
+                );
+            }
+
+            $branchId = BranchContext::current()->recordingBranchIdFor(Auth::user()->shop_id);
+
+            foreach ($held as $line) {
+                Inspections::hold(Product::findOrFail($line['product_id']), $line + ['note' => $this->note], $vendorId, $branchId, null, $this->stock_date, Auth::id());
+            }
+        });
 
         // Labels for what just arrived: a copy per piece, one for anything weighed or measured.
         $this->receivedLabels = [];
@@ -614,7 +639,11 @@ new #[Layout('layouts.app')] #[Title('Stock In')] class extends Component
             $this->receivedLabels[$line['product_id']] = min(BarcodeService::MAX_LABEL_COPIES, ($this->receivedLabels[$line['product_id']] ?? 0) + $copies);
         }
 
-        $this->toastSuccess(count($lines) > 1 ? 'Stock added for '.count($lines).' products.' : 'Stock added.');
+        $this->toastSuccess(match (true) {
+            $held !== [] && $lines === [] => 'Waiting for inspection: it goes into stock once it passes, and is paid for on Stock In History then.',
+            $held !== [] => 'Stock added. '.count($held).' waiting for inspection: into stock once they pass, and paid for on Stock In History then.',
+            default => count($lines) > 1 ? 'Stock added for '.count($lines).' products.' : 'Stock added.',
+        });
         $this->reset(['cart', 'vendorId', 'note', 'amountPaid']);
         $this->paymentStatus = 'paid';
         $this->amountPaid = '0';

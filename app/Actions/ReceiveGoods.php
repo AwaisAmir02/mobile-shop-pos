@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\InspectionStage;
 use App\Models\Grn;
 use App\Models\ImportShipment;
 use App\Models\PoLine;
@@ -24,6 +25,10 @@ use Illuminate\Validation\ValidationException;
  * order in a foreign currency takes its costs in that currency, booked in
  * rupees at the rate given (the order's own if none), with the foreign total
  * kept on each batch for paying it in the currency (ForeignPayments).
+ *
+ * A product inspected on arrival (Quality) makes no batch yet: its line
+ * waits outside stock, on this receipt, until Inspections::post() puts what
+ * passed into stock.
  */
 class ReceiveGoods
 {
@@ -100,6 +105,8 @@ class ReceiveGoods
             $grn->save();
 
             $stockLines = [];
+            $productIds = array_values(array_unique(array_map(fn (array $line) => (int) $poLines->get($line['po_line_id'])->product_id, $lines)));
+            $inspected = InspectionPlans::inspected($order->shop, $productIds, InspectionStage::Incoming);
 
             foreach ($lines as $line) {
                 $poLine = $poLines->get($line['po_line_id']);
@@ -120,7 +127,7 @@ class ReceiveGoods
                     'expiry_date' => $product->sellsByExpiry() ? ($line['expiry_date'] ?? null) : null,
                 ]);
 
-                $stockLines[] = [
+                $stockLine = [
                     'product_id' => $product->id,
                     'quantity' => $line['quantity'],
                     'cost_price' => $cost,
@@ -131,9 +138,19 @@ class ReceiveGoods
                     'batch_number' => $line['batch_number'] ?? null,
                     'grn_line_id' => $grnLine->id,
                 ];
+
+                if (in_array($product->id, $inspected, true)) {
+                    $currency = $foreign !== null ? ['foreign_cost' => $foreign, 'exchange_rate' => $rate, 'currency' => $order->currency] : [];
+                    $receipt = $stockLine + ['note' => $note] + $currency;
+                    Inspections::hold($product, $receipt, $order->vendor_id, $grn->branch_id, $grnLine->id, $receivedOn, $userId);
+
+                    continue;
+                }
+
+                $stockLines[] = $stockLine;
             }
 
-            $batches = CreateStockIn::handle($stockLines, $order->vendor_id, 'unpaid', null, $receivedOn, $note, $userId, $grn->branch_id);
+            $batches = $stockLines !== [] ? CreateStockIn::handle($stockLines, $order->vendor_id, 'unpaid', null, $receivedOn, $note, $userId, $grn->branch_id) : collect();
 
             if ($rate !== null) {
                 foreach ($batches as $i => $batch) {

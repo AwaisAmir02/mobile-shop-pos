@@ -13,8 +13,10 @@ use App\Models\Product;
 use App\Models\RecipeLine;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\Shop;
 use App\Enums\StockMovementKind;
 use App\Support\BatchExpiry;
+use App\Support\BillOfMaterials;
 use App\Support\BranchStock;
 use App\Models\StockIn;
 use App\Support\Quantity;
@@ -87,25 +89,43 @@ class Recipes
     /** @return array<int, int|float> product id => quantity for $quantity units of a finished product */
     public static function needsForProduct(Product $product, int|float|string $quantity): array
     {
+        return self::times(self::perUnit($product), $quantity);
+    }
+
+    /** @return array<int, int|float> what one of a finished product takes */
+    public static function perUnit(Product $product): array
+    {
         $needs = [];
 
         foreach (self::lines(RecipeOwner::Product, [$product->id]) as $line) {
-            $needs[$line->product_id] = Quantity::add($needs[$line->product_id] ?? 0, Quantity::normalize((float) $line->quantity * (float) $quantity));
+            $needs[$line->product_id] = Quantity::add($needs[$line->product_id] ?? 0, $line->quantity);
         }
 
         return $needs;
     }
 
     /**
+     * @param  array<int, int|float|string>  $perUnit
+     * @return array<int, int|float>
+     */
+    public static function times(array $perUnit, int|float|string $quantity): array
+    {
+        return array_map(fn ($one) => Quantity::normalize((float) $one * (float) $quantity), $perUnit);
+    }
+
+    /**
      * Replaces a recipe: [{product_id, quantity}], blank rows dropped. An
      * ingredient must be one of the shop's stock products, and a finished
-     * product can't be its own ingredient.
+     * product can't be its own ingredient. Nor, in a factory, whose parts
+     * have bills of their own, can it be one further down, or make a product
+     * go deeper than BillOfMaterials::MAX_LEVELS.
      *
      * @param  list<array{product_id?: mixed, quantity?: mixed}>  $rows
      */
     public static function save(int $shopId, RecipeOwner $owner, int $ownerId, array $rows): void
     {
         $clean = [];
+        $rowOf = [];
 
         foreach (array_values($rows) as $i => $row) {
             if (blank($row['product_id'] ?? null) && blank($row['quantity'] ?? null)) {
@@ -129,12 +149,38 @@ class Recipes
             }
 
             $clean[$product->id] = Quantity::add($clean[$product->id] ?? 0, Quantity::normalize($quantity));
+            $rowOf[$product->id] ??= $i;
+        }
+
+        if ($owner === RecipeOwner::Product && $clean !== [] && ProductionRuns::refusesShortage(Shop::findOrFail($shopId))) {
+            self::assertLevels($shopId, $ownerId, $clean, $rowOf);
         }
 
         RecipeLine::withoutGlobalScopes()->where('shop_id', $shopId)->where('recipeable_type', $owner->value)->where('recipeable_id', $ownerId)->delete();
 
         foreach ($clean as $productId => $quantity) {
             RecipeLine::create(['shop_id' => $shopId, 'recipeable_type' => $owner, 'recipeable_id' => $ownerId, 'product_id' => $productId, 'quantity' => $quantity]);
+        }
+    }
+
+    /**
+     * @param  array<int, int|float>  $perUnit
+     * @param  array<int, int>  $rowOf  product id => the row it was typed on
+     */
+    protected static function assertLevels(int $shopId, int $ownerId, array $perUnit, array $rowOf): void
+    {
+        $bills = BillOfMaterials::of($shopId)->with($ownerId, $perUnit);
+
+        foreach (array_keys($perUnit) as $partId) {
+            if ($bills->reaches($partId, $ownerId)) {
+                $names = Product::withoutGlobalScopes()->whereIn('id', [$partId, $ownerId])->pluck('name', 'id');
+
+                throw ValidationException::withMessages(["recipe.{$rowOf[$partId]}.product_id" => $names[$partId].' is itself made from '.$names[$ownerId].', so it can\'t go into it.']);
+            }
+        }
+
+        if ($bills->deepestThrough($ownerId) > BillOfMaterials::MAX_LEVELS) {
+            throw ValidationException::withMessages(['recipe.0.product_id' => 'That would make a product go more than '.BillOfMaterials::MAX_LEVELS.' levels deep.']);
         }
     }
 
@@ -176,7 +222,7 @@ class Recipes
      * Takes $quantity of an ingredient from stock (what it holds; the rest is a
      * shortfall), writing a use row per batch. Returns what was taken is worth.
      *
-     * @param  array{sale_id?: int, sale_item_id?: int, production_run_id?: int}  $for
+     * @param  array{sale_id?: int, sale_item_id?: int, production_run_id?: int, work_order_id?: int, maintenance_part_id?: int}  $for
      */
     public static function take(int $productId, int|float $quantity, int $shopId, string $date, array $for, StockMovementKind $kind = StockMovementKind::RecipeUse): float
     {
@@ -266,7 +312,7 @@ class Recipes
 
             if ($product !== null) {
                 $back = Quantity::normalize($use->quantity);
-                $document = self::documentFor($use->only(['sale_id', 'production_run_id', 'work_order_id']), $product);
+                $document = self::documentFor($use->only(['sale_id', 'production_run_id', 'work_order_id', 'maintenance_part_id']), $product);
 
                 // Taken before every unit had a batch: back to the opening stock of the document's branch.
                 if ($batchId === null) {
@@ -291,6 +337,7 @@ class Recipes
             ! empty($for['sale_id']) => Sale::withoutGlobalScopes()->find($for['sale_id']) ?? $product,
             ! empty($for['production_run_id']) => \App\Models\ProductionRun::withoutGlobalScopes()->find($for['production_run_id']) ?? $product,
             ! empty($for['work_order_id']) => \App\Models\WorkOrder::withoutGlobalScopes()->find($for['work_order_id']) ?? $product,
+            ! empty($for['maintenance_part_id']) => \App\Models\MaintenancePart::withoutGlobalScopes()->find($for['maintenance_part_id']) ?? $product,
             default => $product,
         };
     }

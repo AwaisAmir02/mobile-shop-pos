@@ -42,6 +42,10 @@ enum StockMovementKind: string
     case TransferIn = 'transfer_in';
     /** A sent transfer cancelled: the stock back in the sender's own batches. */
     case TransferCancelled = 'transfer_cancelled';
+    /** A spare part used on a machine (App\Actions\MaintenanceJobs). */
+    case MaintenanceUse = 'maintenance_use';
+    /** A spare part's use undone, or its job cancelled. */
+    case MaintenanceReturned = 'maintenance_returned';
 
     public function label(): string
     {
@@ -70,6 +74,8 @@ enum StockMovementKind: string
             self::TransferOut => 'Sent to another branch',
             self::TransferIn => 'Received from another branch',
             self::TransferCancelled => 'Transfer cancelled',
+            self::MaintenanceUse => 'Used on a machine',
+            self::MaintenanceReturned => 'Back from a machine job',
         };
     }
 }

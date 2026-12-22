@@ -48,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'store.token' => \App\Http\Middleware\AuthenticateStoreToken::class,
             'courier.token' => \App\Http\Middleware\AuthenticateShipperToken::class,
             'shipper.portal' => \App\Http\Middleware\AuthenticateShipper::class,
+            'client.portal' => \App\Http\Middleware\AuthenticateClient::class,
             'store.signature' => \App\Http\Middleware\VerifyStoreSignature::class,
         ]);
     })

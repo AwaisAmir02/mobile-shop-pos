@@ -19,6 +19,10 @@ return [
                     'label' => 'Takes bookings',
                     'text' => 'Appointments calendar par un ka column banta hai.',
                 ],
+                [
+                    'label' => 'Login',
+                    'text' => 'Agencies: is shakhs ka login kaun sa hai, taake woh projects par apne ghante khud likhe. Pehle Team mein login banayein.',
+                ],
             ],
         ],
     ],

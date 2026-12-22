@@ -19,6 +19,10 @@ return [
                     'label' => 'Takes bookings',
                     'text' => 'Gives them a column on the Appointments calendar.',
                 ],
+                [
+                    'label' => 'Login',
+                    'text' => 'Agencies: which login is this person\'s, so they can log their own hours on projects. Add the login under Team first.',
+                ],
             ],
         ],
     ],

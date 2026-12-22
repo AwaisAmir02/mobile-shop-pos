@@ -38,6 +38,7 @@ class DeleteShopTest extends TestCase
         parent::setUp();
         Storage::fake('public');
         Storage::fake('local');
+        Storage::fake('deliverables');
     }
 
     protected function admin(): User

@@ -321,7 +321,8 @@ class SiteFeaturePagesTest extends TestCase
             ->assertSee('they’re never fetched automatically')->assertSee('Returning imported stock to a supplier is in rupees')
             ->assertDontSee('Wholesale rates')->assertDontSee('aren’t built yet');
         $this->get('/industries/agencies')->assertSee('Timesheets')->assertSee('Project profit')
-            ->assertSee('billing by the hour isn’t built')->assertDontSee('come next');
+            ->assertSee('Hourly billing')->assertSee('Nothing over is charged by itself')->assertDontSee('isn’t built')
+            ->assertSee('Proposals accepted online')->assertSee('Task board')->assertSee('Files &amp; client approval', false)->assertSee('Client portal')->assertDontSee('come next');
         $this->get('/industries/manufacturers')->assertSee('Work orders')->assertSee('Job work')->assertSee('Rejects with reasons');
 
         // Sales tax for every business but food and schools, at its own rates.
@@ -348,7 +349,8 @@ class SiteFeaturePagesTest extends TestCase
     {
         $expected = [
             'companies-agencies' => ['Enquiries'],
-            'manufacturers' => ['Enquiries', 'Purchase suggestions'],
+            'manufacturers' => ['Enquiries', 'Purchase suggestions', 'Warehouse bins & pick lists', 'Stock counts', 'Inspection on arrival', 'Checks when made', 'Defect rates & problem log', 'Work centres & routings', 'Capacity load', 'Machine maintenance'],
+            'importers-trading' => ['Warehouse bins & pick lists', 'Stock counts', 'Reorder levels per branch', 'Inspection on arrival', 'Defect rates & problem log'],
             'agencies' => ['Enquiries'],
             'distributor' => ['Enquiries from new shops', 'Purchase suggestions'],
             'schools-academies' => ['Admission enquiries'],

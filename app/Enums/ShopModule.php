@@ -68,11 +68,13 @@ enum ShopModule: string
     public function screens(): array
     {
         return match ($this) {
-            self::Products => [ShopScreen::Products, ShopScreen::StockAdjust],
+            // Bins, counts and inspections are about stock, so they go off with it.
+            self::Products => [ShopScreen::Products, ShopScreen::StockAdjust, ShopScreen::Warehouse, ShopScreen::Quality],
             self::StockIns => [ShopScreen::StockIns, ShopScreen::StockInsEditCancel],
             self::Buybacks => [ShopScreen::Buybacks, ShopScreen::BuybacksCancel],
             self::PurchaseOrders => [ShopScreen::PurchaseOrders, ShopScreen::ReceiveGoods, ShopScreen::VendorInvoices, ShopScreen::VendorInvoicesApprove],
-            self::Sales => [ShopScreen::Sales, ShopScreen::SalesEditCancel, ShopScreen::SalesReturns, ShopScreen::SalesViewCostPrice, ShopScreen::Promotions],
+            // An agency's projects are billed through Sales, so they go off with it.
+            self::Sales => [ShopScreen::Sales, ShopScreen::SalesEditCancel, ShopScreen::SalesReturns, ShopScreen::SalesViewCostPrice, ShopScreen::Promotions, ShopScreen::Projects],
             self::SimSales => [ShopScreen::SimSales, ShopScreen::SimSalesEditCancel, ShopScreen::SettingsNetworks],
             self::BalanceLoads => [ShopScreen::BalanceLoads, ShopScreen::BalanceLoadsEditCancel],
             self::WalletLoads => [ShopScreen::WalletLoads, ShopScreen::WalletLoadsEditCancel],
@@ -184,10 +186,10 @@ enum ShopModule: string
         };
     }
 
-    /** What the switch also covers, in words, for modules with more than one screen. */
-    public function includesLabel(): ?string
+    /** What the switch also covers at this shop, in words, for modules with more than one screen. */
+    public function includesLabel(\App\Models\Shop $shop): ?string
     {
-        $extra = array_slice($this->screens(), 1);
+        $extra = array_filter(array_slice($this->screens(), 1), fn (ShopScreen $screen) => $screen->usedBy($shop));
         $prefix = str($this->mainScreen()->label())->before(':')->toString().': ';
 
         return $extra === [] ? null : 'Includes '.collect($extra)->map(fn (ShopScreen $screen) => match (true) {

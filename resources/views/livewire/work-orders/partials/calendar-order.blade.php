@@ -1,0 +1,2 @@
+@php($late = $order->lateNote($today))
+<a href="{{ route('work-orders.show', $order) }}" wire:navigate @class(['mb-1 block truncate rounded-md border-l-4 px-2 py-1 text-xs hover:underline', 'border-danger bg-danger-soft text-danger' => $late, 'border-link bg-surface-sunken text-ink' => ! $late]) title="{{ $order->reference() }}: {{ $order->product?->unit->amount($order->quantity) }} {{ $order->product?->name }}{{ $late ? '. '.$late : '' }}">{{ $order->product?->unit->amount($order->quantity) }} {{ $order->product?->name }}</a>

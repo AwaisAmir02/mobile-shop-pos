@@ -43,6 +43,10 @@ return [
                     'text' => 'For a company: they become a customer and the quotation form opens for them. Saving the quotation marks the enquiry won.',
                 ],
                 [
+                    'label' => 'Make proposal',
+                    'text' => 'Agencies: write a proposal and send its link. The enquiry stays open, and is marked won when they accept it online.',
+                ],
+                [
                     'label' => 'Admit student',
                     'text' => 'For a school or academy: the admission form opens with the parent filled in. Admitting the child marks it won.',
                 ],

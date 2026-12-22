@@ -25,6 +25,32 @@ return [
             ],
         ],
         [
+            'id' => 'schedule',
+            'heading' => 'Schedule and parts',
+            'items' => [
+                [
+                    'label' => 'Schedule',
+                    'text' => 'Start, finish and due dates, the priority, and the customer\'s order it is for. Late orders are marked here and on the list.',
+                ],
+                [
+                    'label' => 'Still needs',
+                    'text' => 'With capacity scheduling, the hours each step of its routing still needs. Earliest dates finds the first days it fits around the other orders and puts them in the schedule form for you to save.',
+                ],
+                [
+                    'label' => 'Pick list',
+                    'text' => 'With warehouse management: where to take the materials still to issue from, stock in no bin first, then bins by code. The bins update by themselves when they are issued.',
+                ],
+                [
+                    'label' => 'Plan its parts',
+                    'text' => 'Shows when something in the bill of materials is itself made here. Works out what is short and plans an order for each part.',
+                ],
+                [
+                    'label' => 'Use the new one',
+                    'text' => 'An order keeps the bill of materials it was planned with. If the bill changed since, this takes the new one, until any material is issued.',
+                ],
+            ],
+        ],
+        [
             'id' => 'complete',
             'heading' => 'Complete',
             'items' => [
@@ -35,6 +61,11 @@ return [
                 [
                     'label' => 'Why rejected',
                     'text' => 'Optional reasons, adding up to the rejects. They show on Production costs.',
+                ],
+                [
+                    'label' => 'Checks when made',
+                    'text' => 'With quality inspection, the product\'s checks when made, answered as it goes into stock. A failed check stops nothing; enter the failed units as rejects.',
+                    'needs' => 'quality',
                 ],
                 [
                     'label' => 'This finishes the order',

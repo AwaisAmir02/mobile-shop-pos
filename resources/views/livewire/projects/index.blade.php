@@ -5,6 +5,7 @@ use App\Enums\ProjectStatus;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Customer;
 use App\Models\Project;
+use App\Support\ProjectScope;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -16,6 +17,8 @@ use Livewire\Volt\Component;
  * An agency's projects (Company group P1, App\Actions\Projects): each one's
  * client, milestones and what has been billed. A project is opened here or
  * from an accepted quotation; its milestones are billed on its own page.
+ * Without Sales access the list has no amounts and starts none
+ * (App\Support\ProjectScope).
  */
 new #[Layout('layouts.app')] #[Title('Projects')] class extends Component
 {
@@ -32,12 +35,16 @@ new #[Layout('layouts.app')] #[Title('Projects')] class extends Component
     // Company group P2: billed in a foreign currency, booked in rupees at the rate on each bill's day.
     public string $currency = '';
     public string $exchangeRate = '';
+    // Billed by the hour as well, or only by the hour.
+    public string $hourlyRate = '';
     /** @var list<array{title: string, amount: string, due_on: string}> */
     public array $milestones = [];
 
     public function openForm(): void
     {
-        $this->reset('customerId', 'name', 'startsOn', 'dueOn', 'note', 'currency', 'exchangeRate');
+        abort_unless(ProjectScope::seesMoney(Auth::user()), 403);
+
+        $this->reset('customerId', 'name', 'startsOn', 'dueOn', 'note', 'currency', 'exchangeRate', 'hourlyRate');
         $this->milestones = [['title' => '', 'amount' => '', 'due_on' => '']];
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'project-form');
@@ -50,8 +57,13 @@ new #[Layout('layouts.app')] #[Title('Projects')] class extends Component
 
     public function save(): void
     {
+        abort_unless(ProjectScope::seesMoney(Auth::user()), 403);
+
         try {
-            $project = Projects::create(Auth::user()->shop_id, (int) $this->customerId, $this->name, $this->startsOn ?: null, $this->dueOn ?: null, $this->note, $this->milestones, Auth::id(), $this->currency, $this->exchangeRate);
+            $project = Projects::create(
+                Auth::user()->shop_id, (int) $this->customerId, $this->name, $this->startsOn ?: null, $this->dueOn ?: null, $this->note,
+                $this->milestones, Auth::id(), $this->currency, $this->exchangeRate, $this->hourlyRate,
+            );
         } catch (ValidationException $e) {
             $this->setErrorBag($e->errors());
 
@@ -64,39 +76,46 @@ new #[Layout('layouts.app')] #[Title('Projects')] class extends Component
 
     public function with(): array
     {
+        $money = ProjectScope::seesMoney(Auth::user());
+
         return [
-            'projects' => Project::query()->with(['customer', 'milestones'])
+            'money' => $money,
+            'projects' => ProjectScope::apply(Project::query(), Auth::user())->with(['customer', 'milestones'] + ($money ? ['milestones.sale' => Projects::withCollected(...), 'hourBills.sale' => Projects::withCollected(...)] : []))
                 ->when($this->show === 'active', fn ($q) => $q->where('status', ProjectStatus::Active->value), fn ($q) => $q->where('status', '!=', ProjectStatus::Active->value))
                 ->orderByDesc('number')
                 ->limit(200)
                 ->get(),
-            'customers' => Customer::query()->orderBy('name')->limit(500)->get(['id', 'name', 'business_name']),
+            'customers' => $money ? Customer::query()->orderBy('name')->limit(500)->get(['id', 'name', 'business_name']) : collect(),
         ];
     }
 }; ?>
 
 <div>
     <x-slot name="header">
-        <x-ui.page-header subtitle="Client work billed milestone by milestone">Projects</x-ui.page-header>
+        <x-ui.page-header :subtitle="\App\Support\ProjectScope::seesMoney(auth()->user()) ? 'Client work billed by milestone or by the hour' : 'Client work and when it is due'">Projects</x-ui.page-header>
     </x-slot>
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2" data-page-actions>
         <x-ui.segmented name="show" wire:model.live="show" :options="['active' => 'Active', 'closed' => 'Completed & cancelled']" label="Show" class="max-w-md" />
-        <x-ui.button wire:click="openForm" data-new-project>New Project</x-ui.button>
+        @if ($money)
+            <x-ui.button wire:click="openForm" data-new-project>New Project</x-ui.button>
+        @endif
     </div>
 
     @if ($projects->isEmpty())
-        <x-ui.empty-state title="No projects here" description="Start one with its client and milestones, or accept a quotation as a project." />
+        <x-ui.empty-state title="No projects here" :description="$money ? 'Start one with its client and milestones, or accept a quotation as a project.' : 'The projects you work on show here.'" />
     @else
-        <x-ui.table :headers="['Project', 'Client', 'Value', 'Billed', 'Due', '']" data-projects>
+        <x-ui.table :headers="$money ? ['Project', 'Client', 'Value', 'Billed', 'Received', 'Due', ''] : ['Project', 'Client', 'Due', '']" data-projects>
             @foreach ($projects as $project)
-                @php($value = round((float) $project->milestones->sum('amount'), 2))
-                @php($billed = round((float) $project->milestones->whereNotNull('sale_id')->sum('amount'), 2))
                 <tr wire:key="project-{{ $project->id }}">
                     <td class="px-4 py-2.5 text-sm font-semibold text-ink">{{ $project->name }}<span class="block text-xs font-normal text-ink-faint">{{ $project->reference() }} · {{ $project->status->label() }}</span></td>
                     <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $project->customer?->business_name ?: $project->customer?->name }}</td>
-                    <td class="px-4 py-2.5 text-sm text-ink">{{ $project->money($value) }}</td>
-                    <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $project->money($billed) }}</td>
+                    @if ($money)
+                        @php($value = Projects::value($project))
+                        <td class="px-4 py-2.5 text-sm text-ink">{{ $project->money($value['value']) }}</td>
+                        <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $project->money($value['billed']) }}</td>
+                        <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $project->money(Projects::collected($project, $project->milestones->toBase()->concat($project->hourBills))['received']) }}</td>
+                    @endif
                     <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $project->due_on?->format('d M Y') ?? '—' }}</td>
                     <td class="px-4 py-2.5 text-right text-sm"><a href="{{ route('projects.show', $project) }}" wire:navigate class="text-xs font-semibold text-link">Open</a></td>
                 </tr>
@@ -104,6 +123,7 @@ new #[Layout('layouts.app')] #[Title('Projects')] class extends Component
         </x-ui.table>
     @endif
 
+    @if ($money)
     <x-ui.modal name="project-form" max-width="2xl">
         <form wire:submit="save" class="space-y-4 p-6" data-project-form>
             <h2 class="text-lg font-bold text-ink">New project</h2>
@@ -130,6 +150,7 @@ new #[Layout('layouts.app')] #[Title('Projects')] class extends Component
                 @if ($currency !== '')
                     <x-ui.field label="Exchange rate" name="exchangeRate" for="projectRate" :help="'Rupees for 1 '.$currency.', expected'"><x-ui.input wire:model="exchangeRate" id="projectRate" type="number" min="0" step="0.0001" /></x-ui.field>
                 @endif
+                <x-ui.field :label="'Hourly rate ('.($currency !== '' ? $currency : 'Rs').')'" name="hourlyRate" for="projectHourly" help="Optional: to bill hours too. With a rate, milestones are optional"><x-ui.input wire:model="hourlyRate" id="projectHourly" type="number" min="0" step="0.01" /></x-ui.field>
             </div>
             <div class="space-y-2">
                 <h3 class="text-sm font-semibold text-ink">Milestones</h3>
@@ -148,4 +169,5 @@ new #[Layout('layouts.app')] #[Title('Projects')] class extends Component
             <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'project-form' })">Cancel</x-ui.button><x-ui.button type="submit">Start project</x-ui.button></div>
         </form>
     </x-ui.modal>
+    @endif
 </div>

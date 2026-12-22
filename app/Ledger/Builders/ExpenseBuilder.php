@@ -17,6 +17,14 @@ class ExpenseBuilder implements EntryBuilder
             return [];
         }
 
+        // Spare parts used on a machine were paid for when bought: they leave Inventory, not cash.
+        if ($document->maintenance_job_id !== null) {
+            return [
+                Line::debit(Chart::REPAIRS_MAINTENANCE, $document->amount, $document->expense_date, $document->branch_id),
+                Line::credit(Chart::INVENTORY, $document->amount, $document->expense_date, $document->branch_id),
+            ];
+        }
+
         // A franchise's share was a cost the day it was earned (FranchiseEntryBuilder): paying it settles what is owed.
         return [
             Line::debit($document->franchise_id !== null ? Chart::FRANCHISE_OWED : Chart::EXPENSES, $document->amount, $document->expense_date, $document->branch_id),

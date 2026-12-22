@@ -54,6 +54,10 @@ class LandedCosts
                 throw ValidationException::withMessages(['chargeAmount' => 'This shipment is cancelled.']);
             }
 
+            if (Inspections::awaitingOnShipment($shipment)) {
+                throw ValidationException::withMessages(['chargeAmount' => 'Some of this shipment is still awaiting inspection. Inspect it first, so the charge is spread over what passed.']);
+            }
+
             $batches = StockIn::withoutGlobalScopes()->whereIn('id', ImportShipments::batches($shipment)->pluck('id'))->orderBy('id')->lockForUpdate()->get();
 
             if ($batches->isEmpty()) {

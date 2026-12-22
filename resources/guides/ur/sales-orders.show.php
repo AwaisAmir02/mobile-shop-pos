@@ -15,6 +15,10 @@ return [
                     'text' => 'Jo maal diya aur jo paise mile darj karein. Baqi unki payment terms ke saath udhaar par.',
                 ],
                 [
+                    'label' => 'Pick list',
+                    'text' => 'Warehouse management ke saath: har cheez kahan se uthani hai, pehle No bin wala stock, phir bins code ki tarteeb se. Deliver hone par bins khud update ho jate hain.',
+                ],
+                [
                     'label' => 'Delivery challan',
                     'text' => 'Maal ke saath jane wala challan, customer ke dastakhat ke liye.',
                 ],

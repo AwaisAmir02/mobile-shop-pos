@@ -24,6 +24,7 @@ return [
                 ['label' => 'Cost price', 'text' => 'What the next batch to sell cost you.', 'needs' => 'sales-view-cost-price'],
                 ['label' => 'Sold, last 30 days', 'text' => 'How many were sold in the last 30 days.', 'needs' => 'sales'],
                 ['label' => 'Details', 'text' => 'Category, brand, unit, barcode and the rest, as entered on the product.'],
+                ['label' => 'In bins', 'text' => 'With warehouse management, the bins it is in and how much in each; the rest is under No bin.', 'needs' => 'warehouse'],
             ],
         ],
         [

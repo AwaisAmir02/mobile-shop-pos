@@ -26,6 +26,7 @@ return [
                 ['label' => 'Selling Price', 'text' => 'What this batch sells for on the register. The oldest stock sells first, at its own price.'],
                 ['label' => 'Expiry Date', 'text' => 'The last day it can be sold. It fills in from the product\'s Shelf Life when that is set.', 'feature' => 'expiry_tracking'],
                 ['label' => '×', 'text' => 'On a receipt line: takes it off the receipt before you save.'],
+                ['label' => 'Awaiting inspection', 'text' => 'With quality inspection, a product with checks on arrival isn\'t added to stock: it waits on Quality until it is inspected, and is paid for on Stock In History once it passes.', 'needs' => 'quality'],
             ],
         ],
         [

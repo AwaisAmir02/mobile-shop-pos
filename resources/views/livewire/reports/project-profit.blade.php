@@ -6,7 +6,7 @@ use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
-/** An agency's project profitability (Company group P2, ProjectProfitReport). */
+/** An agency's project profitability (Company group P2, ProjectProfitReport), and its retainers'. */
 new #[Layout('layouts.app')] #[Title('Project Profit')] class extends Component
 {
     #[Url(as: 'show', except: 'active')]
@@ -17,7 +17,9 @@ new #[Layout('layouts.app')] #[Title('Project Profit')] class extends Component
         $report = new ProjectProfitReport($this->show);
         $rows = $report->rows();
 
-        return ['rows' => $rows, 'totals' => $report->totals($rows)];
+        $retainers = $report->retainers();
+
+        return ['rows' => $rows, 'retainers' => $retainers, 'totals' => $report->totals(array_merge($rows, $retainers))];
     }
 }; ?>
 
@@ -37,6 +39,17 @@ new #[Layout('layouts.app')] #[Title('Project Profit')] class extends Component
         <x-ui.stat label="Profit" :value="'Rs '.number_format($totals['profit'], 2)" />
     </x-ui.stat-row>
 
+    @if ($retainers !== [])
+        <x-ui.table :headers="['Retainer', 'Billed', 'Hours', 'Staff time', 'Expenses', 'Profit', 'Margin']" class="mt-6" data-retainer-profit-report>
+            @foreach ($retainers as $row)
+                <tr wire:key="retainer-profit-{{ $row['retainer']->id }}">
+                    <td class="px-4 py-2.5 text-sm text-ink"><a href="{{ route('retainers.index') }}" wire:navigate class="font-semibold text-link">{{ $row['retainer']->name }}</a><span class="block text-xs text-ink-faint">{{ $row['retainer']->customer?->business_name ?: $row['retainer']->customer?->name }} · {{ $row['retainer']->status->label() }}</span></td>
+                    @include('livewire.reports.partials.profit-cells')
+                </tr>
+            @endforeach
+        </x-ui.table>
+    @endif
+
     @if ($rows === [])
         <x-ui.empty-state title="No projects here" description="Projects, the hours logged on them and expenses tagged to them show here." />
     @else
@@ -44,12 +57,7 @@ new #[Layout('layouts.app')] #[Title('Project Profit')] class extends Component
             @foreach ($rows as $row)
                 <tr wire:key="profit-{{ $row['project']->id }}">
                     <td class="px-4 py-2.5 text-sm text-ink"><a href="{{ route('projects.show', $row['project']) }}" wire:navigate class="font-semibold text-link">{{ $row['project']->name }}</a><span class="block text-xs text-ink-faint">{{ $row['project']->reference() }} · {{ $row['project']->customer?->business_name ?: $row['project']->customer?->name }}</span></td>
-                    <td class="px-4 py-2.5 text-sm text-ink">Rs {{ number_format($row['billed'] + $row['exchange'], 2) }}</td>
-                    <td class="px-4 py-2.5 text-sm text-ink-muted">{{ rtrim(rtrim(number_format($row['hours'], 2), '0'), '.') }}</td>
-                    <td class="px-4 py-2.5 text-sm text-ink-muted">Rs {{ number_format($row['labour'], 2) }}</td>
-                    <td class="px-4 py-2.5 text-sm text-ink-muted">Rs {{ number_format($row['expenses'], 2) }}</td>
-                    <td class="px-4 py-2.5 text-sm font-semibold {{ $row['profit'] < 0 ? 'text-danger' : 'text-ink' }}">Rs {{ number_format($row['profit'], 2) }}</td>
-                    <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $row['margin'] !== null ? $row['margin'].'%' : '—' }}</td>
+                    @include('livewire.reports.partials.profit-cells')
                 </tr>
             @endforeach
         </x-ui.table>

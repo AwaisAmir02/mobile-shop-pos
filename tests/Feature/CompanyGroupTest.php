@@ -51,9 +51,9 @@ class CompanyGroupTest extends TestCase
 
     public function test_each_sub_type_gets_its_own_tools(): void
     {
-        $this->assertSame([CompanyTool::Manufacturing, CompanyTool::Quotations, CompanyTool::ClientWithholding], BusinessCategory::Manufacturer->companyTools());
-        $this->assertSame([CompanyTool::Quotations, CompanyTool::ClientWithholding, CompanyTool::Imports], BusinessCategory::TradingCompany->companyTools());
-        $this->assertSame([CompanyTool::Quotations, CompanyTool::Projects, CompanyTool::Retainers, CompanyTool::ClientWithholding], BusinessCategory::Agency->companyTools());
+        $this->assertSame([CompanyTool::Manufacturing, CompanyTool::ProductionPlanning, CompanyTool::Warehouse, CompanyTool::Quality, CompanyTool::Capacity, CompanyTool::Maintenance, CompanyTool::Quotations, CompanyTool::ClientWithholding], BusinessCategory::Manufacturer->companyTools());
+        $this->assertSame([CompanyTool::Quotations, CompanyTool::ClientWithholding, CompanyTool::Imports, CompanyTool::Warehouse, CompanyTool::Quality], BusinessCategory::TradingCompany->companyTools());
+        $this->assertSame([CompanyTool::Quotations, CompanyTool::Proposals, CompanyTool::Projects, CompanyTool::Tasks, CompanyTool::Deliverables, CompanyTool::ClientPortal, CompanyTool::Retainers, CompanyTool::ClientWithholding], BusinessCategory::Agency->companyTools());
 
         foreach (BusinessCategory::cases() as $category) {
             if ($category->group() !== BusinessGroup::Company) {

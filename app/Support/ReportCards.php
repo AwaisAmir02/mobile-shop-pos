@@ -49,7 +49,7 @@ final class ReportCards
                 ['Sales report', 'Sales by day or month, customer, cashier, payment method, category or product.', 'reports.sales', 'cart', $can('sales')],
                 ['Gross profit', 'Revenue against the cost of goods sold, product by product.', 'profit.index', 'trend', $stock && $can('sales-view-cost-price')],
                 ['Sales history', 'Every sale with its payment status, customer and invoice.', 'sales.history', 'cart', $can('sales')],
-                ['Project profit', 'What each project billed against the staff time and expenses it took.', 'reports.project-profit', 'trend', $can('sales') && $uses(\App\Enums\CompanyTool::Projects)],
+                ['Project profit', 'What each project billed against the staff time and expenses it took.', 'reports.project-profit', 'trend', $can('sales') && ProjectScope::seesCosts($user) && $uses(\App\Enums\CompanyTool::Projects)],
                 ['Sales returns', 'Every return: how it was refunded and whether the goods went back to stock.', 'reports.sales-returns', 'receipt', $stock && $can('sales-returns')],
                 ['Promotions', 'What each promotion sold and what it took off.', 'reports.promotions', 'coins', $stock && $can('promotions')],
                 ['Sales by booker & route', 'Sales and gross profit by booker, route and brand.', 'sales-performance.index', 'trend', $uses(WholesaleTool::Routes)],

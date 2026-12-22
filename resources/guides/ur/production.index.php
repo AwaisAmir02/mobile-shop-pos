@@ -20,6 +20,11 @@ return [
                     'text' => 'Ingredients stock se nikaal kar jo bana use alag batch ki tarah daalta hai, ingredients ki qeemat se. Kami Food Reports par nazar aati hai.',
                 ],
                 [
+                    'label' => 'Checks when made',
+                    'text' => 'Quality inspection ke saath, product ke banane wale checks, batch ke saath jawab diye jate hain. Fail check kuch nahi rokta; fail units rejects mein likhein.',
+                    'needs' => 'quality',
+                ],
+                [
                     'label' => 'Expires on',
                     'text' => 'Jaldi expire hone wala pehle bikta hai, aur is tareekh ke baad nahin bik sakta.',
                 ],
