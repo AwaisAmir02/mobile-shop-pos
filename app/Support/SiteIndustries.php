@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\BusinessCategory;
 use App\Enums\BusinessGroup;
+use App\Support\SiteIndustries\HealthPages;
 
 /**
  * The marketing site's "who it's for" pages, behind the header's Industries
@@ -11,7 +12,8 @@ use App\Enums\BusinessGroup;
  * footer and the sitemap. Two levels, both served at /industries/{slug}:
  *
  *  - groups(): one overview page per BusinessGroup (Shops, Wholesale,
- *    Online, Salon & Gym, Repair, Schools, Food, Companies, Courier), listing its business types;
+ *    Online, Salon & Gym, Repair, Schools, Food, Companies, Courier, Health), listing its business types;
+ *    Health's pages live in SiteIndustries\HealthPages, for this file's size;
  *  - all(): one full page per business type (BusinessCategory), with the
  *    same shape as a SiteFeatures page plus `group`, `category` and `short`.
  *
@@ -290,6 +292,7 @@ class SiteIndustries
                 ],
                 'related' => ['payroll', 'cash-balances', 'reports'],
             ],
+            ...HealthPages::group(),
         ];
     }
 
@@ -1093,6 +1096,7 @@ class SiteIndustries
                 ],
                 'related' => ['multi-branch', 'cash-balances', 'reports'],
             ],
+            ...HealthPages::pages(),
         ];
     }
 

@@ -8,6 +8,8 @@
         ['site.pricing', 'site/pricing.blade.php', '0.9'],
         ['site.about', 'site/about.blade.php', '0.6'],
         ['site.contact', 'site/contact.blade.php', '0.6'],
+        ['site.terms', 'site/terms.blade.php', '0.3'],
+        ['site.privacy', 'site/privacy.blade.php', '0.3'],
         ['site.signup', 'site/signup.blade.php', '0.5'],
     ];
     $featuresModified = date('Y-m-d', max(@filemtime(app_path('Support/SiteFeatures.php')) ?: 0, @filemtime(resource_path('views/site/feature.blade.php')) ?: 0, @filemtime(resource_path('views/'.$layout)) ?: 0));

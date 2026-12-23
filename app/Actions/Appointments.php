@@ -22,11 +22,15 @@ use Illuminate\Validation\ValidationException;
  * Billing is the register's job (?appointment=ID): it fills the services and
  * the customer, and the sale it makes completes the appointment. A booking
  * that gives up its time (cancelled, or moved) offers it to the waitlist.
+ *
+ * A clinic's OPD books through here too (App\Actions\Opd): the booking also
+ * names the patient, and walk-in tokens run per doctor (queue_per_staff)
+ * rather than one queue for the whole shop.
  */
 class Appointments
 {
     /**
-     * @param  array{customer_id?: ?int, customer_name?: ?string, phone?: ?string, employee_id?: ?int, date: string, time?: ?string, walk_in?: bool, notes?: ?string}  $fields
+     * @param  array{customer_id?: ?int, patient_id?: ?int, customer_name?: ?string, phone?: ?string, employee_id?: ?int, date: string, time?: ?string, walk_in?: bool, notes?: ?string, queue_per_staff?: bool}  $fields
      * @param  list<array{service_item_id?: ?int, name?: ?string, employee_id?: ?int, price?: mixed, duration_minutes?: mixed}>  $services
      */
     public static function book(array $fields, array $services, int $shopId, ?int $userId): Appointment
@@ -51,7 +55,9 @@ class Appointments
             $queue = null;
 
             if ($walkIn) {
-                $queue = (int) Appointment::withoutGlobalScopes()->where('shop_id', $shopId)->whereDate('appointment_date', $date)->where('walk_in', true)->lockForUpdate()->max('queue_number') + 1;
+                $queue = (int) Appointment::withoutGlobalScopes()->where('shop_id', $shopId)->whereDate('appointment_date', $date)->where('walk_in', true)
+                    ->when(! empty($fields['queue_per_staff']), fn ($q) => $employeeId === null ? $q->whereNull('employee_id') : $q->where('employee_id', $employeeId))
+                    ->lockForUpdate()->max('queue_number') + 1;
             } else {
                 if (empty($fields['time'])) {
                     throw ValidationException::withMessages(['time' => 'Choose a time.']);
@@ -63,6 +69,7 @@ class Appointments
 
             $appointment = new Appointment([
                 'customer_id' => $fields['customer_id'] ?? null,
+                'patient_id' => $fields['patient_id'] ?? null,
                 'customer_name' => ! empty($fields['customer_id']) ? null : mb_substr(trim((string) $fields['customer_name']), 0, 100),
                 'phone' => ! empty($fields['customer_id']) ? null : (trim((string) ($fields['phone'] ?? '')) ?: null),
                 'employee_id' => $employeeId,

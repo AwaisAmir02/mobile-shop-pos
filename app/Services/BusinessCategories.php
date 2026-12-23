@@ -59,6 +59,11 @@ class BusinessCategories
             \App\Actions\CourierAreas::createStarters($shop->id);
         }
 
+        // A clinic or hospital starts with a few common tests (no ranges: each lab has its own), Sehat Card, and a hospital with a General department.
+        if ($category->group() === \App\Enums\BusinessGroup::Health) {
+            \App\Actions\HealthSetup::createStarters($shop);
+        }
+
         // A factory or importer buys materials by the kg, litre and metre.
         if (in_array($category, [BusinessCategory::Manufacturer, BusinessCategory::TradingCompany], true) && ! $shop->measured_units_enabled) {
             $shop->update(['measured_units_enabled' => true]);

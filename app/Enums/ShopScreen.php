@@ -102,6 +102,10 @@ enum ShopScreen: string
     case Franchises = 'franchises';
     case CodCash = 'cod-cash';
     case ParcelSetup = 'parcel-setup';
+    // Hospitals & Clinics: listed only for health businesses (grouped()). Two permissions on purpose: the front
+    // desk registers, books and bills without reading a chart; clinical access opens the records themselves.
+    case HealthDesk = 'health-desk';
+    case HealthClinical = 'health-clinical';
 
     public function label(): string
     {
@@ -192,6 +196,8 @@ enum ShopScreen: string
             self::Franchises => 'Franchises: Terms & Their Account',
             self::CodCash => 'COD Deposits, Shipper Payouts & Invoices',
             self::ParcelSetup => 'Courier Setup: Cities, Rates & Settings',
+            self::HealthDesk => 'Front Desk: Patients, OPD Tokens, Billing, Beds & Claims (no clinical records)',
+            self::HealthClinical => 'Clinical Records: Visit Notes, Diagnoses, Prescriptions & Results',
         };
     }
 
@@ -321,6 +327,8 @@ enum ShopScreen: string
             self::Franchises => 'franchises.index',
             self::CodCash => 'cod.index',
             self::ParcelSetup => 'courier-setup.index',
+            self::HealthDesk => 'patients.index',
+            self::HealthClinical => 'opd.index',
         };
     }
 
@@ -347,6 +355,7 @@ enum ShopScreen: string
             'School' => [self::Students, self::StudentAttendance, self::FeeVouchers, self::FeeSetup, self::Exams, self::Timetable, self::Transport, self::Batches, self::Homework, self::Library],
             'Food' => [self::FoodOrders, self::Kitchen, self::Menu, self::Production, self::Catering],
             'Courier' => [self::Parcels, self::ParcelDispatch, self::ParcelHubs, self::CodCash, self::Franchises, self::ParcelSetup],
+            'Health' => [self::HealthDesk, self::HealthClinical],
             // Each only for the companies whose tools have it (usedBy).
             'Company' => [self::Projects, self::Warehouse, self::Quality],
         ];
@@ -361,6 +370,10 @@ enum ShopScreen: string
 
         if ($shop !== null && ! $shop->isCourier()) {
             unset($groups['Courier']);
+        }
+
+        if ($shop !== null && ! $shop->isHealth()) {
+            unset($groups['Health']);
         }
 
         // A factory's Production screen is the bakery's, listed under its own group (Company group P1).

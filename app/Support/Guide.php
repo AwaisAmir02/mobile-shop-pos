@@ -70,6 +70,9 @@ final class Guide
         'reports.job-cards' => ['reports.index', 'services'],
         'reports.production' => ['reports.index', 'production'],
         'reports.catering' => ['reports.index', 'catering'],
+        // Health group: a patient's records and access log open at their part of the patient's page.
+        'patients.records' => ['patients.show', 'records'],
+        'patients.access-log' => ['patients.show', 'access-log'],
         // Courier group.
         'reports.courier' => ['reports.index', 'courier'],
         'reports.courier-network' => ['reports.index', 'courier-network'],

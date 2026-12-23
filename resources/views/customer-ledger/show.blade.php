@@ -122,6 +122,10 @@
         </section>
 @endif
 
+@if ($clinic)
+        <x-health.patient-link :clinic="$clinic" :token="$token" :shop="$shop" />
+@endif
+
         <section class="mt-6 rounded-2xl border border-line bg-surface shadow-soft">
             <h2 class="border-b border-line px-5 py-3.5 text-base font-bold text-ink">History</h2>
             @if ($history->isEmpty())

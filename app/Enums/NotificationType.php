@@ -28,6 +28,10 @@ enum NotificationType: string
     /** Courier group: a parcel's receiver told where it is, or sent the code the rider asks for. */
     case ParcelUpdate = 'parcel_update';
 
+    /** Health group, automatic: a patient's appointment coming up, or a report ready on their link. Never what it is about. */
+    case PatientReminder = 'patient_reminder';
+    case RecordReady = 'record_ready';
+
     /** The WhatsApp feature a shop needs on to send this. Order updates are part of ordering. */
     public function feature(): FeatureKey
     {
@@ -37,7 +41,8 @@ enum NotificationType: string
     public function pausesAtMessageLimit(): bool
     {
         return in_array($this, [self::ParcelUpdate, self::PaymentReminder, self::RestockAlert, self::ReviewRequest, self::Broadcast, self::AppointmentReminder,
-            self::RenewalReminder, self::ServiceDue, self::WaitlistOpening, self::AbsenceAlert, self::FeeVoucher, self::ExamResult, self::HomeworkDiary], true);
+            self::RenewalReminder, self::ServiceDue, self::WaitlistOpening, self::AbsenceAlert, self::FeeVoucher, self::ExamResult, self::HomeworkDiary,
+            self::PatientReminder, self::RecordReady], true);
     }
 
     public function label(): string
@@ -58,6 +63,8 @@ enum NotificationType: string
             self::ExamResult => 'Exam result',
             self::HomeworkDiary => 'Homework diary',
             self::ParcelUpdate => 'Parcel update',
+            self::PatientReminder => 'Patient reminder',
+            self::RecordReady => 'Record ready',
         };
     }
 }

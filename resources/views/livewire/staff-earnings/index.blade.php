@@ -196,7 +196,7 @@ new #[Layout('layouts.app')] #[Title('Staff Earnings')] class extends Component
             </x-ui.field>
             <x-ui.field label="Pays on" name="ruleTarget" for="ruleTarget">
                 <x-ui.select wire:model.live="ruleTarget" id="ruleTarget">
-                    @foreach (\App\Enums\CommissionTarget::cases() as $target)
+                    @foreach (CommissionTarget::forShop(Auth::user()->shop) as $target)
                         <option value="{{ $target->value }}">{{ $target->label() }}</option>
                     @endforeach
                 </x-ui.select>

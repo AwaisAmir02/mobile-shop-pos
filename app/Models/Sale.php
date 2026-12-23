@@ -45,6 +45,8 @@ class Sale extends Model
         'tip_amount',
         'tip_employee_id',
         'food_order_id',
+        // Hospitals: a bill posted during an admission, part of its running bill.
+        'admission_id',
     ];
 
     /** The columns' own defaults, so a sale just created reads 0 and not null. */

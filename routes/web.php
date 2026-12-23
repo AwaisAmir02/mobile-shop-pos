@@ -2,6 +2,7 @@
 
 use App\Enums\DeliveryProofKind;
 use App\Http\Controllers\DeliveryProofController;
+use App\Http\Controllers\PatientLinkController;
 use App\Http\Controllers\RepDeliveryController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -43,6 +44,8 @@ Route::middleware('throttle:site')->group(function () {
         ->name('site.pricing.group');
     Route::view('about', 'site.about')->name('site.about');
     Route::view('contact', 'site.contact')->name('site.contact');
+    Route::view('terms', 'site.terms')->name('site.terms');
+    Route::view('privacy', 'site.privacy')->name('site.privacy');
     // A route, not a file in public/: the live web root is a separate copy that a deploy doesn't refresh.
     Route::get('robots.txt', fn () => response(implode("
 ", [
@@ -65,6 +68,15 @@ Route::post('k/{token}/pay', [\App\Http\Controllers\CustomerLedgerController::cl
 Route::post('k/{token}/code', [\App\Http\Controllers\CustomerLedgerController::class, 'parentCode'])->middleware('throttle:5,1')->name('customer-ledger.parent-code');
 Route::post('k/{token}/verify', [\App\Http\Controllers\CustomerLedgerController::class, 'parentVerify'])->middleware('throttle:10,1')->name('customer-ledger.parent-verify');
 Route::get('k/{token}/report-card/{exam}/{student}', [\App\Http\Controllers\CustomerLedgerController::class, 'reportCard'])->whereNumber(['exam', 'student'])->middleware('throttle:20,1')->name('customer-ledger.report-card');
+// A patient's own prescriptions and reports on their payer's link, behind a code to the patient's phone (PatientLinkController).
+Route::post('k/{token}/patient/{patient}/code', [PatientLinkController::class, 'code'])
+    ->whereNumber('patient')->middleware('throttle:5,1')->name('customer-ledger.patient-code');
+Route::post('k/{token}/patient/{patient}/verify', [PatientLinkController::class, 'verify'])
+    ->whereNumber('patient')->middleware('throttle:10,1')->name('customer-ledger.patient-verify');
+Route::get('k/{token}/patient/{patient}/prescription/{record}', [PatientLinkController::class, 'prescription'])
+    ->whereNumber(['patient', 'record'])->middleware('throttle:20,1')->name('customer-ledger.patient-prescription');
+Route::get('k/{token}/patient/{patient}/report/{record}', [PatientLinkController::class, 'report'])
+    ->whereNumber(['patient', 'record'])->middleware('throttle:20,1')->name('customer-ledger.patient-report');
 // O9: the own-website API's developer docs (docs/channel-api-v1.md), public so a shop's developer can work alone.
 Route::get('developers/store-api', fn () => view('developers.store-api', ['html' => \Illuminate\Support\Str::markdown(file_get_contents(base_path('docs/channel-api-v1.md')), ['html_input' => 'escape', 'allow_unsafe_links' => false])]))->name('developers.store-api');
 // The developer guide's share link for one own-website connection: no token or secret on it, a test order button.
@@ -129,6 +141,8 @@ Route::post('webhooks/whatsapp', [\App\Http\Controllers\WhatsAppWebhookControlle
 
 Route::middleware(['auth'])->group(function () {
     Route::view('profile', 'profile')->name('profile');
+    // The second sign-in step for users who can open patient records (App\Support\TwoFactor).
+    Volt::route('two-factor', 'pages.auth.two-factor')->middleware('throttle:20,1')->name('two-factor');
     Volt::route('no-branch', 'no-branch.index')->name('no-branch');
 
     Route::middleware('shop.user')->group(function () {
@@ -285,6 +299,9 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('job-cards/create', 'job-cards.create')->name('job-cards.create')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('job-cards/history', 'job-cards.history')->name('job-cards.history')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('job-cards/{jobCard}', 'job-cards.show')->name('job-cards.show')->whereNumber('jobCard')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
+
+        // Hospitals & Clinics: patients, OPD, records, lab, dispensary, beds, theatre, claims (App\Enums\HealthTool).
+        require __DIR__.'/health.php';
 
         // Education group: shop.tool 404s unless the shop is a school, college or academy (App\Enums\EducationTool).
         // A teacher limited to their own classes is narrowed further inside each screen (App\Support\ClassScope).

@@ -37,6 +37,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
     ];
 
     /**
@@ -133,6 +135,9 @@ class User extends Authenticatable
             'is_rider' => 'boolean',
             'is_active' => 'boolean',
             'branch_ids' => 'array',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 
@@ -147,11 +152,17 @@ class User extends Authenticatable
             return false;
         }
 
+        // Clinical records are need-to-know, even for the owner of a hospital (Shop::ownerSeesClinical).
         if ($this->is_owner) {
-            return true;
+            return $this->shop === null || ! $this->shop->isHealth() || $this->shop->ownerSeesClinical() || ! self::isClinical($screen);
         }
 
         return $this->role?->hasAccess($screen) ?? false;
+    }
+
+    protected static function isClinical(ShopScreen|string $screen): bool
+    {
+        return ($screen instanceof ShopScreen ? $screen : ShopScreen::tryFrom($screen)) === ShopScreen::HealthClinical;
     }
 
     /**

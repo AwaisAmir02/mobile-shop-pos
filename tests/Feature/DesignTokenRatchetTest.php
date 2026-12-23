@@ -21,7 +21,8 @@ use Tests\TestCase;
  */
 class DesignTokenRatchetTest extends TestCase
 {
-    private const BUDGET = 98;
+    // 99: the two-step sign-in QR code sits on white in every theme, or phone cameras can't read it.
+    private const BUDGET = 99;
 
     /** The shared kit and shell must already be fully on tokens, apart from these. */
     private const KIT = [

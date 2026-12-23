@@ -2,16 +2,22 @@
 
 namespace App\Actions;
 
+use App\Enums\EducationTool;
+use App\Enums\FoodTool;
+use App\Enums\HealthTool;
 use App\Enums\MembershipKind;
 use App\Enums\RecordStatus;
 use App\Enums\SaleLineKind;
 use App\Enums\SalePaymentMethod;
+use App\Enums\ServiceTradeTool;
 use App\Models\Employee;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\ServiceItem;
+use App\Models\Shop;
+use App\Support\PlanCatalogue;
 use App\Support\Quantity;
 use Carbon\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -46,7 +52,7 @@ class ServiceLines
         $items = [];
         $subtotal = 0.0;
         $staff = Employee::withoutGlobalScopes()->where('shop_id', $shopId)->pluck('id')->all();
-        $shop = \App\Models\Shop::find($shopId);
+        $shop = Shop::find($shopId);
 
         foreach (array_values($lines) as $i => $line) {
             $key = "services.{$i}";
@@ -54,15 +60,16 @@ class ServiceLines
 
             // Each kind of line is sold with its plan row; a row off the shop's plan can't be billed.
             $row = match ($kind) {
-                SaleLineKind::Service => \App\Enums\ServiceTradeTool::ServiceMenu,
-                SaleLineKind::Membership, SaleLineKind::Package => \App\Enums\ServiceTradeTool::Memberships,
-                SaleLineKind::Fee => \App\Enums\EducationTool::Fees,
-                SaleLineKind::Menu => \App\Enums\FoodTool::Menu,
+                SaleLineKind::Service => ServiceTradeTool::ServiceMenu,
+                SaleLineKind::Membership, SaleLineKind::Package => ServiceTradeTool::Memberships,
+                SaleLineKind::Fee => EducationTool::Fees,
+                SaleLineKind::Menu => FoodTool::Menu,
+                SaleLineKind::Consultation => HealthTool::Opd,
                 default => null,
             };
 
-            if ($row !== null && $shop !== null && ! $shop->planAllowsRow(\App\Support\PlanCatalogue::toolKey($row))) {
-                throw ValidationException::withMessages([$key => \App\Support\PlanCatalogue::toolLabel($row).' isn’t in your plan.']);
+            if ($row !== null && $shop !== null && ! $shop->planAllowsRow(PlanCatalogue::toolKey($row))) {
+                throw ValidationException::withMessages([$key => PlanCatalogue::toolLabel($row).' isn’t in your plan.']);
             }
             $quantity = max(1, (int) ($line['quantity'] ?? 1));
             $performer = ! empty($line['performed_by']) ? (int) $line['performed_by'] : null;
@@ -77,7 +84,7 @@ class ServiceLines
                 SaleLineKind::Package => self::packageRow($line, $shopId, $customerId, $saleDate, $key, $quantity),
                 SaleLineKind::Fee => self::feeRow($line, $shopId, $customerId, $key),
                 SaleLineKind::Menu => self::menuRow($line, $shopId, $key),
-                SaleLineKind::Custom => self::customRow($line, $key),
+                SaleLineKind::Custom, SaleLineKind::Consultation => self::customRow($line, $key),
                 default => throw ValidationException::withMessages([$key => 'That line isn\'t a service, a membership or a package session.']),
             };
 
@@ -159,6 +166,8 @@ class ServiceLines
         CateringEvents::billCancelled($sale);
         // Courier group: a parcel's receipt is cancelled with the parcel.
         Consignments::billCancelled($sale);
+        // Health group: the visit, tests and operation can be billed again, the prescription given out again.
+        HealthBilling::billCancelled($sale);
     }
 
     /** Whether the sale has any line that isn't goods. */

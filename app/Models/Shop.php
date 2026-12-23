@@ -34,6 +34,7 @@ class Shop extends Model
         'admission_form_enabled' => false,
         // Education group: automatic parent alerts, the usual due day and the late fine.
         'school_alerts_enabled' => true,
+        'health_alerts_enabled' => true,
         'fee_due_day' => 10,
         'fee_late_fine' => 0,
         'fee_share_basis' => 'after_concessions',
@@ -87,6 +88,8 @@ class Shop extends Model
         'admission_form_enabled',
         'library_settings',
         'school_alerts_enabled',
+        'health_alerts_enabled',
+        'owner_clinical_access',
         'fee_due_day',
         'fee_late_fine',
         'fee_share_basis',
@@ -177,6 +180,8 @@ class Shop extends Model
             'admission_form_enabled' => 'boolean',
             'library_settings' => 'array',
             'school_alerts_enabled' => 'boolean',
+            'health_alerts_enabled' => 'boolean',
+            'owner_clinical_access' => 'boolean',
             'fee_due_day' => 'integer',
             'fee_late_fine' => 'decimal:2',
             'fee_share_basis' => \App\Enums\FeeShareBasis::class,
@@ -486,6 +491,26 @@ class Shop extends Model
     }
 
     /**
+     * A clinic or hospital. The one check for "is this a health business";
+     * the per-sub-type tools on top are usesTool().
+     */
+    public function isHealth(): bool
+    {
+        return $this->business_category?->group() === BusinessGroup::Health;
+    }
+
+    /**
+     * Whether the owner opens clinical records without a clinical role. A
+     * clinic's owner is nearly always its doctor, so yes unless switched off;
+     * a hospital's owner is management, and as in any hospital the records
+     * are need-to-know, so no unless switched on (Health Setup, logged).
+     */
+    public function ownerSeesClinical(): bool
+    {
+        return $this->owner_clinical_access ?? $this->business_category === BusinessCategory::Clinic;
+    }
+
+    /**
      * Whether it bills other businesses, so its customer form keeps their
      * business name and NTN / STRN and its invoice names who it is billed to:
      * a wholesale business, a company or a courier (its shippers are businesses).
@@ -530,7 +555,7 @@ class Shop extends Model
      */
     public function usesTool(
         WholesaleTool|RetailTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool
-            |\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool $tool,
+            |\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool|\App\Enums\HealthTool $tool,
     ): bool
     {
         // Its trade uses it, and its plan sells it (owner, 2026-12-18): every tool is a row its group's plans tick.
@@ -541,7 +566,7 @@ class Shop extends Model
     /** Whether its trade (and any related trade it runs) has the tool, whatever its plan says. */
     public function tradeUsesTool(
         WholesaleTool|RetailTool|\App\Enums\OnlineTool|\App\Enums\ServiceTradeTool|\App\Enums\EducationTool
-            |\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool $tool,
+            |\App\Enums\FoodTool|\App\Enums\CompanyTool|\App\Enums\CourierTool|\App\Enums\SharedTool|\App\Enums\HealthTool $tool,
     ): bool
     {
         $tools = match (true) {
@@ -562,6 +587,7 @@ class Shop extends Model
             ),
             $tool instanceof \App\Enums\OnlineTool => $this->business_category?->onlineTools() ?? [],
             $tool instanceof \App\Enums\EducationTool => array_merge($this->business_category?->educationTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->educationTools(), $this->businessAddons())),
+            $tool instanceof \App\Enums\HealthTool => $this->business_category?->healthTools() ?? [],
             $tool instanceof \App\Enums\FoodTool => array_merge($this->business_category?->foodTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->foodTools(), $this->businessAddons())),
             default => array_merge($this->business_category?->serviceTradeTools() ?? [], ...array_map(fn (BusinessCategory $c) => $c->serviceTradeTools(), $this->businessAddons())),
         };

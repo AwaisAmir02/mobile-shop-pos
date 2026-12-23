@@ -199,6 +199,7 @@ class StaffEarnings
             CommissionTarget::MembershipPlan => $kind === SaleLineKind::Membership && $rule->target_id === $item->membership_plan_id,
             CommissionTarget::AllMemberships => $kind === SaleLineKind::Membership,
             CommissionTarget::Products => $kind === SaleLineKind::Product,
+            CommissionTarget::Consultations => $kind === SaleLineKind::Consultation,
         });
 
         return $matches->sortByDesc(fn (StaffCommissionRule $rule) => ($rule->employee_id !== null ? 10 : 0) + $rule->target->specificity())->first();

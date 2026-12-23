@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\EducationTool;
 use App\Enums\CourierTool;
 use App\Enums\FoodTool;
+use App\Enums\HealthTool;
 use App\Enums\OnlineTool;
 use App\Enums\ServiceTradeTool;
 use App\Enums\ShopTerm;
@@ -100,6 +101,10 @@ final class ReportCards
             'Food' => [
                 ['Food reports', 'Items sold with their food cost, bills by order type, tax, tips and voids.', 'food-reports.index', 'trend', $uses(FoodTool::Orders)],
                 ['Catering events', 'Each event\'s bill, food cost and profit, in all and per head.', 'reports.catering', 'trend', $can('catering') && $uses(FoodTool::Catering)],
+            ],
+            'Health' => [
+                ['Health report', 'Takings from visits and admissions, by department and by doctor.', 'health-report.index', 'trend',
+                    $can('reports') && $uses(HealthTool::Patients)],
             ],
             'People' => [
                 ['Party ledger', 'A running statement for any customer or vendor.', 'party-ledger.index', 'book', $can('party-ledger')],

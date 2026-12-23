@@ -34,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
         // Every signed-in page and Livewire action: a paused or closed business signs its users out.
         $middleware->web(append: [\App\Http\Middleware\EnsureShopOpen::class]);
+        // Users who can open clinical records: signed out when idle, and through two-step sign-in first.
+        $middleware->web(append: [\App\Http\Middleware\EndIdleClinicalSession::class, \App\Http\Middleware\EnsureTwoFactorPassed::class]);
 
         $middleware->validateCsrfTokens(except: [
             'webhooks/*',

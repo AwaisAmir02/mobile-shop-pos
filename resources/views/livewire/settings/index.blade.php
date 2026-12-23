@@ -116,6 +116,8 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
     // Agencies: a role that sees only the projects its people are on the team of (App\Support\ProjectScope).
     public bool $roleOwnProjectsOnly = false;
 
+    public bool $roleOwnPatientsOnly = false;
+
     // Commission Percentages
     // Returns policy (owner only)
     public string $returnWindowDays = '30';
@@ -1007,7 +1009,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
     {
         abort_unless(Auth::user()->hasAccessTo('users'), 403);
 
-        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly', 'roleOwnProjectsOnly']);
+        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly', 'roleOwnProjectsOnly', 'roleOwnPatientsOnly']);
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'role-form');
     }
@@ -1023,6 +1025,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
         $this->rolePermissions = $role->permissions ?? [];
         $this->roleOwnClassesOnly = (bool) $role->own_classes_only;
         $this->roleOwnProjectsOnly = (bool) $role->own_projects_only;
+        $this->roleOwnPatientsOnly = (bool) $role->own_patients_only;
 
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'role-form');
@@ -1055,11 +1058,16 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             $role->own_projects_only = $this->roleOwnProjectsOnly;
         }
 
+        // Only clinics and hospitals have patients to limit a doctor's role to.
+        if (Auth::user()->shop->isHealth()) {
+            $role->own_patients_only = $this->roleOwnPatientsOnly;
+        }
+
         $role->save();
 
         $this->toastSuccess($this->roleEditingId ? 'Role updated.' : 'Role created.');
         $this->dispatch('close-modal', name: 'role-form');
-        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly', 'roleOwnProjectsOnly']);
+        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly', 'roleOwnProjectsOnly', 'roleOwnPatientsOnly']);
     }
 
     public function deleteRole(int $id): void
@@ -1081,7 +1089,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
     public function closeRoleForm(): void
     {
         $this->dispatch('close-modal', name: 'role-form');
-        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly', 'roleOwnProjectsOnly']);
+        $this->reset(['roleEditingId', 'roleName', 'rolePermissions', 'roleOwnClassesOnly', 'roleOwnProjectsOnly', 'roleOwnPatientsOnly']);
     }
 
     // ── Commission Percentages ───────────────────────────────────────
@@ -2192,6 +2200,13 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
                 <div data-own-classes>
                     <x-ui.checkbox wire:model="roleOwnClassesOnly" value="1" label="Only their own classes (for teachers)" />
                     <p class="mt-1 text-xs text-ink-faint">They see only the students, attendance and fees of the sections they teach (Students → Classes → Teachers).</p>
+                </div>
+@endif
+@if (auth()->user()->shop->isHealth())
+                <div data-own-patients>
+                    <x-ui.checkbox wire:model="roleOwnPatientsOnly" value="1" label="Only their own patients (for doctors)" />
+                    <p class="mt-1 text-xs text-ink-faint">They see only the records of patients they have seen or have booked
+                        (their own visits, admissions and tests). Leave it off for front desk and nurses who cover every doctor.</p>
                 </div>
 @endif
 @if (auth()->user()->shop->usesTool(\App\Enums\CompanyTool::Projects))

@@ -20,6 +20,7 @@ use App\ReportQueries\ExamResults;
 use App\Support\ApiShopContext;
 use App\Support\CustomerLedgerView;
 use App\Support\ParentAccess;
+use App\Support\PatientLinkView;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -32,7 +33,8 @@ use Illuminate\View\View;
  */
 class CustomerLedgerController extends Controller
 {
-    protected function customer(string $token): Customer
+    /** The customer a ledger link (/k/…) belongs to; 404 for anything else. Also the patient link's way in (PatientLinkController). */
+    public static function customerFor(string $token): Customer
     {
         abort_unless(strlen($token) === 32 && ctype_alnum($token), 404);
 
@@ -46,7 +48,7 @@ class CustomerLedgerController extends Controller
 
     public function show(string $token): View
     {
-        $customer = $this->customer($token);
+        $customer = self::customerFor($token);
 
         return ApiShopContext::current()->run($customer->shop_id, function () use ($customer) {
             $view = new CustomerLedgerView($customer);
@@ -61,6 +63,7 @@ class CustomerLedgerController extends Controller
                 'gateway' => PaymentGatewayConnection::activeFor($customer->shop_id),
                 'token' => $customer->ledger_token,
                 'school' => $this->school($customer, $shop),
+                'clinic' => PatientLinkView::section($customer, $shop),
             ]);
         });
     }
@@ -122,7 +125,7 @@ class CustomerLedgerController extends Controller
     /** A child's report card, for the parent: only once the code is entered, only a published exam, only their own child. */
     public function reportCard(string $token, int $exam, int $student): \Symfony\Component\HttpFoundation\StreamedResponse
     {
-        $customer = $this->customer($token);
+        $customer = self::customerFor($token);
         abort_unless(ParentAccess::granted($customer), 403);
         abort_unless($customer->shop?->usesTool(EducationTool::Exams), 404);
 
@@ -137,7 +140,7 @@ class CustomerLedgerController extends Controller
     /** Sends the parent a code to open attendance. */
     public function parentCode(Request $request, string $token): RedirectResponse
     {
-        $customer = $this->customer($token);
+        $customer = self::customerFor($token);
 
         try {
             ParentAccess::sendCode($customer, $request->ip());
@@ -150,7 +153,7 @@ class CustomerLedgerController extends Controller
 
     public function parentVerify(Request $request, string $token): RedirectResponse
     {
-        $customer = $this->customer($token);
+        $customer = self::customerFor($token);
         $code = (string) $request->validate(['code' => ['required', 'string', 'max:10']])['code'];
 
         if (! ParentAccess::verify($customer, $code)) {
@@ -162,7 +165,7 @@ class CustomerLedgerController extends Controller
 
     public function pay(Request $request, string $token): View|RedirectResponse
     {
-        $customer = $this->customer($token);
+        $customer = self::customerFor($token);
         $connection = PaymentGatewayConnection::activeFor($customer->shop_id) ?? abort(404);
         $data = $request->validate(['amount' => ['required', 'numeric']]);
 

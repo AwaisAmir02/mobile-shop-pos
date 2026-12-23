@@ -65,6 +65,8 @@ enum ShopModule: string
     case Catering = 'catering';
     // Courier group: parcels, riders, COD and setup, one switch.
     case Parcels = 'parcels';
+    // Hospitals & Clinics: the front desk and the clinical records, one switch.
+    case Health = 'health';
 
     /** @return array<int, ShopScreen> the main screen first */
     public function screens(): array
@@ -93,6 +95,7 @@ enum ShopModule: string
             self::Students => [ShopScreen::Students, ShopScreen::StudentAttendance, ShopScreen::FeeVouchers, ShopScreen::FeeSetup],
             self::FoodOrders => [ShopScreen::FoodOrders, ShopScreen::Kitchen],
             self::Parcels => [ShopScreen::Parcels, ShopScreen::ParcelDispatch, ShopScreen::ParcelHubs, ShopScreen::CodCash, ShopScreen::Franchises, ShopScreen::ParcelSetup],
+            self::Health => [ShopScreen::HealthDesk, ShopScreen::HealthClinical],
             default => [ShopScreen::from($this->value)],
         };
     }
@@ -186,6 +189,7 @@ enum ShopModule: string
             self::Production => 'Production',
             self::Catering => 'Food: Catering & Events',
             self::Parcels => 'Courier: Parcels, Riders & COD',
+            self::Health => 'Health: Patients, OPD, Records & Beds',
             default => $this->mainScreen()->label(),
         };
     }
@@ -234,6 +238,7 @@ enum ShopModule: string
             'School' => [self::Students, self::Exams, self::Timetable, self::Transport, self::Batches, self::Homework, self::Library],
             'Food' => [self::FoodOrders, self::Menu, self::Production, self::Catering],
             'Courier' => [self::Parcels],
+            'Health' => [self::Health],
         ];
 
         if ($shop !== null && ! $shop->isEducation()) {
@@ -246,6 +251,10 @@ enum ShopModule: string
 
         if ($shop !== null && ! $shop->isCourier()) {
             unset($groups['Courier']);
+        }
+
+        if ($shop !== null && ! $shop->isHealth()) {
+            unset($groups['Health']);
         }
 
         // A factory's Production screen is the bakery's, listed under its own group (Company group P1).

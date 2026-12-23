@@ -219,6 +219,9 @@ class SidebarVisibilityGuardTest extends TestCase
             'parcel-dispatch' => [[]],
             'parcel-hubs' => [[]],
             'franchises' => [[]],
+            // Health group: its links are in a clinic's or hospital's sidebar only (HealthNav).
+            'health-desk' => [[]],
+            'health-clinical' => [[]],
             'cod-cash' => [[]],
             'parcel-setup' => [[]],
         ];

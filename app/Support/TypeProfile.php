@@ -132,6 +132,15 @@ final readonly class TypeProfile
                 terms: [...self::clients(), Term::Sales->value => 'Invoices', Term::Udhaar->value => 'Receivables', Term::ServiceMenu->value => 'Services'],
             ),
 
+            // ── Hospitals & Clinics ──
+            // Its bills come from visits and admissions; the register stays for counter sales. Stock is the
+            // dispensary's, switched on when the dispensary starts (HealthSetup::startDispensary).
+            Type::Clinic, Type::Hospital => new self(
+                has: [Module::Sales], optional: [Module::Stock], with: [Module::Promotions->value => Module::Stock],
+                categories: ['Medicines', 'Consumables'],
+                terms: [Term::Customers->value => 'Payer Accounts', Term::Customer->value => 'Payer', Term::Udhaar->value => 'Dues', Term::Sales->value => 'Bills'],
+            ),
+
             // ── Courier & Logistics ──
             // No till: its bills come from parcels (walk-in receipts, payouts, monthly invoices). One that also
             // sells flyers and boxes switches stock on, and the register comes with it.

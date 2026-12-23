@@ -9,6 +9,7 @@ use App\Enums\CourierTool;
 use App\Enums\EducationTool;
 use App\Enums\FeatureKey;
 use App\Enums\FoodTool;
+use App\Enums\HealthTool;
 use App\Enums\LimitKey;
 use App\Enums\OnlineTool;
 use App\Enums\RetailTool;
@@ -99,7 +100,7 @@ final class PlanCatalogue
     }
 
     /** The row key a tool is stored under. */
-    public static function toolKey(WholesaleTool|RetailTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool $tool): string
+    public static function toolKey(WholesaleTool|RetailTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool|HealthTool $tool): string
     {
         return 'tool:'.$tool->value;
     }
@@ -177,6 +178,7 @@ final class PlanCatalogue
         return [
             ...$type->retailTools(), ...$type->wholesaleTools(), ...$type->onlineTools(), ...$type->serviceTradeTools(), ...$type->educationTools(),
             ...$type->foodTools(), ...$type->companyTools(), ...$type->courierTools(), ...$type->optionalCourierTools(), ...$type->sharedTools(), ...$type->optionalSharedTools(),
+            ...$type->healthTools(),
         ];
     }
 
@@ -192,6 +194,7 @@ final class PlanCatalogue
             BusinessGroup::Food => FoodTool::cases(),
             BusinessGroup::Company => CompanyTool::cases(),
             BusinessGroup::Courier => CourierTool::cases(),
+            BusinessGroup::Health => HealthTool::cases(),
         };
 
         $order = [];
@@ -205,7 +208,7 @@ final class PlanCatalogue
         return $order;
     }
 
-    public static function toolLabel(WholesaleTool|RetailTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool $tool): string
+    public static function toolLabel(WholesaleTool|RetailTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool|HealthTool $tool): string
     {
         return match ($tool) {
             RetailTool::CashShifts => 'Cashier shifts & cash drawer counts',
@@ -289,6 +292,17 @@ final class PlanCatalogue
             CourierTool::ShipperApi => 'Booking API for shippers',
             SharedTool::Enquiries => 'Enquiries & follow-ups',
             SharedTool::PurchaseSuggestions => 'Purchase suggestions',
+            HealthTool::Patients => 'Patient registration & MR numbers',
+            HealthTool::Opd => 'Doctors\' appointments & OPD tokens',
+            HealthTool::Consultations => 'Consultation notes & prescriptions',
+            HealthTool::ResultsLink => 'Patient results link (one-time code)',
+            HealthTool::LabOrders => 'Lab & radiology orders with results',
+            HealthTool::Dispensary => 'In-house dispensary',
+            HealthTool::PanelBilling => 'Panel & insurance claims',
+            HealthTool::Departments => 'Departments & their revenue',
+            HealthTool::Wards => 'Wards, rooms & bed board',
+            HealthTool::Admissions => 'Admissions, running bill & discharge',
+            HealthTool::Theatre => 'Operation theatre & procedure packages',
         };
     }
 
@@ -338,6 +352,8 @@ final class PlanCatalogue
             BusinessCategory::Agency => 'agencies',
             BusinessCategory::LocalCourier => 'local couriers',
             BusinessCategory::CourierNetwork => 'courier networks',
+            BusinessCategory::Clinic => 'clinics',
+            BusinessCategory::Hospital => 'hospitals',
         };
     }
 }

@@ -34,6 +34,7 @@ Schedule::command('services:reminders')->everyFifteenMinutes()->withoutOverlappi
 // Salon / gym booking page: a lapsed waitlist offer passes to the next person waiting.
 Schedule::command('bookings:waitlist')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('school:alerts')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('health:alerts')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('food:reminders')->everyFifteenMinutes()->withoutOverlapping();
 // Courier group: delivery photos are kept for six months.
 Schedule::command('parcels:clean-photos')->dailyAt('00:50')->timezone('Asia/Karachi')->withoutOverlapping();

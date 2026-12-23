@@ -11,6 +11,7 @@ use App\Models\StockIn;
 use App\Models\StoreCreditEntry;
 use App\Models\User;
 use App\Support\ReportCards;
+use App\Support\TwoFactor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -75,14 +76,21 @@ class ReportsHubTest extends TestCase
             'manufacturer' => ['manufacturer', [...$noPromotions($retail), 'cheques.index', 'dues-aging.index', 'staff-attendance.index', 'reports.production', 'reports.manufacturing']],
             'importer / trading house' => ['trading_company', [...$noPromotions($retail), 'cheques.index', 'dues-aging.index', 'staff-attendance.index']],
             'agency' => ['agency', ['dues-aging.index', 'staff-attendance.index', 'reports.client-visits', 'reports.project-profit']],
+            // Clinics and hospitals: their own report, doctors' shares and attendance, and the dispensary's register of controlled medicines.
+            'clinic' => ['clinic', ['health-report.index', 'staff-earnings.index', 'staff-attendance.index', 'prescriptions.index']],
+            'hospital' => ['hospital', ['health-report.index', 'staff-earnings.index', 'staff-attendance.index', 'prescriptions.index']],
         ];
     }
 
     private function owner(?string $category, array $attributes = []): User
     {
         $shop = Shop::create(['name' => 'Shop '.($category ?? 'legacy'), 'business_category' => $category] + $attributes);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'is_owner' => true]);
 
-        return User::factory()->create(['shop_id' => $shop->id, 'is_owner' => true]);
+        // A clinic's owner opens clinical records, so signs in with the second step too.
+        $this->withSession([TwoFactor::SESSION_KEY => $owner->id]);
+
+        return $owner;
     }
 
     /** @return list<string> the cards on the page, as ReportCards::keys() names them */

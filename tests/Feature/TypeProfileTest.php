@@ -8,6 +8,7 @@ use App\Enums\ShopTerm;
 use App\Enums\TypeModule;
 use App\Models\Shop;
 use App\Models\User;
+use App\Support\TwoFactor;
 use App\Support\TypeProfile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -56,6 +57,11 @@ class TypeProfileTest extends TestCase
             'Timetable', 'Transport', 'Staff Attendance'];
         $foodMenu = [...$base, 'Customers', 'Balance Due', 'Food Orders', 'Menu', 'Food Reports', 'Food Setup', 'Staff Attendance', 'Stock In', 'Suppliers', 'Get a Website'];
         $companyMenu = [...$base, 'Invoices', 'Customers', 'Receivables', 'Enquiries', 'Quotations', 'Staff Attendance', 'Materials & Goods', 'Stock In', 'Vendors', 'Cheques', 'Get a Website'];
+        // Hospitals & Clinics: bills on payer accounts, stock only for the dispensary.
+        $clinic = ['has' => ['sales'], 'optional' => ['stock'], 'with' => ['promotions' => 'stock'], 'categories' => ['Medicines', 'Consumables'],
+            'terms' => ['customers' => 'Payer Accounts', 'customer' => 'Payer', 'udhaar' => 'Dues', 'sales' => 'Bills'], 'tabs' => [...self::TABS, 'modules', 'sales-tax'],
+            'menu' => [...$base, 'Bills', 'Payer Accounts', 'Dues', 'Patients', 'OPD', 'Lab', 'Dispensary', 'Panel Claims', 'Health Setup',
+                'Online Booking', 'Service Menu', 'Staff', 'Get a Website']];
         $courier = ['has' => [], 'optional' => ['stock'], 'with' => ['sales' => 'stock', 'promotions' => 'stock'], 'categories' => ['Packing material'],
             'terms' => ['customers' => 'Shippers', 'customer' => 'Shipper', 'udhaar' => 'Receivables', 'sales' => 'Counter Sales'], 'tabs' => [...self::TABS, 'sales-tax', 'modules', 'integrations'],
             'menu' => [...$base, 'Shippers', 'Receivables', 'Parcels', 'Pickups', 'Run Sheets', 'Partner Couriers', 'COD Cash', 'Shipper Invoices', 'Courier Setup', 'Get a Website']];
@@ -111,6 +117,10 @@ class TypeProfileTest extends TestCase
             'agency' => ['has' => ['sales'], 'optional' => ['stock'], 'with' => ['promotions' => 'stock'], 'categories' => [], 'terms' => [...$clients, 'sales' => 'Invoices', 'udhaar' => 'Receivables', 'service_menu' => 'Services'], 'tabs' => [...self::TABS, 'sales-tax', 'modules'],
                 'menu' => [...array_diff($companyMenu, ['Customers', 'Materials & Goods', 'Stock In', 'Vendors', 'Cheques']), 'Clients', 'Proposals', 'Projects', 'Tasks', 'Timesheets', 'Staff', 'Retainers', 'Services']],
 
+            'clinic' => $clinic,
+            // A hospital's owner doesn't open clinical records until they switch it on, so no Lab or Dispensary.
+            'hospital' => [...$clinic, 'menu' => [...array_diff($clinic['menu'], ['Lab', 'Dispensary']), 'Beds', 'Theatre']],
+
             'local_courier' => $courier,
             'courier_network' => ['menu' => [...$courier['menu'], 'Hubs & Bags', 'Franchises']] + $courier,
         ];
@@ -125,8 +135,12 @@ class TypeProfileTest extends TestCase
     private function owner(?string $type): User
     {
         $shop = Shop::create(['name' => 'Shop '.$type, 'business_category' => $type]);
+        $owner = User::factory()->create(['shop_id' => $shop->id, 'is_owner' => true]);
 
-        return User::factory()->create(['shop_id' => $shop->id, 'is_owner' => true]);
+        // A clinic's owner opens clinical records, so signs in with the second step too.
+        $this->withSession([TwoFactor::SESSION_KEY => $owner->id]);
+
+        return $owner;
     }
 
     public function test_every_business_type_has_its_expected_set_written_here(): void

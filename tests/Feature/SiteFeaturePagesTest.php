@@ -98,9 +98,9 @@ class SiteFeaturePagesTest extends TestCase
 
     public function test_every_business_group_and_business_type_has_its_page(): void
     {
-        $this->assertSame(['retail-shops', 'wholesale-distribution', 'online-sellers', 'salon-gym-fitness', 'repair-service-centres', 'schools-academies', 'food-restaurants', 'companies-agencies', 'courier-logistics'], SiteIndustries::groupSlugs());
+        $this->assertSame(['retail-shops', 'wholesale-distribution', 'online-sellers', 'salon-gym-fitness', 'repair-service-centres', 'schools-academies', 'food-restaurants', 'companies-agencies', 'courier-logistics', 'hospitals-clinics'], SiteIndustries::groupSlugs());
         $this->assertSame(
-            ['mobile-shop', 'pharmacy', 'kiryana-store', 'clothing-shoes', 'wholesaler', 'trader', 'distributor', 'social-seller', 'daraz-seller', 'online-brand', 'salon', 'spa', 'gym', 'personal-training', 'repair-workshop', 'school', 'college', 'academy', 'restaurants', 'home-kitchens', 'bakeries-sweets', 'catering-events', 'manufacturers', 'importers-trading', 'agencies', 'local-courier', 'courier-network'],
+            ['mobile-shop', 'pharmacy', 'kiryana-store', 'clothing-shoes', 'wholesaler', 'trader', 'distributor', 'social-seller', 'daraz-seller', 'online-brand', 'salon', 'spa', 'gym', 'personal-training', 'repair-workshop', 'school', 'college', 'academy', 'restaurants', 'home-kitchens', 'bakeries-sweets', 'catering-events', 'manufacturers', 'importers-trading', 'agencies', 'local-courier', 'courier-network', 'clinic', 'hospital'],
             SiteIndustries::pageSlugs(),
         );
         $this->assertSame([...SiteIndustries::groupSlugs(), ...SiteIndustries::pageSlugs()], SiteIndustries::slugs());
@@ -179,7 +179,7 @@ class SiteFeaturePagesTest extends TestCase
         // Clothing leans on variants and measured items, which are off until switched on, so the page says so.
         $this->get('/industries/clothing-shoes')->assertSee('role="note"', false)->assertSee('free features we switch on for your shop');
 
-        foreach (['bakery', 'wholesale', 'clinic', 'mobile-shop-services', 'nope'] as $unknown) {
+        foreach (['bakery', 'wholesale', 'clinics', 'mobile-shop-services', 'nope'] as $unknown) {
             $this->get('/industries/'.$unknown)->assertNotFound();
         }
     }
@@ -236,7 +236,7 @@ class SiteFeaturePagesTest extends TestCase
             }
         }
         foreach (SiteIndustries::menu() as $column) {
-            $this->assertSame(in_array($column['slug'], ['companies-agencies', 'courier-logistics'], true) ? 'New' : null, $column['badge'], $column['slug']);
+            $this->assertSame(in_array($column['slug'], ['companies-agencies', 'courier-logistics', 'hospitals-clinics'], true) ? 'New' : null, $column['badge'], $column['slug']);
         }
 
         // Pages whose own risk is specific say so in their own words.
@@ -292,8 +292,8 @@ class SiteFeaturePagesTest extends TestCase
             // Not built yet.
             'equal split', 'split equally', 'pay online on the order page', 'offline mode', '1bill', 'menu sync', 'self-booking',
             'import students', 'student import',
-            // No Terms of Service or Privacy Policy page exists anywhere yet.
-            'privacy policy', 'terms of service', 'terms and conditions', 'terms & conditions', 'terms of use', 'gdpr', 'dpa ',
+            // The Terms and Privacy pages are general and not lawyer-reviewed: nothing claims more.
+            'gdpr', 'dpa ', 'hipaa', 'lawyer-approved', 'legally reviewed',
         ];
 
         foreach ($paths as $path) {
@@ -302,8 +302,9 @@ class SiteFeaturePagesTest extends TestCase
             foreach ($claims as $claim) {
                 $this->assertStringNotContainsString($claim, $text, "$path claims “{$claim}”");
             }
-            $this->assertStringNotContainsString('/privacy', $html, "$path links a privacy page that doesn't exist");
-            $this->assertStringNotContainsString('/terms', $html, "$path links a terms page that doesn't exist");
+            // Every page links the Terms and Privacy pages from its footer (LegalPagesTest has the rest).
+            $this->assertStringContainsString(route('site.privacy'), $html, "$path has no privacy link");
+            $this->assertStringContainsString(route('site.terms'), $html, "$path has no terms link");
         }
 
         // Where a gap matters, the page says so plainly instead.
@@ -438,7 +439,7 @@ class SiteFeaturePagesTest extends TestCase
                 $urls[] = $item['url'];
             }
         }
-        $this->assertCount(36, $urls, 'Nine groups and 27 business types.');
+        $this->assertCount(39, $urls, 'Ten groups and 29 business types.');
 
         foreach (['/', '/pricing', '/industries', '/industries/pharmacy', '/industries/online-sellers', '/features/udhaar'] as $path) {
             $html = $this->get($path)->assertOk()->getContent();
@@ -512,17 +513,17 @@ class SiteFeaturePagesTest extends TestCase
         $this->get('/')->assertSee('Does it work for salons, gyms and workshops?')->assertSee('Can a wholesaler or distributor use it?')
             ->assertSee('Can a school or academy use it?')->assertSee('Does it work for restaurants and bakeries?')
             ->assertSee('Can a factory, importer or agency use it?')
-            ->assertSee('Can a courier company use it?')->assertSee('Nine kinds of business.')->assertDontSee('Eight kinds of business.');
+            ->assertSee('Can a courier company use it?')->assertSee('Ten kinds of business.')->assertDontSee('Nine kinds of business.');
         $this->get('/about')->assertSee('workshops, salons, spas, gyms and trainers')->assertSee('restaurants, home kitchens, bakeries and caterers')->assertSee('milestone and retainer billing for agencies');
 
-        // Nine groups (Courier & Logistics, 2026-12-21) sit three across in three rows: the mega-menu, the home cards and the features
+        // Ten groups sit three across, the tenth centred on its own row: the mega-menu, the home cards and the features
         // trade cards. Pricing has no group cards any more: one page with a picker.
         $this->assertStringContainsString('grid min-h-0 grid-cols-3 gap-2', $html);
         $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-12', $whoItsFor);
-        $this->assertSame([0, 9], [substr_count($whoItsFor, 'lg:col-span-3'), substr_count($whoItsFor, 'lg:col-span-4')]);
+        $this->assertSame([0, 10], [substr_count($whoItsFor, 'lg:col-span-3'), substr_count($whoItsFor, 'lg:col-span-4')]);
         $features = str($this->get('/features')->getContent())->after('id="services"')->before('id="control"')->toString();
         $this->assertStringContainsString('sm:grid-cols-2 lg:grid-cols-12', $features);
-        $this->assertSame([0, 9], [substr_count($features, 'lg:col-span-3'), substr_count($features, 'lg:col-span-4')]);
+        $this->assertSame([0, 10], [substr_count($features, 'lg:col-span-3'), substr_count($features, 'lg:col-span-4')]);
         $this->assertStringContainsString('data-pricing-picker', $this->get('/pricing')->getContent());
     }
 

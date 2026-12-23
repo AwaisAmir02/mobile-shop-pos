@@ -63,6 +63,8 @@
                 'hint' => 'Books, issue and return', 'active' => ['library.*']],
             // Teachers clock in on the Services group's staff attendance, as it is; service businesses reach it from Staff.
             ['label' => 'Staff Attendance', 'route' => 'staff-attendance.index', 'icon' => 'briefcase', 'group' => 'school', 'permission' => 'users', 'tool' => \App\Enums\ServiceTradeTool::StaffAttendance, 'businessGroup' => \App\Enums\BusinessGroup::Education],
+            // Hospitals & Clinics group.
+            ...\App\Support\HealthNav::links(),
             // Courier & Logistics group.
             ['label' => 'Parcels', 'route' => 'parcels.index', 'icon' => 'cube', 'group' => 'courier', 'permission' => 'parcels', 'tool' => \App\Enums\CourierTool::Parcels, 'hint' => 'Book, track and label'],
             ['label' => 'Pickups', 'route' => 'pickups.index', 'icon' => 'clipboard', 'group' => 'courier', 'permission' => 'parcel-dispatch', 'tool' => \App\Enums\CourierTool::Pickups, 'hint' => 'Collect from shippers'],
@@ -227,6 +229,7 @@
 
     $groupLabels = [
         'school' => $term(\App\Enums\ShopTerm::SchoolSection),
+        'health' => 'Health',
         'food' => 'Food',
         'company' => 'Company',
         'courier' => 'Courier',

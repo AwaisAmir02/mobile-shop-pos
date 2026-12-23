@@ -137,6 +137,12 @@ class CustomerDuesStatement
 
     protected function saleItemsLabel(Sale $sale): string
     {
+        // A clinic's bill never names a test or a medicine: this label reaches
+        // the /k/ link and WhatsApp payment reminders.
+        if ($this->customer->shop?->isHealth()) {
+            return 'Bill';
+        }
+
         $names = SaleItem::where('sale_id', $sale->id)->pluck('product_name')->unique()->values();
 
         if ($names->isEmpty()) {

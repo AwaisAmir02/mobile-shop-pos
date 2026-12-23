@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\BusinessCategory;
+use App\Enums\BusinessGroup;
 use App\Enums\WhatsAppOrderStatus;
 use App\Models\Product;
 use App\Models\RestockSubscription;
@@ -26,7 +28,10 @@ class SendWhatsAppFollowUps extends Command
     public function handle(CustomerNotifications $notifications): int
     {
         $limit = (int) $this->option('limit');
-        $enabledShopIds = Shop::where('whatsapp_messaging_enabled', true)->open()->pluck('id');
+        // A clinic or hospital never asks for a review (docs/patient-data.md).
+        $health = array_map(fn (BusinessCategory $c) => $c->value, BusinessGroup::Health->signupCases());
+        $enabledShopIds = Shop::where('whatsapp_messaging_enabled', true)->open()
+            ->where(fn ($q) => $q->whereNull('business_category')->orWhereNotIn('business_category', $health))->pluck('id');
 
         $reviews = 0;
 

@@ -28,6 +28,8 @@ enum SaleLineKind: string
      * a project milestone or a month of a retainer. Not stock; booked as service sales.
      */
     case Custom = 'custom';
+    /** A doctor's consultation fee on a visit bill (Hospitals & Clinics), with the doctor as who did it. Booked as service sales. */
+    case Consultation = 'consultation';
 
     public function label(): string
     {
@@ -39,6 +41,7 @@ enum SaleLineKind: string
             self::Fee => 'Fee',
             self::Menu => 'Menu item',
             self::Custom => 'Billed item',
+            self::Consultation => 'Consultation',
         };
     }
 

@@ -18,6 +18,8 @@ class Role extends Model
         'own_classes_only',
         // An agency's role that sees only the projects its users are on the team of (App\Support\ProjectScope).
         'own_projects_only',
+        // A clinic or hospital role that sees only the patients its doctor treats (App\Support\PatientScope).
+        'own_patients_only',
     ];
 
     protected function casts(): array
@@ -26,6 +28,7 @@ class Role extends Model
             'permissions' => 'array',
             'own_classes_only' => 'boolean',
             'own_projects_only' => 'boolean',
+            'own_patients_only' => 'boolean',
         ];
     }
 

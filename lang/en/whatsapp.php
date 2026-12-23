@@ -70,6 +70,8 @@ return [
     'membership_renewal' => 'Hi :name, your :plan at :shop ends on :date. Renew at the counter to keep it running. Thank you!',
     'service_due' => 'Hi :name, your :unit is due for its next service at :shop (:due). Reply to book a time. Thank you!',
     'waitlist_opening' => 'Hi :name, a place has opened at :shop for :service on :when. It is held for you until :until. Book it here: :link',
+    'health_appointment_reminder' => 'Hi :name, a reminder of your appointment at :shop on :when. Reply to this message if you need to change it.',
+    'health_record_ready' => 'Hi :name, a new record from :shop is ready. You can open it here with a code sent to your phone: :link',
     'absence_alert' => 'Assalam o Alaikum :name, :student was marked absent at :shop today (:date). If you did not expect this, please contact the school.',
     'exam_result' => "Assalam o Alaikum :name, :student's :exam result: :obtained/:total (:percent%), position :position. Report card: :link",
     'homework_diary' => "Assalam o Alaikum :name, :student's homework diary for :date is ready: :subjects. Read it here: :link",

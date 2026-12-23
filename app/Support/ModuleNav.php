@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\HealthTool;
 use App\Enums\RetailTool;
+use App\Enums\ShopScreen;
 use App\Models\Payslip;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -68,6 +70,16 @@ class ModuleNav
                 ['label' => 'Issue & Return', 'route' => 'library.index', 'show' => $user->hasAccessTo('library')],
                 ['label' => 'Books', 'route' => 'library.books', 'show' => $user->hasAccessTo('library')],
                 ['label' => 'Rules & Fines', 'route' => 'library.rules', 'show' => $user->hasAccessTo('settings')],
+            ],
+            // Hospitals & Clinics: the desk's screens and the clinical ones, each only with its tool and permission.
+            'health' => [
+                ['label' => 'Patients', 'route' => 'patients.index', 'show' => (bool) $shop?->usesTool(HealthTool::Patients)],
+                ['label' => 'OPD', 'route' => 'opd.index', 'show' => (bool) $shop?->usesTool(HealthTool::Opd)],
+                ['label' => 'Lab', 'route' => 'lab.index', 'show' => $shop?->usesTool(HealthTool::LabOrders) && $user->hasAccessTo(ShopScreen::HealthClinical)],
+                ['label' => 'Dispensary', 'route' => 'dispensary.index', 'show' => $shop?->usesTool(HealthTool::Dispensary) && $user->hasAccessTo(ShopScreen::HealthClinical)],
+                ['label' => 'Beds', 'route' => 'wards.index', 'show' => $shop?->usesTool(HealthTool::Wards) && $user->hasAccessTo(ShopScreen::HealthDesk)],
+                ['label' => 'Theatre', 'route' => 'theatre.index', 'show' => $shop?->usesTool(HealthTool::Theatre) && $user->hasAccessTo(ShopScreen::HealthDesk)],
+                ['label' => 'Panel Claims', 'route' => 'claims.index', 'show' => $shop?->usesTool(HealthTool::PanelBilling) && $user->hasAccessTo(ShopScreen::HealthDesk)],
             ],
             'online-booking' => [
                 ['label' => 'Waitlist', 'route' => 'online-booking.index', 'show' => $user->hasAccessTo('sales')],

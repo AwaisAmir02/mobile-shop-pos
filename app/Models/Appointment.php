@@ -20,7 +20,7 @@ class Appointment extends Model
 {
     use BelongsToShop, BelongsToBranch;
 
-    protected $fillable = ['shop_id', 'branch_id', 'customer_id', 'customer_name', 'phone', 'employee_id', 'walk_in', 'appointment_date', 'starts_at',
+    protected $fillable = ['shop_id', 'branch_id', 'customer_id', 'patient_id', 'customer_name', 'phone', 'employee_id', 'walk_in', 'appointment_date', 'starts_at',
         'duration_minutes', 'queue_number', 'status', 'notes', 'sale_id', 'reminded_at', 'user_id', 'source'];
 
     protected $attributes = ['status' => 'booked', 'walk_in' => false, 'duration_minutes' => 30, 'source' => 'desk'];
@@ -42,6 +42,11 @@ class Appointment extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    public function patient(): BelongsTo
+    {
+        return $this->belongsTo(Patient::class);
     }
 
     public function employee(): BelongsTo

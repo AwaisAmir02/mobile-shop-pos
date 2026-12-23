@@ -24,8 +24,11 @@
             <x-site.section-heading eyebrow="Tools for your trade" title="Plus the screens your kind of business needs" lead="IMEIs and counter services for mobile shops, trade prices and load sheets for distributors, courier payouts for online sellers, appointments and job cards for service businesses, fee vouchers for schools, kitchen tickets for restaurants and production for factories — switched on for the business you run." />
             {{-- Eight groups: two rows of four (lg:col-span-3 of 12). --}}
             <div class="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-12">
-                @foreach (\App\Support\SiteIndustries::menu() as $i => $group)
-                    <a href="{{ $group['url'] }}" @class(['group flex flex-col rounded-2xl border border-slate-200 bg-white p-6 transition duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lg hover:shadow-brand-950/5', 'lg:col-span-4']) data-reveal style="--reveal-delay: {{ ($i % 4) * 70 }}ms">
+                @php($groups = \App\Support\SiteIndustries::menu())
+                @foreach ($groups as $i => $group)
+                    {{-- Three across; a last card on its own row sits in the middle. --}}
+                    <a href="{{ $group['url'] }}" @class(['group flex flex-col rounded-2xl border border-slate-200 bg-white p-6 transition duration-300 hover:-translate-y-1 hover:border-brand-200 hover:shadow-lg hover:shadow-brand-950/5', 'lg:col-span-4',
+                        'lg:col-start-5' => count($groups) % 3 === 1 && $i === count($groups) - 1]) data-reveal style="--reveal-delay: {{ ($i % 4) * 70 }}ms">
                         <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-50 text-accent-600"><x-site.icon :name="$group['icon']" class="h-5 w-5" /></span>
                         <h3 class="mt-4 font-semibold text-slate-900 group-hover:text-brand-700">{{ $group['name'] }}@if ($group['badge'])<span class="ml-1.5 inline-flex rounded-full bg-accent-100 px-2 py-0.5 align-middle text-[10px] font-semibold uppercase tracking-wide text-accent-700">{{ $group['badge'] }}</span>@endif</h3>
                         <p class="mt-2 flex-1 text-sm leading-6 text-slate-600">{{ $group['summary'] }}</p>

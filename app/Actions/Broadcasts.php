@@ -13,6 +13,7 @@ use App\Models\Broadcast;
 use App\Models\BroadcastRecipient;
 use App\Models\Customer;
 use App\Models\Membership;
+use App\Models\Patient;
 use App\Models\Shop;
 use App\Services\WhatsApp\CustomerMessenger;
 use App\Services\WhatsApp\WhatsAppClient;
@@ -51,7 +52,9 @@ class Broadcasts
     public static function recipients(int $shopId, string $audience, array $pickedIds = []): Collection
     {
         $today = now('Asia/Karachi')->toDateString();
-        $query = Customer::withoutGlobalScopes()->where('shop_id', $shopId)->whereNotNull('phone')->where('phone', '!=', '');
+        $query = Customer::withoutGlobalScopes()->where('shop_id', $shopId)->whereNotNull('phone')->where('phone', '!=', '')
+            // A patient's account is never a marketing audience, whatever the shop (docs/patient-data.md).
+            ->whereNotIn('id', Patient::withoutGlobalScopes()->where('shop_id', $shopId)->select('customer_id'));
 
         $customers = match ($audience) {
             'all_customers' => $query->orderBy('name')->get(),

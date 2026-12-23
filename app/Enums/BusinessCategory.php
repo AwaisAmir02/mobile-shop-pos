@@ -64,6 +64,10 @@ enum BusinessCategory: string
     // Branches or franchises in many cities: hubs, bags, franchise shares, a shipper portal and a booking API on top.
     case CourierNetwork = 'courier_network';
 
+    // Hospitals & Clinics. A clinic is one doctor or a few in OPD; a hospital adds departments, wards and admissions.
+    case Clinic = 'clinic';
+    case Hospital = 'hospital';
+
     // Not offered at signup any more
     case OnlineSeller = 'online_seller';
 
@@ -83,7 +87,7 @@ enum BusinessCategory: string
             self::OnlineBrand => 'Small online brand',
             self::RepairWorkshop => 'Repair workshop (AC, bike, auto, appliances)',
             self::Salon => 'Salon / barber',
-            self::Spa => 'Spa / beauty clinic',
+            self::Spa => 'Spa / aesthetic & skin clinic',
             self::Gym => 'Gym / fitness club',
             self::PersonalTraining => 'Personal training / fitness studio',
             self::School => 'School',
@@ -98,6 +102,8 @@ enum BusinessCategory: string
             self::Agency => 'Agency / software house',
             self::LocalCourier => 'Local Courier',
             self::CourierNetwork => 'Courier Network',
+            self::Clinic => 'Clinic (doctors and OPD)',
+            self::Hospital => 'Hospital (OPD, wards and admissions)',
             self::OnlineSeller => 'Online seller (Daraz / social media)',
         };
     }
@@ -220,6 +226,10 @@ enum BusinessCategory: string
             self::Restaurant, self::HomeKitchen, self::Bakery, self::Catering => [ServiceTradeTool::StaffAttendance, ServiceTradeTool::Biometric],
             // A factory floor or warehouse clocks in, by PIN or on the fingerprint device.
             self::Manufacturer, self::TradingCompany => [ServiceTradeTool::StaffAttendance, ServiceTradeTool::Biometric],
+            // A clinic bills procedures and lab tests from its service menu, pays doctors their share and
+            // lets patients book online; a hospital also takes the advance at admission.
+            self::Clinic => [ServiceTradeTool::ServiceMenu, ServiceTradeTool::StaffEarnings, ServiceTradeTool::StaffAttendance, ServiceTradeTool::Biometric, ServiceTradeTool::OnlineBooking],
+            self::Hospital => [...self::Clinic->serviceTradeTools(), ServiceTradeTool::Deposits],
             // An agency sells from a service menu, takes advances and keeps client notes.
             self::Agency => [ServiceTradeTool::ServiceMenu, ServiceTradeTool::Deposits, ServiceTradeTool::ClientNotes, ServiceTradeTool::StaffAttendance],
             default => [],
@@ -303,6 +313,23 @@ enum BusinessCategory: string
         return match ($this) {
             self::LocalCourier => array_values(array_filter(CourierTool::cases(), fn (CourierTool $tool) => ! in_array($tool, [...CourierTool::networkOnly(), ...$this->optionalCourierTools()], true))),
             self::CourierNetwork => CourierTool::cases(),
+            default => [],
+        };
+    }
+
+    /**
+     * The Hospitals & Clinics group's tools (HealthTool), in one place. A
+     * hospital runs everything a clinic does, with departments, wards,
+     * admissions and the theatre on top (HealthTool::hospitalOnly()).
+     * Every other trade gets none.
+     *
+     * @return list<HealthTool>
+     */
+    public function healthTools(): array
+    {
+        return match ($this) {
+            self::Clinic => array_values(array_filter(HealthTool::cases(), fn (HealthTool $tool) => ! in_array($tool, HealthTool::hospitalOnly(), true))),
+            self::Hospital => HealthTool::cases(),
             default => [],
         };
     }
@@ -419,14 +446,16 @@ enum BusinessCategory: string
             self::Spa => ['Massage', 'Skin', 'Body'],
             self::Gym => ['Memberships', 'Personal training', 'Classes'],
             self::PersonalTraining => ['Personal training', 'Classes'],
+            self::Clinic => ['Consultation', 'Procedures', 'Lab tests'],
+            self::Hospital => ['Consultation', 'Procedures', 'Lab tests', 'Room charges', 'Packages'],
             default => [],
         };
     }
 
-    /** Pharmacies record each medicine's generic (salt) name and DRAP registration number. */
+    /** Pharmacies, and clinics and hospitals for their dispensary, record each medicine's generic (salt) name and DRAP number. */
     public function usesMedicineFields(): bool
     {
-        return $this === self::Pharmacy;
+        return in_array($this, [self::Pharmacy, self::Clinic, self::Hospital], true);
     }
 
     /** @return list<string> product categories a new shop starts with (TypeProfile) */

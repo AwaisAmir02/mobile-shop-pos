@@ -322,7 +322,9 @@
             </div>
             <div class="border-t border-slate-200">
                 <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-                    <p>&copy; {{ now()->year }} {{ $brand }}. All rights reserved.</p>
+                    <p>&copy; {{ now()->year }} {{ $brand }}. All rights reserved.
+                        <a href="{{ route('site.terms') }}" class="ml-3 hover:text-brand-700">Terms</a>
+                        <a href="{{ route('site.privacy') }}" class="ml-3 hover:text-brand-700">Privacy</a></p>
                     <p>Made in Pakistan, for Pakistani businesses.</p>
                 </div>
             </div>

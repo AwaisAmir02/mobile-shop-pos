@@ -36,7 +36,7 @@ class SaleBuilder implements EntryBuilder
         // A delivery charge (O2) is revenue on its own line; without one the entry is as it always was.
         $delivery = round((float) $document->delivery_charge, 2);
         // Services and memberships on the bill (Services group) are service sales, before discounts like goods.
-        $services = round($items->filter(fn (SaleItem $item) => in_array($item->line_kind, [SaleLineKind::Service, SaleLineKind::Membership, SaleLineKind::Custom], true))->sum(fn (SaleItem $item) => (float) $item->line_total + (float) $item->discount_amount), 2);
+        $services = round($items->filter(fn (SaleItem $item) => in_array($item->line_kind, [SaleLineKind::Service, SaleLineKind::Membership, SaleLineKind::Custom, SaleLineKind::Consultation], true))->sum(fn (SaleItem $item) => (float) $item->line_total + (float) $item->discount_amount), 2);
         // School fees on a fee voucher (Education group): fee income, before concessions like goods.
         $fees = round($items->filter(fn (SaleItem $item) => $item->line_kind === SaleLineKind::Fee)->sum(fn (SaleItem $item) => (float) $item->line_total + (float) $item->discount_amount), 2);
         // Food group: the service charge is income; the sales tax the shop's rates put on the bill

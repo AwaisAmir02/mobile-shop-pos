@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\CompanyTool;
 use App\Enums\CourierTool;
+use App\Enums\HealthTool;
 use App\Enums\EducationTool;
 use App\Enums\FoodTool;
 use App\Enums\OnlineTool;
@@ -35,7 +36,7 @@ class EnsureShopUsesTool
         return $next($request);
     }
 
-    public static function tool(string $value): WholesaleTool|RetailTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool
+    public static function tool(string $value): WholesaleTool|RetailTool|OnlineTool|ServiceTradeTool|EducationTool|FoodTool|CompanyTool|CourierTool|SharedTool|HealthTool
     {
         return WholesaleTool::tryFrom($value)
             ?? RetailTool::tryFrom($value)
@@ -45,6 +46,7 @@ class EnsureShopUsesTool
             ?? FoodTool::tryFrom($value)
             ?? CompanyTool::tryFrom($value)
             ?? CourierTool::tryFrom($value)
+            ?? HealthTool::tryFrom($value)
             ?? SharedTool::tryFrom($value)
             ?? throw new \InvalidArgumentException("No shop tool is called \"{$value}\".");
     }

@@ -17,6 +17,23 @@ class TemplateLibrary
                 ],
                 'examples' => ['WA-00012', 'Ali Mobiles', 'Your order is out for delivery.'],
             ],
+            // Health group (HealthAlerts): the clinic and the time only, never a doctor, a test or a result.
+            'health_appointment_reminder' => [
+                'category' => 'UTILITY',
+                'body' => [
+                    'en' => 'Hi {{1}}, a reminder of your appointment at {{2}} on {{3}}. Reply to this message if you need to change it.',
+                    'ur' => 'Assalam o Alaikum {{1}}, {{2}} mein aapki appointment {{3}} ko hai. Waqt badalna ho to isi message ka jawab dein.',
+                ],
+                'examples' => ['Asad', 'City Clinic', 'Sat 29 Nov at 4:00 PM'],
+            ],
+            'health_record_ready' => [
+                'category' => 'UTILITY',
+                'body' => [
+                    'en' => 'Hi {{1}}, a new record from {{2}} is ready. You can open it here with a code sent to your phone: {{3}}',
+                    'ur' => 'Assalam o Alaikum {{1}}, {{2}} se ek naya record tayyar hai. Aap ke phone par aane wale code se yahan khol sakte hain: {{3}}',
+                ],
+                'examples' => ['Asad', 'City Clinic', 'https://hisabokitab.pk/k/abc123'],
+            ],
             'repair_ready' => [
                 'category' => 'UTILITY',
                 'body' => [
