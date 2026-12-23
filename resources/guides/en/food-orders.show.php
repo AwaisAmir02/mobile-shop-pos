@@ -49,6 +49,10 @@ return [
                     'text' => 'Adds a share. Move items to it one at a time with +.',
                 ],
                 [
+                    'label' => 'Split equally',
+                    'text' => 'Divides the bill into equal parts, each with its own way of paying: one bill with a payment per person. Any paisa left over goes on the last part.',
+                ],
+                [
                     'label' => 'Paid by',
                     'text' => 'Cash or one of your accounts (card, wallet). Your card rate of tax applies to accounts. Not paid now: a rider collects it, or it goes on the customer\'s account.',
                 ],

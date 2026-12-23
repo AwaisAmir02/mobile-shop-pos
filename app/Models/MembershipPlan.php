@@ -18,7 +18,8 @@ class MembershipPlan extends Model
 
     public const UNITS = ['days' => 'Days', 'months' => 'Months'];
 
-    protected $fillable = ['shop_id', 'name', 'kind', 'price', 'duration_value', 'duration_unit', 'sessions', 'service_item_ids', 'max_freeze_days', 'is_active'];
+    protected $fillable = ['shop_id', 'name', 'kind', 'price', 'duration_value', 'duration_unit', 'sessions', 'service_item_ids', 'max_freeze_days', 'is_active',
+        'safepay_plan_id'];
 
     protected $attributes = ['max_freeze_days' => 0, 'is_active' => true];
 

@@ -56,6 +56,8 @@ enum ShopModule: string
     case Timetable = 'timetable';
     case Transport = 'transport';
     case Batches = 'batches';
+    case Homework = 'homework';
+    case Library = 'library';
     // Food group: orders with the kitchen display; the menu; bakery production.
     case FoodOrders = 'food-orders';
     case Menu = 'menu';
@@ -177,6 +179,8 @@ enum ShopModule: string
             self::Timetable => 'School: Timetable',
             self::Transport => 'School: Transport Routes',
             self::Batches => 'Academy: Batches & Teacher Fee Share',
+            self::Homework => 'School: Homework Diary',
+            self::Library => 'School: Library',
             self::FoodOrders => 'Food: Orders, Kitchen & Riders',
             self::Menu => 'Food: Menu & Recipes',
             self::Production => 'Production',
@@ -227,7 +231,7 @@ enum ShopModule: string
             'Online Selling' => [self::WhatsAppOrders, self::OnlineOrders, self::WhatsAppMessages, self::Marketing, self::MarketingAds],
             'Administration' => [self::Users, self::ShopAccounts, self::CashBalances, self::Branches, self::Payroll, self::LedgerReports],
             'Settings' => [self::Settings, self::SettingsCategories, self::SettingsBrands, self::SettingsPercentage, self::SettingsBranding, self::SettingsIntegrations],
-            'School' => [self::Students, self::Exams, self::Timetable, self::Transport, self::Batches],
+            'School' => [self::Students, self::Exams, self::Timetable, self::Transport, self::Batches, self::Homework, self::Library],
             'Food' => [self::FoodOrders, self::Menu, self::Production, self::Catering],
             'Courier' => [self::Parcels],
         ];

@@ -65,7 +65,8 @@ new #[Layout('layouts.app')] #[Title('Job Cards')] class extends Component
             <button type="button" wire:click="$set('filter', '{{ $value }}')" @class(['rounded-full border px-3 py-1.5 text-sm font-semibold', 'border-link bg-primary-soft text-link' => $filter === $value, 'border-line text-ink-muted hover:border-line-strong' => $filter !== $value])>{{ $label }}</button>
         @endforeach
         <x-ui.input wire:model.live.debounce.300ms="search" type="search" placeholder="Customer, reg. no., serial, JC no." class="w-64" aria-label="Search jobs" />
-        <x-ui.button href="{{ route('job-cards.create') }}" class="ml-auto" data-new-job>New Job Card</x-ui.button>
+        <x-ui.button href="{{ route('job-cards.history', array_filter(['serial' => $search])) }}" variant="secondary" class="ml-auto" data-unit-history-link>Unit history</x-ui.button>
+        <x-ui.button href="{{ route('job-cards.create') }}" data-new-job>New Job Card</x-ui.button>
     </div>
 
     @if ($jobs->isEmpty())

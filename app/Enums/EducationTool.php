@@ -30,4 +30,8 @@ enum EducationTool: string
     case Transport = 'transport';
     /** Academy batches by subject, each with a teacher, a monthly fee and the teacher's fee share (P2). */
     case Batches = 'batches';
+    /** The daily homework diary per section, shown to parents on their link and sent on WhatsApp. */
+    case Homework = 'homework';
+    /** Books and copies, issue and return to students, late fines on the next fee voucher. */
+    case Library = 'library';
 }

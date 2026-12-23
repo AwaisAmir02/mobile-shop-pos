@@ -12,6 +12,10 @@ return [
             'intro' => 'Search by customer, registration or serial number.',
             'items' => [
                 [
+                    'label' => 'Unit history',
+                    'text' => 'Every earlier job on one unit, by its serial, chassis or registration number.',
+                ],
+                [
                     'label' => 'Under warranty',
                     'text' => 'Jobs whose warranty is still running.',
                 ],

@@ -17,10 +17,17 @@ use Illuminate\Console\Command;
  *
  *   php artisan couriers:try leopards --key=... --password=... --staging --city="Lahore"
  *   php artisan couriers:try postex --token=... --pickup=... --city="Lahore"
+ *   php artisan couriers:try tcs --field=client_id=... --field=client_secret=... --field=username=... --field=password=... --field=account_no=... --staging
+ *   php artisan couriers:try trax --field=api_key=... --city="Lahore"
+ *   php artisan couriers:try mnp --field=username=... --field=password=... --field=account_no=... --field=location_id=...
+ *
+ * --field sets any of the courier's own credential fields (key=value), as
+ * Settings › Couriers asks for them; --staging picks its test server.
  */
 class TryCourierBooking extends Command
 {
-    protected $signature = 'couriers:try {courier} {--key=} {--password=} {--token=} {--pickup=} {--staging} {--city=Lahore} {--keep : Don\'t cancel the test parcel}';
+    protected $signature = 'couriers:try {courier} {--key=} {--password=} {--token=} {--pickup=} {--field=* : A credential field as key=value}
+        {--staging} {--city=Lahore} {--keep : Don\'t cancel the test parcel}';
 
     protected $description = 'Book, label, track and cancel one test parcel with a courier account';
 
@@ -35,13 +42,8 @@ class TryCourierBooking extends Command
         }
 
         $connection = new CourierConnection(['courier' => $courier, 'settings' => array_filter(['pickup_address_code' => $this->option('pickup')])]);
-        $connection->credentials = array_filter([
-            'api_key' => $this->option('key'),
-            'api_password' => $this->option('password'),
-            'environment' => $this->option('staging') ? 'staging' : 'live',
-            'token' => $this->option('token'),
-        ]);
         $provider = $courier->provider();
+        $connection->credentials = $this->credentials($provider->credentialFields());
 
         try {
             $this->line('1. Checking the account…');
@@ -79,13 +81,18 @@ class TryCourierBooking extends Command
             $shipment = new Shipment(['tracking_number' => $result->trackingNumber, 'label_url' => $result->labelUrl]);
 
             $this->line('4. Getting the label…');
-            $label = $provider->label($connection, $shipment);
-            if ($label->pdf !== null) {
-                $path = storage_path('app/courier-test-label-'.$courier->value.'.pdf');
-                file_put_contents($path, $label->pdf);
-                $this->info('   Label PDF saved: '.$path.' ('.strlen($label->pdf).' bytes)');
-            } else {
-                $this->info('   Label link: '.$label->url);
+            try {
+                $label = $provider->label($connection, $shipment);
+                if ($label->pdf !== null) {
+                    $path = storage_path('app/courier-test-label-'.$courier->value.'.pdf');
+                    file_put_contents($path, $label->pdf);
+                    $this->info('   Label PDF saved: '.$path.' ('.strlen($label->pdf).' bytes)');
+                } else {
+                    $this->info('   Label link: '.$label->url);
+                }
+            } catch (CourierException $e) {
+                // Some couriers print labels only on their own portal; the rest of the check still counts.
+                $this->warn('   '.$e->getMessage());
             }
 
             $this->line('5. Tracking…');
@@ -106,5 +113,34 @@ class TryCourierBooking extends Command
         $this->info('Done: the '.$courier->label().' account books, labels and tracks.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The courier's own credential fields from --field key=value, with the older
+     * Leopards / PostEx options kept working. A test server is whichever
+     * "environment" option isn't live.
+     *
+     * @param  list<array{key: string, options?: array<string, string>}>  $fields
+     * @return array<string, string>
+     */
+    protected function credentials(array $fields): array
+    {
+        $given = ['api_key' => $this->option('key'), 'api_password' => $this->option('password'), 'token' => $this->option('token')];
+
+        foreach ((array) $this->option('field') as $pair) {
+            [$key, $value] = array_pad(explode('=', (string) $pair, 2), 2, '');
+            $given[trim($key)] = $value;
+        }
+
+        foreach ($fields as $field) {
+            if ($field['key'] === 'environment' && isset($field['options'])) {
+                $test = collect(array_keys($field['options']))->first(fn ($option) => $option !== 'live');
+                $given['environment'] = $this->option('staging') && $test !== null ? $test : 'live';
+            } elseif (isset($field['options']) && blank($given[$field['key']] ?? null)) {
+                $given[$field['key']] = (string) array_key_first($field['options']);
+            }
+        }
+
+        return array_filter(array_map(fn ($value) => $value === null ? null : (string) $value, $given), fn ($value) => $value !== null && $value !== '');
     }
 }

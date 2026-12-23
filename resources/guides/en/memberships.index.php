@@ -20,6 +20,10 @@ return [
                     'text' => 'Pauses a membership; its end moves out by the same days.',
                 ],
                 [
+                    'label' => 'Auto-renew',
+                    'text' => 'With Safepay connected and the membership\'s Safepay plan ID set: a link for the member to approve renewing by card. Safepay charges it each time and the renewal bill is made here; a member renewing this way gets no renewal reminder.',
+                ],
+                [
                     'label' => 'To device',
                     'text' => 'Gives the member a number and sends them to the fingerprint device.',
                 ],

@@ -368,7 +368,9 @@ class FoodOrders
      * Share: quantities (order line id => quantity), discount, tip,
      * payment_method (cash | account | null = not paid now: on the customer's
      * account, or cash a rider will collect), shop_account_id, amount_paid
-     * (null = the whole share when a method is given).
+     * (null = the whole share when a method is given), and more_payments: the
+     * share paid in several parts (an equal split, FoodEqualSplits), each
+     * {payment_method, shop_account_id, amount} recorded after the first.
      *
      * @param  list<array{quantities: array<int|string, mixed>, discount?: mixed, tip?: mixed, payment_method?: ?string, shop_account_id?: mixed, amount_paid?: mixed}>  $shares
      * @return list<Sale>
@@ -429,8 +431,10 @@ class FoodOrders
                 $withDelivery = $sales === [] && $order->order_type === FoodOrderType::Delivery;
                 $figures = self::preview($order, $quantities, $discount, $tip, $method, $accountId, $withDelivery, $sales === []);
                 $paid = $method === null ? 0.0 : (filled($share['amount_paid'] ?? null) ? round((float) $share['amount_paid'], 2) : $figures['due']);
+                $more = array_values(array_filter($share['more_payments'] ?? [], fn (array $part) => round((float) $part['amount'], 2) > 0));
+                $paidNow = round($paid + array_sum(array_map(fn (array $part) => round((float) $part['amount'], 2), $more)), 2);
 
-                if ($paid < 0 || $paid > $figures['due'] + 0.009) {
+                if ($paid < 0 || $paidNow > $figures['due'] + 0.009 || ($more !== [] && $method === null)) {
                     throw ValidationException::withMessages(["shares.{$i}.amount_paid" => 'The amount paid can\'t be more than the share (Rs '.number_format($figures['due'], 2).').']);
                 }
 
@@ -447,7 +451,7 @@ class FoodOrders
                     }
                 }
 
-                if ($paid < $figures['due'] - 0.009 && $order->customer_id === null && $order->order_type !== FoodOrderType::Delivery) {
+                if ($paidNow < $figures['due'] - 0.009 && $order->customer_id === null && $order->order_type !== FoodOrderType::Delivery) {
                     throw ValidationException::withMessages(["shares.{$i}.amount_paid" => 'Part paid: choose the customer whose account the rest goes on.']);
                 }
 
@@ -472,6 +476,10 @@ class FoodOrders
                     prepaid: $prepaid,
                     food: ['order_type' => $order->order_type, 'tip' => $tip, 'tip_employee_id' => $tip > 0 ? $order->waiter_id : null, 'food_order_id' => $order->id],
                 );
+
+                foreach ($more as $part) {
+                    RecordSalePayment::handle($sale, round((float) $part['amount'], 2), $userId, $part['payment_method'], $part['shop_account_id'] ?? null);
+                }
 
                 FoodOrderItem::withoutGlobalScopes()->whereIn('id', $billedLines)->update(['sale_id' => $sale->id]);
                 PrintJobs::forReceipt($sale);

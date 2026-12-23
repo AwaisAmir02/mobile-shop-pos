@@ -10,7 +10,7 @@ return [
             'id' => 'booking',
             'heading' => 'Sending a parcel',
             'steps' => [
-                'Connect your own Leopards or PostEx account in Settings › Integrations › Couriers (once).',
+                'Connect your own Leopards, PostEx, TCS, Trax or M&P account in Settings › Integrations › Couriers (once).',
                 'Open the sale, WhatsApp order or online store order and press Book courier.',
                 'Check the address, city, weight and the cash to collect, then press Book parcel.',
                 'Press Print label and stick it on the parcel.',

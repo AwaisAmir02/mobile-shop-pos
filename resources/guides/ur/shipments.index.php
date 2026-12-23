@@ -10,7 +10,7 @@ return [
             'id' => 'booking',
             'heading' => 'Parcel bhejna',
             'steps' => [
-                'Settings › Integrations › Couriers mein apna Leopards ya PostEx account jorein (sirf ek dafa).',
+                'Settings › Integrations › Couriers mein apna Leopards, PostEx, TCS, Trax ya M&P account jorein (sirf ek dafa).',
                 'Sale, WhatsApp order ya online store order kholein aur Book courier dabayein.',
                 'Address, city, weight aur wasool karne wali raqam check karein, phir Book parcel.',
                 'Print label dabayein aur label parcel par lagayein.',

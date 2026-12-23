@@ -10,6 +10,16 @@ return [
             'id' => 'floor',
             'heading' => 'Tables',
             'intro' => 'A taken table shows its order number, what it comes to and who took it. Tap a free table to start an order there.',
+            'items' => [
+                [
+                    'label' => 'Floor',
+                    'text' => 'Once tables are placed on the floor plan (Food Setup, Arrange floor), they show where they stand. The page refreshes itself.',
+                ],
+                [
+                    'label' => 'List',
+                    'text' => 'The plain grid of tables.',
+                ],
+            ],
         ],
         [
             'id' => 'new',

@@ -20,7 +20,8 @@ use Illuminate\Validation\ValidationException;
  * A walk-in gets the day's next queue number and no time until it's served.
  *
  * Billing is the register's job (?appointment=ID): it fills the services and
- * the customer, and the sale it makes completes the appointment.
+ * the customer, and the sale it makes completes the appointment. A booking
+ * that gives up its time (cancelled, or moved) offers it to the waitlist.
  */
 class Appointments
 {
@@ -99,8 +100,13 @@ class Appointments
             $startsAt = Carbon::parse($date.' '.$time, 'Asia/Karachi');
             $rows = $appointment->services->map(fn (AppointmentService $s) => ['service_item_id' => $s->service_item_id])->all();
             self::assertFree($appointment->shop_id, $employeeId, $startsAt, $appointment->duration_minutes, $rows, $appointment->id);
+            $was = $appointment->starts_at?->copy();
 
             $appointment->update(['appointment_date' => Carbon::parse($date)->toDateString(), 'starts_at' => $startsAt->copy()->utc(), 'employee_id' => $employeeId]);
+
+            if ($was !== null && ! $was->eq($appointment->starts_at)) {
+                DB::afterCommit(fn () => Waitlist::released($appointment, $was));
+            }
 
             return $appointment;
         });
@@ -125,6 +131,10 @@ class Appointments
         }
 
         $appointment->update($changes);
+
+        if ($status === AppointmentStatus::Cancelled) {
+            Waitlist::released($appointment);
+        }
 
         return $appointment;
     }

@@ -217,7 +217,7 @@ new #[Layout('layouts.app')] #[Title('Book a Courier')] class extends Component
     @elseif ($connections->isEmpty() && $typesInParcels)
         <x-shipments.manual-parcel :couriers="$couriers" :manual-courier="$manualCourier" :sale="$sale" standalone />
     @elseif ($connections->isEmpty())
-        <x-ui.empty-state title="Connect a courier first" description="Add your own Leopards or PostEx account in Settings › Integrations › Couriers, then come back to book.">
+        <x-ui.empty-state title="Connect a courier first" description="Add your own Leopards, PostEx, TCS, Trax or M&P account in Settings › Integrations › Couriers, then come back to book.">
             @if (auth()->user()->hasAccessTo('settings-integrations'))
                 <x-ui.button href="{{ route('settings.index', ['tab' => 'integrations', 'section' => 'couriers']) }}" wire:navigate>Connect a courier</x-ui.button>
             @endif

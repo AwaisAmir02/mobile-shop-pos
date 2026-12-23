@@ -2,6 +2,7 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Actions\Waitlist;
 use App\Enums\FulfillmentStatus;
 use App\Enums\NotificationStatus;
 use App\Enums\NotificationType;
@@ -12,16 +13,20 @@ use App\Models\Repair;
 use App\Models\RestockSubscription;
 use App\Models\Scopes\ShopScope;
 use App\Models\Shop;
+use App\Models\WaitlistEntry;
 use App\Models\WhatsAppContact;
 use App\Models\WhatsAppOrder;
 use App\Support\CustomerDuesStatement;
 use App\Models\PaymentGatewayConnection;
 use App\Services\Sms\PlivoSms;
+use App\Services\WhatsApp\Concerns\NotifiesParents;
 use App\Support\PhoneNumber;
 use RuntimeException;
 
 class CustomerNotifications
 {
+    use NotifiesParents;
+
     public const REMINDER_COOLDOWN_HOURS = 72;
 
     public function __construct(protected CustomerMessenger $messenger)
@@ -184,47 +189,24 @@ class CustomerNotifications
     }
 
     /** A child marked absent today (Education group, sent once by school:alerts). */
-    public function absenceAlert(\App\Models\StudentAttendance $absence): CustomerNotification
+    /**
+     * A full time freed up for someone on the booking page's waitlist (Waitlist::offerNext).
+     * They are often not a customer yet, so the message goes to the number they gave.
+     */
+    public function waitlistOpening(WaitlistEntry $entry): CustomerNotification
     {
-        $student = $absence->student()->withoutGlobalScopes()->firstOrFail();
-        $date = $absence->date->format('D j M');
+        $shop = Shop::findOrFail($entry->shop_id);
+        $connection = $this->connectionFor($shop, NotificationType::WaitlistOpening);
+        $contact = CustomerMessenger::contactForPhone($connection, $entry->phone, $entry->name)
+            ?? throw new RuntimeException("{$entry->name} has no valid phone number.");
+        $service = (string) $entry->serviceItem?->name;
+        $when = Waitlist::when($entry);
+        $until = $entry->offer_expires_at?->copy()->timezone('Asia/Karachi')->format('g:i A');
+        $link = Waitlist::link($entry);
+        $params = ['name' => $entry->name, 'shop' => $shop->invoiceDisplayName(), 'service' => $service, 'when' => $when, 'until' => $until, 'link' => $link];
 
-        return $this->serviceReminder($student->customer_id, $absence->shop_id, NotificationType::AbsenceAlert, $absence, 'absence_alert',
-            fn (Customer $c, Shop $shop) => ['name' => $c->name, 'student' => $student->name, 'shop' => $shop->invoiceDisplayName(), 'date' => $date],
-            fn (Customer $c, Shop $shop) => [$c->name, $student->name, $shop->invoiceDisplayName(), $date]);
-    }
-
-    /** A child's exam result (Education P2): marks, percentage and position, and the family's link for the report card. */
-    public function examResult(\App\Models\ExamResultNotice $notice): CustomerNotification
-    {
-        $student = $notice->student()->withoutGlobalScopes()->firstOrFail();
-        $exam = $notice->exam()->withoutGlobalScopes()->firstOrFail();
-        $result = (new \App\ReportQueries\ExamResults($exam))->forStudent($student);
-        $values = [
-            'student' => $student->name,
-            'exam' => $exam->name,
-            'obtained' => \App\Actions\Exams::number($result['obtained']),
-            'total' => \App\Actions\Exams::number($result['total']),
-            'percent' => \App\Actions\Exams::number($result['percent']),
-            'position' => \App\Actions\Exams::positionLabel($result),
-        ];
-
-        return $this->serviceReminder($student->customer_id, $notice->shop_id, NotificationType::ExamResult, $notice, 'exam_result',
-            fn (Customer $c, Shop $shop) => ['name' => $c->name] + $values + ['link' => $c->ledgerUrl()],
-            fn (Customer $c, Shop $shop) => [$c->name, $values['student'], $values['exam'], $values['obtained'], $values['total'], $values['percent'], $values['position'], $c->ledgerUrl()]);
-    }
-
-    /** A family's fee voucher: when it is issued, and again as a reminder shortly before it is due. */
-    public function feeVoucher(\App\Models\FeeVoucher $voucher): CustomerNotification
-    {
-        $names = (new \App\ReportQueries\FeeVoucherRegister($voucher->shop_id, $voucher->period->format('Y-m')))->studentNames([$voucher->sale_id])[$voucher->sale_id] ?? '';
-        $about = $voucher->periodLabel().' fee voucher '.$voucher->number().($names !== '' ? ' for '.$names : '');
-        $amount = self::money($voucher->amountDue());
-        $due = $voucher->due_on->format('j M Y');
-
-        return $this->serviceReminder($voucher->customer_id, $voucher->shop_id, NotificationType::FeeVoucher, $voucher, 'fee_voucher',
-            fn (Customer $c, Shop $shop) => ['name' => $c->name, 'shop' => $shop->invoiceDisplayName(), 'about' => $about, 'amount' => $amount, 'due' => $due, 'link' => $c->ledgerUrl()],
-            fn (Customer $c, Shop $shop) => [$c->name, $shop->invoiceDisplayName(), $about, $amount, $due, $c->ledgerUrl()]);
+        return $this->messenger->deliver($connection, $contact, NotificationType::WaitlistOpening, $entry, WhatsAppLanguage::t($contact, 'waitlist_opening', $params), [],
+            'waitlist_opening', [$entry->name, $shop->invoiceDisplayName(), $service, $when, $link]);
     }
 
     /**

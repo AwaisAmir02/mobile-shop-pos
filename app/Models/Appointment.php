@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToShop;
@@ -19,14 +20,16 @@ class Appointment extends Model
 {
     use BelongsToShop, BelongsToBranch;
 
-    protected $fillable = ['shop_id', 'branch_id', 'customer_id', 'customer_name', 'phone', 'employee_id', 'walk_in', 'appointment_date', 'starts_at', 'duration_minutes', 'queue_number', 'status', 'notes', 'sale_id', 'reminded_at', 'user_id'];
+    protected $fillable = ['shop_id', 'branch_id', 'customer_id', 'customer_name', 'phone', 'employee_id', 'walk_in', 'appointment_date', 'starts_at',
+        'duration_minutes', 'queue_number', 'status', 'notes', 'sale_id', 'reminded_at', 'user_id', 'source'];
 
-    protected $attributes = ['status' => 'booked', 'walk_in' => false, 'duration_minutes' => 30];
+    protected $attributes = ['status' => 'booked', 'walk_in' => false, 'duration_minutes' => 30, 'source' => 'desk'];
 
     protected function casts(): array
     {
         return [
             'status' => AppointmentStatus::class,
+            'source' => AppointmentSource::class,
             'walk_in' => 'boolean',
             'appointment_date' => 'date',
             'starts_at' => 'datetime',

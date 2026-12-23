@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Batches;
+use App\Actions\LibraryLoans;
 use App\Actions\StudentCertificates;
 use App\Actions\StudentCheckIns;
 use App\Actions\Students;
@@ -255,6 +256,7 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
             'results' => $exams,
             'shopShowsPhone' => (bool) $shop->id_card_show_phone,
             'shopShowsAddress' => (bool) $shop->id_card_show_address,
+            'library' => $shop->usesTool(EducationTool::Library) && Auth::user()->hasAccessTo('library') ? LibraryLoans::recordFor($this->student) : null,
         ];
     }
 }; ?>
@@ -414,6 +416,10 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
                     @endforeach
                 </ul>
             </x-ui.card>
+        @endif
+
+        @if ($library)
+            <x-education.library-record :record="$library" class="lg:col-span-2" />
         @endif
     </div>
 </div>

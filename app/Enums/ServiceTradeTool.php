@@ -41,4 +41,8 @@ enum ServiceTradeTool: string
     case Broadcasts = 'broadcasts';
     /** Staff clocking in and out (fingerprint, QR badge or at the desk), days present into Payroll. */
     case StaffAttendance = 'attendance';
+    /** A public page where customers book open times themselves, with a waitlist for full ones. */
+    case OnlineBooking = 'online_booking';
+    /** Memberships that renew themselves through the shop's own Safepay account. */
+    case AutoRenewal = 'auto_renewal';
 }

@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Actions\ClassAttendance;
 use App\Actions\CustomerPayments;
+use App\Actions\Homework;
+use App\Actions\LibraryLoans;
+use App\Enums\EducationTool;
 use App\Enums\ExamStatus;
 use App\Enums\StudentStatus;
 use App\Models\Customer;
@@ -64,7 +67,7 @@ class CustomerLedgerController extends Controller
 
     /**
      * A school family's link (Education group): the children's attendance and
-     * published exam results, behind a code sent to the family's phone on file
+     * published exam results, homework diary and library books, behind a code sent to the family's phone on file
      * (ParentAccess). Null for every other customer, so their page is exactly
      * as before. Names, attendance and results appear only once the code is
      * entered; the home address never does.
@@ -74,7 +77,9 @@ class CustomerLedgerController extends Controller
     protected function school(Customer $customer, Shop $shop): ?array
     {
         // Its plan decides too: no Students row, no family section; no attendance or exams row, none of that part.
-        if (! $shop->isEducation() || ! $shop->usesTool(\App\Enums\EducationTool::Students) || ! Student::withoutGlobalScopes()->where('customer_id', $customer->id)->where('status', StudentStatus::Active->value)->exists()) {
+        $hasChildren = Student::withoutGlobalScopes()->where('customer_id', $customer->id)->where('status', StudentStatus::Active->value)->exists();
+
+        if (! $shop->isEducation() || ! $shop->usesTool(EducationTool::Students) || ! $hasChildren) {
             return null;
         }
 
@@ -91,8 +96,10 @@ class CustomerLedgerController extends Controller
                     ->where('customer_id', $customer->id)->where('status', StudentStatus::Active->value)->orderBy('admitted_on')->get()
                     ->map(fn (Student $student) => [
                         'student' => $student,
-                        'month' => $shop->usesTool(\App\Enums\EducationTool::StudentAttendance) ? ClassAttendance::summary($student, $from, $to) : null,
-                        'results' => $shop->usesTool(\App\Enums\EducationTool::Exams) ? $this->results($student) : collect(),
+                        'month' => $shop->usesTool(EducationTool::StudentAttendance) ? ClassAttendance::summary($student, $from, $to) : null,
+                        'results' => $shop->usesTool(EducationTool::Exams) ? $this->results($student) : collect(),
+                        'homework' => $shop->usesTool(EducationTool::Homework) ? Homework::forParent($student) : collect(),
+                        'library' => $shop->usesTool(EducationTool::Library) ? LibraryLoans::outFor($student) : collect(),
                     ])
                 : collect(),
         ];
@@ -117,7 +124,7 @@ class CustomerLedgerController extends Controller
     {
         $customer = $this->customer($token);
         abort_unless(ParentAccess::granted($customer), 403);
-        abort_unless($customer->shop?->usesTool(\App\Enums\EducationTool::Exams), 404);
+        abort_unless($customer->shop?->usesTool(EducationTool::Exams), 404);
 
         return ApiShopContext::current()->run($customer->shop_id, function () use ($customer, $exam, $student) {
             $exam = Exam::withoutGlobalScopes()->where('shop_id', $customer->shop_id)->where('status', ExamStatus::Published->value)->findOrFail($exam);

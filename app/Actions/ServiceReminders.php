@@ -88,6 +88,8 @@ class ServiceReminders
             ->get()
             // Renewed already: a later membership carries on after this one.
             ->reject(fn (Membership $m) => Membership::withoutGlobalScopes()->where('customer_id', $m->customer_id)->where('status', RecordStatus::Active->value)->where('starts_on', '>', $m->ends_on)->exists())
+            // Renewing by card: Safepay charges it, so no reminder unless that stops (AutoRenewals).
+            ->reject(fn (Membership $m) => AutoRenewals::charging($m->customer_id, $m->membership_plan_id))
             ->values();
     }
 

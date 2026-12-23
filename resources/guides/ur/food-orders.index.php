@@ -10,6 +10,16 @@ return [
             'id' => 'floor',
             'heading' => 'Tables',
             'intro' => 'Bhari hui table par order number, total aur kis ne liya likha hota hai. Khali table dabayein to wahan order shuru ho jata hai.',
+            'items' => [
+                [
+                    'label' => 'Floor',
+                    'text' => 'Jab tables floor plan par rakh di jayein (Food Setup, Arrange floor) to apni jagah par nazar aati hain. Page khud refresh hota hai.',
+                ],
+                [
+                    'label' => 'List',
+                    'text' => 'Tables ki saada list.',
+                ],
+            ],
         ],
         [
             'id' => 'new',

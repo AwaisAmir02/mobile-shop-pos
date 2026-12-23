@@ -201,6 +201,8 @@ class SidebarVisibilityGuardTest extends TestCase
             'timetable' => [[]],
             'transport' => [[]],
             'batches' => [[]],
+            'homework' => [[]],
+            'library' => [[]],
             // Food group: tool-gated, so nothing on this (non-food) shop.
             'food-orders' => [[]],
             'kitchen' => [[]],

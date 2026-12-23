@@ -26,6 +26,8 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('api')->group(base_path('routes/print-agent.php'));
             // The shop's own website: its public feed and the hosted order page, stateless so any site can use them.
             Route::middleware('api')->group(base_path('routes/website.php'));
+            // The salon / gym booking page and its waitlist, and a school's admission form: stateless so a shop's own site can frame them.
+            Route::middleware('api')->group(base_path('routes/booking.php'));
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

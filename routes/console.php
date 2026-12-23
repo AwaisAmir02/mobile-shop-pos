@@ -31,6 +31,8 @@ Schedule::command('loyalty:expire')->dailyAt('00:25')->timezone('Asia/Karachi')-
 Schedule::command('retainers:bill')->dailyAt('00:40')->timezone('Asia/Karachi')->withoutOverlapping();
 Schedule::command('members:sync-devices')->dailyAt('00:30')->timezone('Asia/Karachi')->withoutOverlapping();
 Schedule::command('services:reminders')->everyFifteenMinutes()->withoutOverlapping();
+// Salon / gym booking page: a lapsed waitlist offer passes to the next person waiting.
+Schedule::command('bookings:waitlist')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('school:alerts')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('food:reminders')->everyFifteenMinutes()->withoutOverlapping();
 // Courier group: delivery photos are kept for six months.

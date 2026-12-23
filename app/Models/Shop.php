@@ -30,6 +30,8 @@ class Shop extends Model
     protected $attributes = [
         'subscription_status' => 'inactive',
         'service_reminders_enabled' => true,
+        'online_booking_enabled' => false,
+        'admission_form_enabled' => false,
         // Education group: automatic parent alerts, the usual due day and the late fine.
         'school_alerts_enabled' => true,
         'fee_due_day' => 10,
@@ -80,6 +82,10 @@ class Shop extends Model
         'business_category',
         'business_addons',
         'service_reminders_enabled',
+        'online_booking_enabled',
+        'booking_settings',
+        'admission_form_enabled',
+        'library_settings',
         'school_alerts_enabled',
         'fee_due_day',
         'fee_late_fine',
@@ -166,6 +172,10 @@ class Shop extends Model
             'business_category' => BusinessCategory::class,
             'business_addons' => 'array',
             'service_reminders_enabled' => 'boolean',
+            'online_booking_enabled' => 'boolean',
+            'booking_settings' => 'array',
+            'admission_form_enabled' => 'boolean',
+            'library_settings' => 'array',
             'school_alerts_enabled' => 'boolean',
             'fee_due_day' => 'integer',
             'fee_late_fine' => 'decimal:2',
@@ -589,7 +599,7 @@ class Shop extends Model
     }
 
     /**
-     * Whether the shop connects its own Leopards or PostEx account: to send its own
+     * Whether the shop connects its own courier account (CourierKey): to send its own
      * parcels (the plan's Courier booking) or, as a courier, to hand some on (ParcelForwards).
      */
     public function connectsCouriers(): bool

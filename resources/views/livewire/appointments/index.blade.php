@@ -3,6 +3,7 @@
 use App\Enums\ShopTerm;
 use App\Actions\Appointments;
 use App\Actions\CustomerDeposits;
+use App\Enums\AppointmentSource;
 use App\Enums\AppointmentStatus;
 use App\Enums\ServiceTradeTool;
 use App\Livewire\Concerns\PicksPaymentMethod;
@@ -235,6 +236,9 @@ new #[Layout('layouts.app')] #[Title('Appointments')] class extends Component
                                             'border-line bg-surface-sunken opacity-60' => in_array($appointment->status, [\App\Enums\AppointmentStatus::Cancelled, \App\Enums\AppointmentStatus::NoShow], true)])>
                                             <p class="font-semibold text-ink">{{ $local->format('g:i') }}–{{ $appointment->endsAt()->timezone('Asia/Karachi')->format('g:i A') }} · {{ $appointment->whoName() }}</p>
                                             <p class="text-ink-muted">{{ $appointment->servicesLabel() }} · {{ $appointment->status->label() }}</p>
+                                            @if ($appointment->source === AppointmentSource::Online)
+                                                <x-ui.badge variant="info" data-booked-online>Booked online</x-ui.badge>
+                                            @endif
                                             <x-appointments.actions :appointment="$appointment" :deposits-on="$depositsOn" :shop-name="$shopName" />
                                         </div>
                                     @endforeach

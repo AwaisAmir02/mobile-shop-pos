@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EnquiryOutcome;
 use App\Enums\EnquirySource;
 use App\Enums\EnquiryStatus;
+use App\Enums\Gender;
 use App\Models\Concerns\BelongsToShop;
 use App\Support\BatchExpiry;
 use App\Support\PhoneNumber;
@@ -18,13 +19,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * who they are, what they asked about, who follows up and when, until it is
  * won (outcome: the business's own first document) or lost with a reason.
  * No customer record is needed until it is won. Not branch-scoped: it
- * moves no stock and no money.
+ * moves no stock and no money. A school's admission enquiry also names the
+ * child and the class applied for (student_*, school_class_id), filled in
+ * at the desk or by the parent on the online admission form.
  */
 class Enquiry extends Model
 {
     use BelongsToShop;
 
-    protected $fillable = ['shop_id', 'number', 'name', 'business_name', 'phone', 'interest', 'source', 'route_id', 'assigned_to', 'next_follow_up_on', 'note', 'status', 'lost_reason', 'closed_at', 'customer_id', 'outcome', 'outcome_id', 'user_id'];
+    protected $fillable = ['shop_id', 'number', 'name', 'business_name', 'phone', 'interest', 'student_name', 'student_dob', 'student_gender', 'school_class_id',
+        'source', 'route_id', 'assigned_to', 'next_follow_up_on', 'note', 'status', 'lost_reason', 'closed_at', 'customer_id', 'outcome', 'outcome_id', 'user_id'];
 
     protected $attributes = ['status' => 'open', 'source' => 'walk_in'];
 
@@ -42,6 +46,8 @@ class Enquiry extends Model
             'source' => EnquirySource::class,
             'outcome' => EnquiryOutcome::class,
             'next_follow_up_on' => 'date',
+            'student_dob' => 'date',
+            'student_gender' => Gender::class,
             'closed_at' => 'datetime',
         ];
     }
@@ -86,6 +92,12 @@ class Enquiry extends Model
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    /** The class a school's applicant applied for. */
+    public function schoolClass(): BelongsTo
+    {
+        return $this->belongsTo(SchoolClass::class);
     }
 
     public function customer(): BelongsTo

@@ -20,6 +20,10 @@ return [
                     'text' => 'Membership rok deta hai; khatam hone ki tareekh utne din aage chali jati hai.',
                 ],
                 [
+                    'label' => 'Auto-renew',
+                    'text' => 'Safepay connect ho aur membership ka Safepay plan ID diya ho: member ke liye link, card se khud renew karne ki manzoori ke liye. Safepay har baar charge karta hai aur renewal bill yahan khud banta hai; aise member ko renewal reminder nahin jata.',
+                ],
+                [
                     'label' => 'To device',
                     'text' => 'Member ko number de kar fingerprint device par bhejta hai.',
                 ],

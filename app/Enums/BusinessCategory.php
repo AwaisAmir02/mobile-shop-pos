@@ -202,8 +202,11 @@ enum BusinessCategory: string
      */
     public function serviceTradeTools(): array
     {
-        $beauty = [ServiceTradeTool::ServiceMenu, ServiceTradeTool::Appointments, ServiceTradeTool::WalkIns, ServiceTradeTool::StaffEarnings, ServiceTradeTool::Memberships, ServiceTradeTool::GiftVouchers, ServiceTradeTool::Deposits, ServiceTradeTool::ClientNotes, ServiceTradeTool::Broadcasts, ServiceTradeTool::StaffAttendance];
-        $fitness = [ServiceTradeTool::ServiceMenu, ServiceTradeTool::Appointments, ServiceTradeTool::StaffEarnings, ServiceTradeTool::Memberships, ServiceTradeTool::CheckIns, ServiceTradeTool::ClientNotes, ServiceTradeTool::Broadcasts, ServiceTradeTool::StaffAttendance];
+        $beauty = [ServiceTradeTool::ServiceMenu, ServiceTradeTool::Appointments, ServiceTradeTool::WalkIns, ServiceTradeTool::StaffEarnings,
+            ServiceTradeTool::Memberships, ServiceTradeTool::GiftVouchers, ServiceTradeTool::Deposits, ServiceTradeTool::ClientNotes, ServiceTradeTool::Broadcasts,
+            ServiceTradeTool::StaffAttendance, ServiceTradeTool::OnlineBooking, ServiceTradeTool::AutoRenewal];
+        $fitness = [ServiceTradeTool::ServiceMenu, ServiceTradeTool::Appointments, ServiceTradeTool::StaffEarnings, ServiceTradeTool::Memberships, ServiceTradeTool::CheckIns,
+            ServiceTradeTool::ClientNotes, ServiceTradeTool::Broadcasts, ServiceTradeTool::StaffAttendance, ServiceTradeTool::OnlineBooking, ServiceTradeTool::AutoRenewal];
 
         return match ($this) {
             self::RepairWorkshop => [ServiceTradeTool::JobCards, ServiceTradeTool::ServiceMenu, ServiceTradeTool::Deposits, ServiceTradeTool::StaffEarnings, ServiceTradeTool::ClientNotes, ServiceTradeTool::StaffAttendance],
@@ -234,7 +237,7 @@ enum BusinessCategory: string
      */
     public function educationTools(): array
     {
-        $shared = [EducationTool::Students, EducationTool::Fees, EducationTool::StudentAttendance, EducationTool::Exams];
+        $shared = [EducationTool::Students, EducationTool::Fees, EducationTool::StudentAttendance, EducationTool::Exams, EducationTool::Homework, EducationTool::Library];
 
         return match ($this) {
             self::School, self::College => [...$shared, EducationTool::Timetable, EducationTool::Transport],

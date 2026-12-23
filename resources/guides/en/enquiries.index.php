@@ -15,6 +15,10 @@ return [
                     'text' => 'Their name and phone, what they asked about and how they reached you. No customer is made yet.',
                 ],
                 [
+                    'label' => 'Online admission form',
+                    'text' => "Schools and academies: turn it on and share the link. Each form a parent sends is a new enquiry here, due today. New link stops the old one.",
+                ],
+                [
                     'label' => 'Follow-up by',
                     'text' => 'Who calls them back, and on which day. Follow-ups due today or earlier show under Due and as a number on the menu.',
                 ],

@@ -89,6 +89,15 @@ class TemplateLibrary
                 ],
                 'examples' => ['Ahmed', 'Honda CD70 (LEB-1234)', 'Khan Autos', 'due 1 Dec 2026'],
             ],
+            // Salon / gym booking page: a full time freed up for the first person on its waitlist (Waitlist::offerNext).
+            'waitlist_opening' => [
+                'category' => 'UTILITY',
+                'body' => [
+                    'en' => 'Hi {{1}}, a place has opened at {{2}} for {{3}} on {{4}}. It is held for you for a short while. Book it here: {{5}}',
+                    'ur' => 'Assalam o Alaikum {{1}}, {{2}} par {{3}} ke liye {{4}} ko jagah khali hui hai. Thori der ke liye aap ke liye rakhi hai. Yahan book karein: {{5}}',
+                ],
+                'examples' => ['Hina', 'Glow Salon', 'Yoga class', 'Sat 29 Nov at 7:00 AM', 'https://hisabokitab.pk/b/abc123/w/def456'],
+            ],
             // Education group: sent automatically by school:alerts (SchoolAlerts).
             'absence_alert' => [
                 'category' => 'UTILITY',
@@ -127,6 +136,14 @@ Agar pehle hi ada kar chuke hain to is message ko nazar andaz karein. Shukriya!"
                     'ur' => 'Assalam o Alaikum {{1}}, {{2}} ka {{3}} result: {{4}}/{{5}} ({{6}}%), position {{7}}. Report card: {{8}}',
                 ],
                 'examples' => ['Bilal Ahmed', 'Ayesha', 'Mid-term 2026', '412', '500', '82.4', '3rd', 'https://hisabokitab.com/k/Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z'],
+            ],
+            'homework_diary' => [
+                'category' => 'UTILITY',
+                'body' => [
+                    'en' => "Assalam o Alaikum {{1}}, {{2}}'s homework diary for {{3}} is ready: {{4}}. Read it here: {{5}}",
+                    'ur' => 'Assalam o Alaikum {{1}}, {{2}} ki {{3}} ki homework diary tayyar hai: {{4}}. Yahan parhein: {{5}}',
+                ],
+                'examples' => ['Bilal Ahmed', 'Ayesha', 'Mon 4 Jan', 'Maths, English and Urdu', 'https://hisabokitab.com/k/Ab3dEf6hIj9kLm2nOp5qRs8tUv1wXy4z'],
             ],
         ];
     }

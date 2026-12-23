@@ -153,14 +153,14 @@ class CourierBookingTest extends TestCase
         $this->assertSame('secret', $connection->fresh()->credential('api_password'));
     }
 
-    public function test_postex_reads_the_pickup_addresses_and_unready_couriers_say_why(): void
+    public function test_postex_reads_the_pickup_addresses_and_every_listed_courier_can_be_connected(): void
     {
         Livewire::test('settings.couriers')->call('edit', 'postex')->set('fields.token', 'good-token')->call('save')->assertHasNoErrors()
             ->assertSee('Shop 4, Main Market, Lahore')
-            ->assertSee('TCS gives API access only after')->assertSee('Coming later');
+            ->assertDontSee('Coming later');
 
         $this->assertSame('001', CourierConnection::sole()->setting('pickup_address_code'));
-        Livewire::test('settings.couriers')->call('edit', 'tcs')->assertNotFound();
+        Livewire::test('settings.couriers')->call('edit', 'other')->assertNotFound();
     }
 
     // ── Booking ─────────────────────────────────────────────────────────

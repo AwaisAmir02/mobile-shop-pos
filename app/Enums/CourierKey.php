@@ -4,16 +4,20 @@ namespace App\Enums;
 
 use App\Couriers\CourierProvider;
 use App\Couriers\Providers\LeopardsProvider;
+use App\Couriers\Providers\MnpProvider;
 use App\Couriers\Providers\NetworkCourierProvider;
 use App\Couriers\Providers\PostExProvider;
+use App\Couriers\Providers\TcsProvider;
+use App\Couriers\Providers\TraxProvider;
+use LogicException;
 
 /**
  * Pakistan's couriers. Each shop connects its OWN merchant account with a
  * courier; we call that courier's API with the shop's credentials and never
  * handle the courier's money.
  *
- * Only couriers with a provider class can be connected. The others are
- * listed so shops see what's coming, with the honest reason it isn't yet.
+ * Only couriers with a provider class can be connected. A courier listed
+ * without one would show as coming later, with the reason from unavailableReason().
  */
 enum CourierKey: string
 {
@@ -39,7 +43,7 @@ enum CourierKey: string
             self::Leopards => 'Leopards Courier',
             self::PostEx => 'PostEx',
             self::Tcs => 'TCS',
-            self::Trax => 'Trax',
+            self::Trax => 'Trax (Sonic)',
             self::MnP => 'M&P',
             self::Network => 'Courier on HisabOKitab',
             self::Other => 'Other courier',
@@ -55,6 +59,9 @@ enum CourierKey: string
         return match ($this) {
             self::Leopards => LeopardsProvider::class,
             self::PostEx => PostExProvider::class,
+            self::Tcs => TcsProvider::class,
+            self::Trax => TraxProvider::class,
+            self::MnP => MnpProvider::class,
             self::Network => NetworkCourierProvider::class,
             default => null,
         };
@@ -74,12 +81,7 @@ enum CourierKey: string
     /** Why a courier can't be connected yet, in words for the shop. */
     public function unavailableReason(): ?string
     {
-        return match ($this) {
-            self::Tcs => 'TCS gives API access only after their e-commerce team sets it up for your account. Coming once we have their booking API confirmed.',
-            self::Trax => 'Trax\'s booking API isn\'t publicly documented yet. Coming once Trax confirms it.',
-            self::MnP => 'M&P has no public API documentation. Coming once M&P gives us access.',
-            default => null,
-        };
+        return null;
     }
 
     /** The couriers listed under Settings › Couriers: every real one, ready or coming later. */
@@ -102,7 +104,7 @@ enum CourierKey: string
 
     public function provider(): CourierProvider
     {
-        $class = $this->providerClass() ?? throw new \LogicException("{$this->label()} can't be connected yet.");
+        $class = $this->providerClass() ?? throw new LogicException("{$this->label()} can't be connected yet.");
 
         return app($class);
     }

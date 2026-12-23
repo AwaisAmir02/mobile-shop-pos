@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\AdmissionForm;
+use App\Actions\Enquiries;
 use App\Actions\Students;
 use App\Enums\FeeFrequency;
 use App\Enums\Gender;
@@ -81,7 +83,7 @@ new #[Layout('layouts.app')] #[Title('Students')] class extends Component
     {
         if ($family = request()->integer('family')) {
             $this->openCreate($family);
-        } elseif ($enquiry = \App\Actions\Enquiries::openFor(Auth::user()->shop, request()->query('enquiry'))) {
+        } elseif ($enquiry = Enquiries::openFor(Auth::user()->shop, request()->query('enquiry'))) {
             // The parent who asked: their family if they're already one (a brother or sister here), else a new one from their name and phone.
             $this->openCreate($enquiry->customer_id);
             $this->enquiryId = $enquiry->id;
@@ -90,6 +92,10 @@ new #[Layout('layouts.app')] #[Title('Students')] class extends Component
                 $this->familyName = $enquiry->name;
                 $this->familyPhone = (string) $enquiry->phone;
             }
+
+            $child = AdmissionForm::studentPrefill($enquiry);
+            [$this->name, $this->gender, $this->dateOfBirth] = [$child['name'], $child['gender'], $child['date_of_birth']];
+            $this->classSectionId = $child['class_section_id'] ?: $this->classSectionId;
         }
     }
 
@@ -153,7 +159,7 @@ new #[Layout('layouts.app')] #[Title('Students')] class extends Component
                 }
 
                 $admit = fn () => Students::admit(Auth::user()->shop_id, $fields, $family, $this->feeOverrides, $this->oneOffs, Auth::id());
-                $enquiry = $this->enquiryId ? \App\Actions\Enquiries::openFor(Auth::user()->shop, $this->enquiryId) : null;
+                $enquiry = $this->enquiryId ? Enquiries::openFor(Auth::user()->shop, $this->enquiryId) : null;
                 $student = $enquiry ? \App\Actions\Enquiries::convert($enquiry, \App\Enums\EnquiryOutcome::Student, $admit) : $admit();
                 $message = $student->name.' admitted, no. '.$student->admission_no.'.'.($enquiry ? ' '.$enquiry->reference().' is won.' : '');
                 $this->enquiryId = null;

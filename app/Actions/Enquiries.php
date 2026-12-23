@@ -7,14 +7,18 @@ use App\Enums\EducationTool;
 use App\Enums\EnquiryOutcome;
 use App\Enums\EnquirySource;
 use App\Enums\EnquiryStatus;
+use App\Enums\Gender;
 use App\Enums\ServiceTradeTool;
+use App\Enums\SharedTool;
 use App\Enums\WholesaleTool;
 use App\Models\Customer;
 use App\Models\DeliveryRoute;
 use App\Models\Enquiry;
 use App\Models\EnquiryFollowUp;
 use App\Models\Membership;
+use App\Models\SchoolClass;
 use App\Models\Shop;
+use App\Support\BatchExpiry;
 use App\Support\PhoneNumber;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
@@ -71,11 +75,20 @@ class Enquiries
     /** @return array<string, mixed> */
     public static function rules(Shop $shop): array
     {
+        // A school's admission enquiry names the child and the class applied for; nobody else's has them.
+        $school = $shop->usesTool(EducationTool::Students);
+
         return [
             'name' => ['required', 'string', 'max:120'],
             'business_name' => ['nullable', 'string', 'max:150'],
             'phone' => ['required', 'string', 'max:50'],
             'interest' => ['nullable', 'string', 'max:255'],
+            'student_name' => $school ? ['nullable', 'string', 'max:120'] : ['prohibited'],
+            'student_dob' => $school ? ['nullable', 'date', 'before_or_equal:'.BatchExpiry::today()] : ['prohibited'],
+            'student_gender' => $school ? ['nullable', Rule::enum(Gender::class)] : ['prohibited'],
+            'school_class_id' => $school
+                ? ['nullable', Rule::exists('school_classes', 'id')->where('shop_id', $shop->id)]
+                : ['prohibited'],
             'source' => ['required', Rule::enum(EnquirySource::class)],
             'route_id' => $shop->usesTool(WholesaleTool::Routes)
                 ? ['nullable', Rule::exists('delivery_routes', 'id')->where('shop_id', $shop->id)]
@@ -96,7 +109,8 @@ class Enquiries
     {
         $fields = array_map(fn ($v) => is_string($v) ? trim($v) : $v, $fields);
         $fields = array_map(fn ($v) => $v === '' ? null : $v, $fields);
-        $data = validator($fields, self::rules($shop), [], ['next_follow_up_on' => 'follow-up date', 'assigned_to' => 'follow-up by', 'route_id' => 'route'])->validate();
+        $data = validator($fields, self::rules($shop), [], ['next_follow_up_on' => 'follow-up date', 'assigned_to' => 'follow-up by', 'route_id' => 'route',
+            'student_name' => "child's name", 'student_dob' => 'date of birth', 'student_gender' => 'gender', 'school_class_id' => 'class'])->validate();
 
         if (PhoneNumber::normalize($data['phone']) === null) {
             throw ValidationException::withMessages(['phone' => 'Enter a phone number with its digits, to follow them up.']);
@@ -114,7 +128,11 @@ class Enquiries
             'name' => $data['name'],
             'business_name' => $data['business_name'] ?? null,
             'phone' => $data['phone'],
-            'interest' => $data['interest'] ?? null,
+            'interest' => $data['interest'] ?? self::admissionInterest($data['school_class_id'] ?? null),
+            'student_name' => $data['student_name'] ?? null,
+            'student_dob' => $data['student_dob'] ?? null,
+            'student_gender' => $data['student_gender'] ?? null,
+            'school_class_id' => $data['school_class_id'] ?? null,
             'source' => EnquirySource::from($data['source']),
             'route_id' => $data['route_id'] ?? null,
             'assigned_to' => $data['assigned_to'] ?? null,
@@ -283,11 +301,19 @@ class Enquiries
     /** An open enquiry of this shop by id, or null: how a screen opened with ?enquiry= finds it. */
     public static function openFor(Shop $shop, mixed $id): ?Enquiry
     {
-        if (! $shop->usesTool(\App\Enums\SharedTool::Enquiries) || ! ctype_digit((string) $id)) {
+        if (! $shop->usesTool(SharedTool::Enquiries) || ! ctype_digit((string) $id)) {
             return null;
         }
 
         return Enquiry::withoutGlobalScopes()->where('shop_id', $shop->id)->where('status', EnquiryStatus::Open->value)->find((int) $id);
+    }
+
+    /** "Class 5 admission" for an enquiry with a class and nothing else written about it. */
+    protected static function admissionInterest(mixed $classId): ?string
+    {
+        $name = $classId ? SchoolClass::withoutGlobalScopes()->whereKey((int) $classId)->value('name') : null;
+
+        return $name !== null ? mb_substr($name.' admission', 0, 255) : null;
     }
 
     protected static function markWon(Enquiry $enquiry, EnquiryOutcome $outcome, Model $document): void

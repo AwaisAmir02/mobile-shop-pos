@@ -83,8 +83,10 @@ class EducationP2ScreensTest extends TestCase
     {
         $this->openSchool();
 
-        $this->assertSame([ShopScreen::Students, ShopScreen::StudentAttendance, ShopScreen::FeeVouchers, ShopScreen::FeeSetup, ShopScreen::Exams, ShopScreen::Timetable, ShopScreen::Transport, ShopScreen::Batches], ShopScreen::grouped($this->shop)['School']);
-        $this->assertSame([ShopModule::Students, ShopModule::Exams, ShopModule::Timetable, ShopModule::Transport, ShopModule::Batches], ShopModule::grouped($this->shop)['School']);
+        $this->assertSame([ShopScreen::Students, ShopScreen::StudentAttendance, ShopScreen::FeeVouchers, ShopScreen::FeeSetup, ShopScreen::Exams, ShopScreen::Timetable, ShopScreen::Transport,
+            ShopScreen::Batches, ShopScreen::Homework, ShopScreen::Library], ShopScreen::grouped($this->shop)['School']);
+        $this->assertSame([ShopModule::Students, ShopModule::Exams, ShopModule::Timetable, ShopModule::Transport, ShopModule::Batches,
+            ShopModule::Homework, ShopModule::Library], ShopModule::grouped($this->shop)['School']);
 
         $teacher = $this->teacher(['exams'], [$this->fiveA]);
         $this->actingAs($teacher);

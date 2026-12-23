@@ -11,18 +11,21 @@ enum PaymentGateway: string
 {
     case JazzCash = 'jazzcash';
     case Easypaisa = 'easypaisa';
+    // Membership auto-renewal only (App\Actions\AutoRenewals): never the Pay button on a ledger link.
+    case Safepay = 'safepay';
 
     public function label(): string
     {
         return match ($this) {
             self::JazzCash => 'JazzCash',
             self::Easypaisa => 'Easypaisa',
+            self::Safepay => 'Safepay',
         };
     }
 
     public function isAvailable(): bool
     {
-        return $this === self::JazzCash;
+        return $this === self::JazzCash || $this === self::Safepay;
     }
 
     public function unavailableReason(): ?string

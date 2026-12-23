@@ -15,11 +15,15 @@ enum NotificationType: string
     case AppointmentReminder = 'appointment_reminder';
     case RenewalReminder = 'membership_renewal';
     case ServiceDue = 'service_due';
+    /** A full time on the booking page freed up for someone on its waitlist. */
+    case WaitlistOpening = 'waitlist_opening';
     /** Education group, automatic: a child marked absent, a new fee voucher or one due soon. */
     case AbsenceAlert = 'absence_alert';
     case FeeVoucher = 'fee_voucher';
     /** Education P2: a child's exam result, on publish (plans with the feature) or by the Send results button. */
     case ExamResult = 'exam_result';
+    /** A child's homework diary for the day, by the Send to parents button. */
+    case HomeworkDiary = 'homework_diary';
 
     /** Courier group: a parcel's receiver told where it is, or sent the code the rider asks for. */
     case ParcelUpdate = 'parcel_update';
@@ -32,7 +36,8 @@ enum NotificationType: string
 
     public function pausesAtMessageLimit(): bool
     {
-        return in_array($this, [self::ParcelUpdate, self::PaymentReminder, self::RestockAlert, self::ReviewRequest, self::Broadcast, self::AppointmentReminder, self::RenewalReminder, self::ServiceDue, self::AbsenceAlert, self::FeeVoucher, self::ExamResult], true);
+        return in_array($this, [self::ParcelUpdate, self::PaymentReminder, self::RestockAlert, self::ReviewRequest, self::Broadcast, self::AppointmentReminder,
+            self::RenewalReminder, self::ServiceDue, self::WaitlistOpening, self::AbsenceAlert, self::FeeVoucher, self::ExamResult, self::HomeworkDiary], true);
     }
 
     public function label(): string
@@ -47,9 +52,11 @@ enum NotificationType: string
             self::AppointmentReminder => 'Appointment reminder',
             self::RenewalReminder => 'Renewal reminder',
             self::ServiceDue => 'Service due',
+            self::WaitlistOpening => 'Waitlist place',
             self::AbsenceAlert => 'Absence alert',
             self::FeeVoucher => 'Fee voucher',
             self::ExamResult => 'Exam result',
+            self::HomeworkDiary => 'Homework diary',
             self::ParcelUpdate => 'Parcel update',
         };
     }

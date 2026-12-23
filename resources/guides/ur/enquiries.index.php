@@ -15,6 +15,10 @@ return [
                     'text' => 'Un ka naam aur phone, kis cheez ke baare mein poocha aur aap tak kaise pohanche. Abhi koi customer nahi banta.',
                 ],
                 [
+                    'label' => 'Online admission form',
+                    'text' => 'School aur academy: on karein aur link share karein. Walidain ka har form yahan nayi enquiry banta hai, aaj ke liye. New link purana band kar deta hai.',
+                ],
+                [
                     'label' => 'Follow-up by',
                     'text' => 'Kaun dobara call karega, aur kis din. Aaj ya pehle ke follow-up Due mein aur menu par number ke saath nazar aate hain.',
                 ],

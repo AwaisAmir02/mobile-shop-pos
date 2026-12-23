@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\SectionSubject;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Which classes a signed-in user may see on the education screens: the one
@@ -91,6 +92,13 @@ class ClassScope
         $ids = self::subjectIdsFor($user, $sectionId);
 
         return $ids === null || in_array($subjectId, $ids, true);
+    }
+
+    /** Whether this user's staff record is a class teacher of the section (class_section_teacher), not just a subject teacher in it. */
+    public static function isClassTeacher(?User $user, int $sectionId): bool
+    {
+        return $user !== null && DB::table('class_section_teacher')->where('class_section_id', $sectionId)
+            ->whereIn('employee_id', self::employeeIds($user))->exists();
     }
 
     public static function allowsBatch(?User $user, int $batchId): bool

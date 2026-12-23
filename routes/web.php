@@ -274,6 +274,8 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('staff-earnings', 'staff-earnings.index')->name('staff-earnings.index')->middleware(['shop.access:users', 'shop.tool:commission']);
         Volt::route('staff-attendance', 'staff-attendance.index')->name('staff-attendance.index')->middleware(['shop.access:users', 'shop.tool:attendance']);
         Volt::route('appointments', 'appointments.index')->name('appointments.index')->middleware(['shop.access:sales', 'shop.tool:appointments']);
+        Volt::route('online-booking', 'online-booking.index')->name('online-booking.index')->middleware(['shop.access:sales', 'shop.tool:online_booking']);
+        Volt::route('online-booking/setup', 'online-booking.setup')->name('online-booking.setup')->middleware(['shop.access:settings', 'shop.tool:online_booking']);
         Volt::route('memberships', 'memberships.index')->name('memberships.index')->middleware(['shop.access:customers', 'shop.tool:memberships']);
         Volt::route('check-ins', 'check-ins.index')->name('check-ins.index')->middleware(['shop.access:customers', 'shop.tool:check_ins']);
         Volt::route('biometric-devices', 'biometric-devices.index')->name('biometric-devices.index')->middleware(['shop.access:settings', 'shop.tool:biometric']);
@@ -281,6 +283,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('broadcasts', 'broadcasts.index')->name('broadcasts.index')->middleware(['shop.access:customers', 'shop.tool:broadcasts']);
         Volt::route('job-cards', 'job-cards.index')->name('job-cards.index')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('job-cards/create', 'job-cards.create')->name('job-cards.create')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
+        Volt::route('job-cards/history', 'job-cards.history')->name('job-cards.history')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('job-cards/{jobCard}', 'job-cards.show')->name('job-cards.show')->whereNumber('jobCard')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
 
         // Education group: shop.tool 404s unless the shop is a school, college or academy (App\Enums\EducationTool).
@@ -318,6 +321,11 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('timetable', 'timetable.index')->name('timetable.index')->middleware(['shop.access:timetable', 'shop.tool:timetable']);
         Volt::route('transport', 'transport.index')->name('transport.index')->middleware(['shop.access:transport', 'shop.tool:transport']);
         Volt::route('batches', 'batches.index')->name('batches.index')->middleware(['shop.access:batches', 'shop.tool:batches']);
+        // The homework diary, and the library: loans, the catalogue, and the owner's rules (loan days, late fines).
+        Volt::route('homework', 'homework.index')->name('homework.index')->middleware(['shop.access:homework', 'shop.tool:homework']);
+        Volt::route('library', 'library.index')->name('library.index')->middleware(['shop.access:library', 'shop.tool:library']);
+        Volt::route('library/books', 'library.books')->name('library.books')->middleware(['shop.access:library', 'shop.tool:library']);
+        Volt::route('library/rules', 'library.rules')->name('library.rules')->middleware(['shop.access:settings', 'shop.tool:library']);
 
         // Food group P1: orders and the floor, the kitchen, the menu, setup, riders, bakery production and cake orders.
         Volt::route('food-orders', 'food-orders.index')->name('food-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:food_orders']);
@@ -330,6 +338,7 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('kitchen', 'kitchen.index')->name('kitchen.index')->middleware(['shop.access:kitchen', 'shop.tool:kitchen']);
         Volt::route('menu', 'menu.index')->name('menu.index')->middleware(['shop.access:menu', 'shop.tool:menu']);
         Volt::route('food-setup', 'food-setup.index')->name('food-setup.index')->middleware(['shop.access:settings', 'shop.tool:food_orders']);
+        Volt::route('food-setup/floor', 'food-setup.floor')->name('food-setup.floor')->middleware(['shop.access:settings', 'shop.tool:tables']);
         Volt::route('riders', 'riders.index')->name('riders.index')->middleware(['shop.access:food-orders', 'shop.tool:riders']);
         Volt::route('production', 'production.index')->name('production.index')->middleware(['shop.access:production', 'shop.tool:production,manufacturing']);
         // Company group P2: a factory's work orders (in-house or job work).

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\AutoRenewals;
 use App\Actions\CreateAccessoryCategory;
 use App\Actions\CreateBillCategory;
 use App\Actions\CreateBillProvider;
@@ -1487,6 +1488,9 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             @endif
         </x-ui.card>
         <livewire:settings.customer-payments key="customer-payments" />
+        @if (AutoRenewals::isOn(auth()->user()->shop))
+            <livewire:settings.safepay key="safepay" />
+        @endif
     @elseif ($tab === 'bills')
         <div class="space-y-6">
             <x-ui.card title="Bill Categories" description="Manage the types of bills your shop accepts payment for (Electricity, Gas, Water, Telephone, etc.).">

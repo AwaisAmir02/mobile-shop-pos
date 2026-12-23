@@ -7,8 +7,8 @@ use App\Actions\Shipments;
 use Illuminate\Console\Command;
 
 /**
- * Asks each courier where every open parcel is. Neither Leopards nor PostEx
- * offers a status webhook a shop can switch on itself, so this polls,
+ * Asks each courier where every open parcel is. None of the couriers offers
+ * a status webhook a shop can switch on itself, so this polls,
  * oldest-checked first, a batch at a time.
  */
 class RefreshShipments extends Command

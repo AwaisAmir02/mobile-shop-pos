@@ -1,11 +1,16 @@
 <?php
 
+use App\Actions\AutoRenewals;
 use App\Actions\BiometricDevices;
+use App\Actions\JobCards;
 use App\Actions\Memberships;
+use App\Enums\AutoRenewalStatus;
+use App\Enums\MembershipKind;
 use App\Enums\ServiceTradeTool;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Customer;
 use App\Models\Membership;
+use App\Models\MembershipAutoRenewal;
 use App\Models\MembershipFreeze;
 use App\ReportQueries\MembershipRoster;
 use Illuminate\Support\Facades\Auth;
@@ -36,6 +41,8 @@ new #[Layout('layouts.app')] #[Title('Members')] class extends Component
     public string $freezeTo = '';
     public string $freezeReason = '';
 
+    public ?int $renewalId = null;
+
     public function boot(): void
     {
         \App\Support\BranchContext::current()->shopWideForRequest();
@@ -65,6 +72,26 @@ new #[Layout('layouts.app')] #[Title('Members')] class extends Component
         $this->toastSuccess('Freeze removed.');
     }
 
+    public function openAutoRenew(int $membershipId): void
+    {
+        abort_unless(AutoRenewals::isOn(Auth::user()->shop), 404);
+        $membership = Membership::with(['customer', 'plan'])->findOrFail($membershipId);
+
+        try {
+            $this->renewalId = AutoRenewals::start($membership->customer, $membership->plan ?? abort(404))->id;
+            $this->dispatch('open-modal', name: 'auto-renew');
+        } catch (ValidationException $e) {
+            $this->toastError(collect($e->errors())->flatten()->first());
+        }
+    }
+
+    public function stopAutoRenew(): void
+    {
+        AutoRenewals::stop(MembershipAutoRenewal::findOrFail($this->renewalId), 'Stopped by the shop');
+        $this->dispatch('close-modal', name: 'auto-renew');
+        $this->toastSuccess('Stopped here. Also cancel it in your Safepay dashboard so the card isn\'t charged.');
+    }
+
     public function sendToDevice(int $customerId): void
     {
         abort_unless(Auth::user()->shop->usesTool(ServiceTradeTool::Biometric), 404);
@@ -87,6 +114,13 @@ new #[Layout('layouts.app')] #[Title('Members')] class extends Component
             'freezing' => $this->freezeId ? Membership::with('freezes')->find($this->freezeId) : null,
             'biometricOn' => Auth::user()->shop->usesTool(ServiceTradeTool::Biometric),
             'shopName' => Auth::user()->shop->invoiceDisplayName(),
+            'autoRenewOn' => $autoRenewOn = AutoRenewals::isOn(Auth::user()->shop),
+            'renewals' => $autoRenewOn ? MembershipAutoRenewal::query()->where('status', '!=', AutoRenewalStatus::Stopped->value)->get()
+                ->keyBy(fn ($r) => $r->customer_id.'-'.$r->membership_plan_id) : collect(),
+            'renewal' => $renewal = $this->renewalId ? MembershipAutoRenewal::with(['customer', 'plan'])->find($this->renewalId) : null,
+            'renewLink' => $renewLink = $renewal ? AutoRenewals::link($renewal) : null,
+            'renewWa' => $renewal ? JobCards::whatsappLink($renewal->customer?->phone, 'Assalam o Alaikum '.$renewal->customer?->name.', renew your '
+                .$renewal->plan?->name.' at '.Auth::user()->shop->invoiceDisplayName().' automatically by card through Safepay. Set it up here: '.$renewLink) : null,
         ];
     }
 }; ?>
@@ -136,6 +170,11 @@ new #[Layout('layouts.app')] #[Title('Members')] class extends Component
                             @if ($membership && $membership->max_freeze_days > 0 && $row['standing'] === \App\Enums\MemberStanding::Active)
                                 <x-ui.button size="sm" variant="secondary" wire:click="openFreeze({{ $membership->id }})">Freeze</x-ui.button>
                             @endif
+                            @if ($autoRenewOn && $membership?->kind === MembershipKind::Time && $membership->membership_plan_id)
+                                @php($auto = $renewals->get($row['customer']->id.'-'.$membership->membership_plan_id))
+                                <x-ui.button size="sm" variant="secondary" wire:click="openAutoRenew({{ $membership->id }})" data-auto-renew="{{ $membership->id }}">
+                                    {{ $auto?->status->charging() ? 'Auto-renewing' : 'Auto-renew' }}</x-ui.button>
+                            @endif
                             @if ($biometricOn)
                                 <x-ui.button size="sm" variant="secondary" wire:click="sendToDevice({{ $row['customer']->id }})" data-send-device="{{ $row['customer']->id }}">To device</x-ui.button>
                             @endif
@@ -145,6 +184,31 @@ new #[Layout('layouts.app')] #[Title('Members')] class extends Component
             @endforeach
         </x-ui.table>
     @endif
+
+    <x-ui.modal name="auto-renew" max-width="md">
+        <div class="space-y-4 p-6" data-auto-renew-panel>
+            @if ($renewal)
+                <h2 class="text-lg font-bold text-ink">Auto-renew {{ $renewal->plan?->name }} · {{ $renewal->customer?->name }}</h2>
+                <p class="text-sm"><x-ui.badge :variant="$renewal->status->charging() ? 'success' : 'neutral'">{{ $renewal->status->label() }}</x-ui.badge>
+                    @if ($renewal->last_charged_at) <span class="ml-1 text-ink-muted">Last charged {{ $renewal->last_charged_at->timezone('Asia/Karachi')->format('d M Y') }}</span> @endif
+                    @if ($renewal->failed_charges)
+                        <span class="ml-1 text-danger">{{ $renewal->failed_charges }} failed {{ str('charge')->plural($renewal->failed_charges) }}; Safepay retries</span>
+                    @endif
+                </p>
+                @if ($renewal->status === AutoRenewalStatus::Pending)
+                    <p class="text-sm text-ink-muted">Send the member this link. They approve the membership once with their card in Safepay; Safepay then charges it each time
+                        and the renewal bill is made here by itself.</p>
+                @endif
+                <code class="block break-all rounded-lg bg-surface-sunken px-3 py-1.5 text-sm text-ink" data-auto-renew-link>{{ $renewLink }}</code>
+                <div class="flex flex-wrap justify-end gap-2">
+                    @if ($renewWa)
+                        <x-ui.button size="sm" variant="secondary" href="{{ $renewWa }}" target="_blank">Send on WhatsApp</x-ui.button>
+                    @endif
+                    <x-ui.button size="sm" variant="secondary" wire:click="stopAutoRenew" wire:confirm="Stop automatic renewal here? Also cancel it in your Safepay dashboard.">Stop</x-ui.button>
+                </div>
+            @endif
+        </div>
+    </x-ui.modal>
 
     <x-ui.modal name="freeze-form" max-width="sm">
         <form wire:submit="freeze" class="space-y-4 p-6">

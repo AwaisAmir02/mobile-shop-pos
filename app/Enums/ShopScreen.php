@@ -79,6 +79,8 @@ enum ShopScreen: string
     case Timetable = 'timetable';
     case Transport = 'transport';
     case Batches = 'batches';
+    case Homework = 'homework';
+    case Library = 'library';
     // Food group: listed only for food businesses (grouped()).
     case FoodOrders = 'food-orders';
     case Kitchen = 'kitchen';
@@ -174,6 +176,8 @@ enum ShopScreen: string
             self::Timetable => 'Timetable',
             self::Transport => 'Transport Routes',
             self::Batches => 'Batches & Teacher Fee Share',
+            self::Homework => 'Homework Diary',
+            self::Library => 'Library: Books, Issue & Return',
             self::FoodOrders => 'Food Orders: Tables, Billing, Riders & Cake Orders',
             self::Kitchen => 'Kitchen Display',
             self::Menu => 'Menu & Recipes',
@@ -301,6 +305,8 @@ enum ShopScreen: string
             self::Timetable => 'timetable.index',
             self::Transport => 'transport.index',
             self::Batches => 'batches.index',
+            self::Homework => 'homework.index',
+            self::Library => 'library.index',
             self::FoodOrders => 'food-orders.index',
             self::Kitchen => 'kitchen.index',
             self::Menu => 'menu.index',
@@ -338,7 +344,7 @@ enum ShopScreen: string
             'Online Selling' => [self::WhatsAppOrders, self::WhatsAppOrdersDecide, self::OnlineOrders, self::OnlineOrdersDecide, self::WhatsAppMessages, self::Marketing, self::MarketingAnalytics, self::MarketingAds],
             'Administration' => [self::Users, self::ShopAccounts, self::CashBalances, self::Branches, self::StockTransfers, self::Payroll, self::PayrollRun, self::LedgerReports],
             'Settings' => [self::Settings, self::SettingsCategories, self::SettingsNetworks, self::SettingsBillConfig, self::SettingsPercentage, self::SettingsBrands, self::SettingsBranding, self::SettingsServices, self::SettingsIntegrations],
-            'School' => [self::Students, self::StudentAttendance, self::FeeVouchers, self::FeeSetup, self::Exams, self::Timetable, self::Transport, self::Batches],
+            'School' => [self::Students, self::StudentAttendance, self::FeeVouchers, self::FeeSetup, self::Exams, self::Timetable, self::Transport, self::Batches, self::Homework, self::Library],
             'Food' => [self::FoodOrders, self::Kitchen, self::Menu, self::Production, self::Catering],
             'Courier' => [self::Parcels, self::ParcelDispatch, self::ParcelHubs, self::CodCash, self::Franchises, self::ParcelSetup],
             // Each only for the companies whose tools have it (usedBy).

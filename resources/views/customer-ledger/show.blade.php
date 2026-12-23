@@ -76,7 +76,7 @@
 
 @if ($school)
         <section class="mt-6 rounded-2xl border border-line bg-surface shadow-soft" data-parent-attendance>
-            <h2 class="border-b border-line px-5 py-3.5 text-base font-bold text-ink">Attendance</h2>
+            <h2 class="border-b border-line px-5 py-3.5 text-base font-bold text-ink">Attendance &amp; schoolwork</h2>
             @if ($school['granted'])
                 <ul class="divide-y divide-line text-sm">
                     @foreach ($school['children'] as $row)
@@ -94,6 +94,8 @@
                                     <a href="{{ route('customer-ledger.report-card', [$token, $r['exam']->id, $row['student']->id]) }}" class="text-xs font-semibold text-link hover:underline">Report card</a>
                                 </span>
                             @endforeach
+                            <x-education.parent-homework :days="$row['homework']" />
+                            <x-education.parent-library :loans="$row['library']" />
                         </li>
                     @endforeach
                 </ul>
@@ -112,7 +114,7 @@
             @else
                 <form method="POST" action="{{ route('customer-ledger.parent-code', $token) }}" class="px-5 py-4" data-send-code>
                     @csrf
-                    <p class="text-sm text-ink-muted">Attendance and results are private to your family. We'll send a code to {{ $school['phone'] }} to open them.</p>
+                    <p class="text-sm text-ink-muted">Attendance, results and homework are private to your family. We'll send a code to {{ $school['phone'] }} to open them.</p>
                     <button type="submit" class="mt-3 inline-flex items-center justify-center rounded-full border border-line-strong px-5 py-2.5 text-sm font-semibold text-ink hover:border-link">Send me a code</button>
                 </form>
             @endif

@@ -54,4 +54,11 @@ class PaymentGatewayConnection extends Model
         return self::withoutGlobalScopes()->where('shop_id', $shopId)->where('status', ConnectionStatus::Connected->value)
             ->where('gateway', PaymentGateway::JazzCash->value)->first();
     }
+
+    /** The shop's connected Safepay account, for automatic membership renewal. */
+    public static function safepayFor(int $shopId): ?self
+    {
+        return self::withoutGlobalScopes()->where('shop_id', $shopId)->where('status', ConnectionStatus::Connected->value)
+            ->where('gateway', PaymentGateway::Safepay->value)->first();
+    }
 }

@@ -11,6 +11,7 @@ use App\Models\JobCard;
 use App\Models\Product;
 use App\Models\ServiceItem;
 use App\Services\JobCardPdfService;
+use App\Support\UnitHistory;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -127,6 +128,7 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
             'paymentAccounts' => $this->paymentAccounts(),
             'heldAdvance' => round($job->deposits->sum(fn ($d) => $d->remaining()), 2),
             'today' => now('Asia/Karachi')->toDateString(),
+            'earlierJobs' => UnitHistory::counts($job->shop_id, $job->items, $job->id),
         ];
     }
 }; ?>
@@ -246,6 +248,12 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
                             <p class="text-ink-muted">{{ collect($item->kind->fields())->map(fn ($label, $key) => filled($item->details[$key] ?? null) ? $label.': '.$item->details[$key] : null)->filter()->implode(' · ') }}</p>
                             @if ($item->problem)<p class="text-ink">Problem: {{ $item->problem }}</p>@endif
                             @if ($item->findings)<p class="text-ink">Found: {{ $item->findings }}</p>@endif
+                            @if ($item->unit_ref)
+                                @php($earlier = $earlierJobs[$item->unit_ref] ?? 0)
+                                <a href="{{ route('job-cards.history', ['serial' => $item->unit_ref]) }}" class="text-xs font-semibold text-link hover:underline"
+                                    wire:navigate data-unit-history="{{ $item->unit_ref }}">
+                                    {{ $earlier > 0 ? 'History: '.$earlier.' earlier '.($earlier === 1 ? 'job' : 'jobs') : 'History: first visit' }}</a>
+                            @endif
                         </div>
                     @endforeach
                 </div>

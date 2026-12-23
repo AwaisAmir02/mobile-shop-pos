@@ -1,23 +1,30 @@
 <?php
 
+use App\Actions\FloorPlan;
 use App\Actions\FoodOrders;
+use App\Actions\TableReservations;
 use App\Enums\FoodOrderStatus;
 use App\Enums\FoodOrderType;
+use App\Enums\FoodTool;
 use App\Livewire\Concerns\Toasts;
 use App\Models\DiningTable;
 use App\Models\Employee;
 use App\Models\FoodOrder;
+use App\Support\BatchExpiry;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Volt\Component;
 
 /**
  * Food Orders (Food group P1): the floor and the counter. Tables with what
  * sits at each (dine-in shops only, Shop::servesDineIn), the open takeaway
  * and delivery orders with their token numbers, and New Order. An order is
- * filled and billed on its own page (food-orders.show).
+ * filled and billed on its own page (food-orders.show). Once any table is
+ * placed on the floor plan (food-setup.floor) the tables show on it, with a
+ * switch back to the plain list; the page refreshes itself every 10 seconds.
  */
 new #[Layout('layouts.app')] #[Title('Food Orders')] class extends Component
 {
@@ -27,6 +34,10 @@ new #[Layout('layouts.app')] #[Title('Food Orders')] class extends Component
     public string $tableId = '';
     public string $waiterId = '';
     public string $guests = '';
+
+    /** 'list' shows the plain grid even when the floor plan is set up. */
+    #[Url(as: 'view')]
+    public string $tableView = '';
 
     public function mount(): void
     {
@@ -62,23 +73,31 @@ new #[Layout('layouts.app')] #[Title('Food Orders')] class extends Component
     public function with(): array
     {
         $shop = Auth::user()->shop;
+        $tables = $shop->servesDineIn()
+            ? DiningTable::query()->where('is_active', true)->orderBy('area')->orderBy('sort_order')->orderBy('name')->get()
+            : collect();
+        $floor = FloorPlan::anyPlaced($tables) && $this->tableView !== 'list';
         $open = FoodOrder::query()->with(['diningTable', 'waiter', 'items'])->where('status', FoodOrderStatus::Open->value)->orderBy('id')->get();
 
         return [
             'dineIn' => $shop->servesDineIn(),
             'types' => FoodOrderType::offeredBy($shop),
-            'tables' => $shop->servesDineIn() ? DiningTable::query()->where('is_active', true)->orderBy('area')->orderBy('sort_order')->orderBy('name')->get() : collect(),
+            'tables' => $tables,
+            'floor' => $floor,
+            'areas' => $floor ? FloorPlan::byArea($tables->filter->isPlaced()) : collect(),
+            'unplaced' => $floor ? $tables->reject->isPlaced()->values() : collect(),
+            'hasPlan' => FloorPlan::anyPlaced($tables),
             'atTable' => $open->whereNotNull('dining_table_id')->keyBy('dining_table_id'),
             'counter' => $open->whereNull('dining_table_id')->values(),
             'staff' => Employee::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            // P2: bookings due soon, shown on their table.
-            'booked' => $shop->usesTool(\App\Enums\FoodTool::Reservations) ? \App\Actions\TableReservations::upcoming($shop->id) : collect(),
-            'billedToday' => FoodOrder::query()->where('status', FoodOrderStatus::Billed->value)->whereDate('order_date', \App\Support\BatchExpiry::today())->count(),
+            // Bookings due soon, shown on their table.
+            'booked' => $shop->usesTool(FoodTool::Reservations) ? TableReservations::upcoming($shop->id) : collect(),
+            'billedToday' => FoodOrder::query()->where('status', FoodOrderStatus::Billed->value)->whereDate('order_date', BatchExpiry::today())->count(),
         ];
     }
 }; ?>
 
-<div>
+<div wire:poll.10s.visible>
     <x-slot name="header">
         <x-ui.page-header subtitle="Tables, counter orders and deliveries that are still open">Food Orders</x-ui.page-header>
     </x-slot>
@@ -91,33 +110,48 @@ new #[Layout('layouts.app')] #[Title('Food Orders')] class extends Component
 
     @if ($dineIn)
         <section class="mb-6" data-floor>
-            <h2 class="mb-2 text-sm font-semibold uppercase tracking-[0.06em] text-ink-faint">Tables</h2>
+            <div class="mb-2 flex items-center justify-between gap-3">
+                <h2 class="text-sm font-semibold uppercase tracking-[0.06em] text-ink-faint">Tables</h2>
+                @if ($hasPlan)
+                    <div class="flex gap-1 text-xs font-semibold" data-table-view>
+                        <button type="button" wire:click="$set('tableView', '')"
+                            @class(['rounded-lg px-2.5 py-1', 'bg-primary-soft text-on-primary-soft' => $floor, 'text-ink-muted' => ! $floor])>Floor</button>
+                        <button type="button" wire:click="$set('tableView', 'list')"
+                            @class(['rounded-lg px-2.5 py-1', 'bg-primary-soft text-on-primary-soft' => ! $floor, 'text-ink-muted' => $floor])>List</button>
+                    </div>
+                @endif
+            </div>
             @if ($tables->isEmpty())
                 <x-ui.empty-state title="No tables yet" description="Add your tables on Food Setup, or switch dine-in off there if you only serve at the counter." />
+            @elseif ($floor)
+                <div class="space-y-4" data-floor-plan>
+                    @foreach ($areas as $area => $placed)
+                        <div wire:key="area-{{ $area }}">
+                            @if ($areas->count() > 1)
+                                <h3 class="mb-1 text-sm font-bold text-ink">{{ $area }}</h3>
+                            @endif
+                            <x-food.floor-canvas>
+                                @foreach ($placed as $table)
+                                    <x-food.table-cell :table="$table" :order="$atTable->get($table->id)" :booking="$booked->get($table->id)" floor wire:key="table-{{ $table->id }}" />
+                                @endforeach
+                            </x-food.floor-canvas>
+                        </div>
+                    @endforeach
+                    @if ($unplaced->isNotEmpty())
+                        <div data-unplaced>
+                            <p class="mb-2 text-xs text-ink-faint">Not on the floor plan yet</p>
+                            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+                                @foreach ($unplaced as $table)
+                                    <div wire:key="table-{{ $table->id }}"><x-food.table-cell :table="$table" :order="$atTable->get($table->id)" :booking="$booked->get($table->id)" /></div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
+                </div>
             @else
                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
                     @foreach ($tables as $table)
-                        @php($order = $atTable->get($table->id))
-                        <div wire:key="table-{{ $table->id }}">
-                            @if ($order)
-                                <a href="{{ route('food-orders.show', $order) }}" wire:navigate data-table="{{ $table->id }}" data-taken class="block rounded-2xl border border-primary/30 bg-primary-soft px-4 py-3 text-on-primary-soft shadow-soft">
-                                    <span class="block text-base font-bold">{{ $table->name }}</span>
-                                    <span class="block text-xs">#{{ $order->number }} · Rs {{ number_format($order->itemsTotal(), 0) }}</span>
-                                    <span class="block text-xs">{{ $order->waiter?->name ?? 'No waiter' }}{{ $order->unsentCount() > 0 ? ' · '.$order->unsentCount().' not sent' : '' }}</span>
-                                    @if ($order->pendingCount() > 0)
-                                        <span class="mt-1 block text-xs font-bold" data-guest-waiting>{{ $order->pendingCount() }} from the table QR to approve</span>
-                                    @endif
-                                </a>
-                            @else
-                                <button type="button" wire:click="startOrder('dine_in', {{ $table->id }})" data-table="{{ $table->id }}" class="block w-full rounded-2xl border border-line bg-surface px-4 py-3 text-left shadow-soft hover:border-line-strong">
-                                    <span class="block text-base font-bold text-ink">{{ $table->name }}</span>
-                                    <span class="block text-xs text-ink-faint">{{ $table->area ?: 'Free' }}{{ $table->seats ? ' · '.$table->seats.' seats' : '' }}</span>
-                                    @if ($booked->has($table->id))
-                                        <span class="mt-1 block text-xs font-semibold text-warning" data-booked="{{ $table->id }}">Booked {{ $booked->get($table->id)->starts_at->timezone(\App\Services\Billing\Entitlements::TIMEZONE)->format('g:i a') }} · {{ $booked->get($table->id)->name }} ({{ $booked->get($table->id)->party_size }})</span>
-                                    @endif
-                                </button>
-                            @endif
-                        </div>
+                        <div wire:key="table-{{ $table->id }}"><x-food.table-cell :table="$table" :order="$atTable->get($table->id)" :booking="$booked->get($table->id)" /></div>
                     @endforeach
                 </div>
             @endif

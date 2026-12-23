@@ -64,6 +64,15 @@ class ModuleNav
                 ['label' => 'Problems', 'route' => 'quality.issues', 'show' => true],
                 ['label' => 'Defect Rates', 'route' => 'quality.rates', 'show' => true],
             ],
+            'library' => [
+                ['label' => 'Issue & Return', 'route' => 'library.index', 'show' => $user->hasAccessTo('library')],
+                ['label' => 'Books', 'route' => 'library.books', 'show' => $user->hasAccessTo('library')],
+                ['label' => 'Rules & Fines', 'route' => 'library.rules', 'show' => $user->hasAccessTo('settings')],
+            ],
+            'online-booking' => [
+                ['label' => 'Waitlist', 'route' => 'online-booking.index', 'show' => $user->hasAccessTo('sales')],
+                ['label' => 'Booking Page', 'route' => 'online-booking.setup', 'show' => $user->hasAccessTo('settings')],
+            ],
             'capacity' => [
                 ['label' => 'Load', 'route' => 'capacity.index', 'show' => true],
                 ['label' => 'Work Centres', 'route' => 'work-centres.index', 'show' => true],

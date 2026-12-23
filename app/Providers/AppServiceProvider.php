@@ -113,6 +113,13 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(120)->by('web-order-key:'.$request->route('key')),
         ]);
 
+        // The booking page: a few bookings per visitor, and a ceiling per shop.
+        RateLimiter::for('booking', fn (Request $request) => [
+            Limit::perMinutes(10, 10)->by('booking-ip:'.$request->ip()),
+            Limit::perHour(200)->by('booking-shop:'.$request->route('token')),
+        ]);
+        RateLimiter::for('booking-read', fn (Request $request) => Limit::perMinute(120)->by('booking-read:'.$request->ip()));
+
         RateLimiter::for('store-webhook', fn (Request $request) => [
             Limit::perMinute(300)->by('connection:'.$request->route('connection')),
             Limit::perMinute(600)->by('ip:'.$request->ip()),

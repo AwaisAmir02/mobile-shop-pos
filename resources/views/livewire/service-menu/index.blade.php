@@ -3,6 +3,7 @@
 use App\Enums\ShopTerm;
 use App\Enums\MembershipKind;
 use App\Enums\ServiceTradeTool;
+use App\Actions\AutoRenewals;
 use App\Livewire\Concerns\Toasts;
 use App\Models\MembershipPlan;
 use App\Models\ServiceCategory;
@@ -42,6 +43,7 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
     public array $planServiceIds = [];
     public string $planMaxFreeze = '0';
     public bool $planActive = true;
+    public string $planSafepayId = '';
 
     public function openService(?int $id = null): void
     {
@@ -93,6 +95,7 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
         $this->planServiceIds = array_map('strval', $plan?->service_item_ids ?? []);
         $this->planMaxFreeze = (string) ($plan?->max_freeze_days ?? 0);
         $this->planActive = $plan?->is_active ?? true;
+        $this->planSafepayId = (string) ($plan?->safepay_plan_id ?? '');
         $this->dispatch('open-modal', name: 'plan-form');
     }
 
@@ -109,6 +112,7 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
             'planSessions' => [$sessions ? 'required' : 'nullable', 'nullable', 'integer', 'min:1', 'max:1000'],
             'planServiceIds.*' => ['integer', Rule::exists('service_items', 'id')->where('shop_id', Auth::user()->shop_id)],
             'planMaxFreeze' => ['required', 'integer', 'min:0', 'max:365'],
+            'planSafepayId' => ['nullable', 'string', 'max:80', 'regex:/^[A-Za-z0-9_\-]+$/'],
         ], [], ['planName' => 'name', 'planPrice' => 'price', 'planDurationValue' => 'length', 'planSessions' => 'sessions', 'planMaxFreeze' => 'freeze days']);
 
         $attributes = [
@@ -122,6 +126,10 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
             'max_freeze_days' => $sessions ? 0 : (int) $this->planMaxFreeze,
             'is_active' => $this->planActive,
         ];
+
+        if (AutoRenewals::isOn(Auth::user()->shop)) {
+            $attributes['safepay_plan_id'] = $sessions || trim($this->planSafepayId) === '' ? null : trim($this->planSafepayId);
+        }
         $this->planId ? MembershipPlan::findOrFail($this->planId)->update($attributes) : MembershipPlan::create($attributes);
 
         $this->dispatch('close-modal', name: 'plan-form');
@@ -140,6 +148,7 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
             'services' => ServiceItem::query()->with('serviceCategory')->orderBy('name')->get(),
             'plans' => MembershipPlan::query()->orderBy('name')->get(),
             'membershipsOn' => Auth::user()->shop->usesTool(ServiceTradeTool::Memberships),
+            'autoRenewOn' => AutoRenewals::isOn(Auth::user()->shop),
         ];
     }
 }; ?>
@@ -245,6 +254,12 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
                         @endforeach
                     </div>
                 </div>
+            @endif
+            @if ($autoRenewOn && $planKind === 'time')
+                <x-ui.field label="Safepay plan ID (optional)" name="planSafepayId" for="planSafepayId"
+                    help="From Subscriptions in your Safepay dashboard, for members who renew by card automatically. Same price and length as here.">
+                    <x-ui.input wire:model="planSafepayId" id="planSafepayId" placeholder="plan_…" autocomplete="off" />
+                </x-ui.field>
             @endif
             <x-ui.checkbox wire:model="planActive" label="On sale" />
             <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'plan-form' })">Cancel</x-ui.button><x-ui.button type="submit">Save</x-ui.button></div>

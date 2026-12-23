@@ -49,6 +49,10 @@ return [
                     'text' => 'Naya hissa banata hai. + se items ek ek kar ke us mein daalein.',
                 ],
                 [
+                    'label' => 'Split equally',
+                    'text' => 'Bill ko barabar hisson mein baant-ta hai, har hissay ka apna payment tareeqa: ek bill, har shakhs ki alag payment. Bacha hua paisa aakhri hissay par.',
+                ],
+                [
                     'label' => 'Paid by',
                     'text' => 'Cash ya aap ka koi account (card, wallet). Account par aap ki card wali tax rate lagti hai. Not paid now: rider wasool karega, ya customer ke khaate mein.',
                 ],

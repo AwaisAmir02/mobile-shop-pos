@@ -166,7 +166,8 @@ new #[Layout('layouts.app')] #[Title('Shipments')] class extends Component
         :connected="$connected"
         :history="$hasHistory"
         title="Book parcels with your courier"
-        description="Connect your own Leopards or PostEx account once. Then book a parcel from any sale or accepted order, print its label, and follow it here until it's delivered or comes back."
+        description="Connect your own Leopards, PostEx, TCS, Trax or M&P account once.
+        Then book a parcel from any sale or accepted order, print its label, and follow it here until it's delivered or comes back."
         :points="['Book from the sale, no courier portal to retype into', 'Live status for every parcel, refreshed through the day', 'See the cash on delivery each courier still owes you']"
         :tabs="['On the way', 'Returns', 'Delivered', 'All']"
         :headers="['Parcel', 'Order', 'Deliver to', 'COD', 'Status']"

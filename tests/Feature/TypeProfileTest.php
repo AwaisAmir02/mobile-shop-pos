@@ -50,9 +50,10 @@ class TypeProfileTest extends TestCase
         $retailMenu = [...$base, 'Sales', 'Promotions', 'Customers', 'Udhaar', 'Products', 'Stock In', 'Vendors', 'Get a Website', 'My Shift'];
         $wholesaleMenu = [...$base, 'Sales', 'Promotions', 'Customers', 'Receivables', 'Products', 'Stock In', 'Suppliers', 'Cheques', 'Purchase Suggestions', 'Get a Website'];
         $onlineMenu = [...$base, 'Sales', 'Promotions', 'Customers', 'Payments Due', 'Products', 'Stock In', 'Vendors', 'Shipments', 'Courier Payouts', 'Get a Website'];
-        $beautyMenu = [...$base, 'Billing', 'Promotions', 'Clients', 'Balance Due', 'Appointments', 'Members', 'Gift Vouchers', 'Broadcasts', 'Service Menu', 'Staff', 'Get a Website'];
-        $fitnessMenu = [...$base, 'Sales', 'Promotions', 'Members & Clients', 'Fees Due', 'Sessions', 'Members', 'Check-ins', 'Broadcasts', 'Service Menu', 'Staff', 'Get a Website'];
-        $schoolMenu = [...$base, 'Bookshop Sales', 'Families', 'Fee Dues', 'Enquiries', 'Students', 'Attendance', 'Fee Vouchers', 'Exams', 'Timetable', 'Transport', 'Staff Attendance'];
+        $beautyMenu = [...$base, 'Billing', 'Promotions', 'Clients', 'Balance Due', 'Appointments', 'Members', 'Online Booking', 'Gift Vouchers', 'Broadcasts', 'Service Menu', 'Staff', 'Get a Website'];
+        $fitnessMenu = [...$base, 'Sales', 'Promotions', 'Members & Clients', 'Fees Due', 'Sessions', 'Members', 'Online Booking', 'Check-ins', 'Broadcasts', 'Service Menu', 'Staff', 'Get a Website'];
+        $schoolMenu = [...$base, 'Bookshop Sales', 'Families', 'Fee Dues', 'Enquiries', 'Students', 'Attendance', 'Fee Vouchers', 'Exams', 'Homework', 'Library',
+            'Timetable', 'Transport', 'Staff Attendance'];
         $foodMenu = [...$base, 'Customers', 'Balance Due', 'Food Orders', 'Menu', 'Food Reports', 'Food Setup', 'Staff Attendance', 'Stock In', 'Suppliers', 'Get a Website'];
         $companyMenu = [...$base, 'Invoices', 'Customers', 'Receivables', 'Enquiries', 'Quotations', 'Staff Attendance', 'Materials & Goods', 'Stock In', 'Vendors', 'Cheques', 'Get a Website'];
         $courier = ['has' => [], 'optional' => ['stock'], 'with' => ['sales' => 'stock', 'promotions' => 'stock'], 'categories' => ['Packing material'],

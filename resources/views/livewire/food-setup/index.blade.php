@@ -253,7 +253,13 @@ new #[Layout('layouts.app')] #[Title('Food Setup')] class extends Component
 
             @if ($shop->servesDineIn())
                 <x-ui.card>
-                    <div class="flex items-center justify-between"><h2 class="text-base font-bold text-ink">Tables</h2><x-ui.button size="sm" variant="secondary" wire:click="editTable">Add Table</x-ui.button></div>
+                    <div class="flex items-center justify-between"><h2 class="text-base font-bold text-ink">Tables</h2>
+                        <span class="flex items-center gap-3">
+                            @if ($tables->where('is_active', true)->isNotEmpty())
+                                <a href="{{ route('food-setup.floor') }}" wire:navigate class="text-xs font-semibold text-link" data-arrange-floor>Arrange floor</a>
+                            @endif
+                            <x-ui.button size="sm" variant="secondary" wire:click="editTable">Add Table</x-ui.button>
+                        </span></div>
                     <ul class="mt-2 divide-y divide-line text-sm" data-table-list>
                         @foreach ($tables as $table)
                             <li wire:key="table-{{ $table->id }}" class="flex items-center justify-between py-2"><span class="{{ $table->is_active ? 'text-ink' : 'text-ink-faint line-through' }}">{{ $table->name }}{{ $table->area ? ' · '.$table->area : '' }}{{ $table->seats ? ' · '.$table->seats.' seats' : '' }}</span>

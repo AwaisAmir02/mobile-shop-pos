@@ -5,6 +5,7 @@ use App\Enums\FoodItemStatus;
 use App\Enums\FoodOrderStatus;
 use App\Enums\FoodOrderType;
 use App\Livewire\Concerns\BillsFoodOrder;
+use App\Livewire\Concerns\SplitsFoodBillEqually;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Customer;
 use App\Models\DiningTable;
@@ -26,14 +27,15 @@ use Livewire\Volt\Component;
  * One food order (Food group P1): the menu to add from (with a dialog for
  * an item's sizes and add-ons), products sold as they are, the lines and
  * their kitchen status, Send to Kitchen (a ticket per station, printed from
- * the browser), voids, the order's details, and the bill (BillsFoodOrder).
+ * the browser), voids, the order's details, and the bill (BillsFoodOrder;
+ * split equally, SplitsFoodBillEqually).
  *
  * Guards: the route needs food-orders; voiding a line the kitchen already
  * has, or cancelling an order with such lines, needs sales-edit-cancel.
  */
 new #[Layout('layouts.app')] #[Title('Food Order')] class extends Component
 {
-    use BillsFoodOrder, Toasts;
+    use BillsFoodOrder, SplitsFoodBillEqually, Toasts;
 
     #[Locked]
     public int $orderId;
@@ -284,7 +286,8 @@ new #[Layout('layouts.app')] #[Title('Food Order')] class extends Component
             'customers' => Customer::query()->orderBy('name')->limit(300)->get(['id', 'name', 'phone']),
             'freeTables' => $order->order_type === FoodOrderType::DineIn ? DiningTable::query()->where('is_active', true)->orderBy('name')->get()->reject(fn ($t) => $t->id === $order->dining_table_id) : collect(),
             'accounts' => ShopAccount::query()->orderBy('name')->get(['id', 'name']),
-            'previews' => $this->shares !== [] && $this->billedSaleIds === [] ? $this->sharePreviews($order) : [],
+            'previews' => $this->shares !== [] && $this->billedSaleIds === [] && $this->equal === null ? $this->sharePreviews($order) : [],
+            'equalFigures' => $this->billedSaleIds === [] ? $this->equalPreview($order) : null,
             'canVoid' => Auth::user()->hasAccessTo('sales-edit-cancel'),
             'tipsOn' => (bool) $shop->food_tips_enabled,
             'stations' => $order->items->where('kot_number', '!=', null)->groupBy(fn ($line) => $line->kot_number),
@@ -529,9 +532,19 @@ new #[Layout('layouts.app')] #[Title('Food Order')] class extends Component
             @else
                 <div class="flex items-center justify-between">
                     <h2 class="text-lg font-bold text-ink">Bill {{ $order->label() }}</h2>
-                    <x-ui.button size="sm" variant="secondary" wire:click="addShare" data-add-share>Split: add a share</x-ui.button>
+                    <span class="flex gap-2">
+                        @if ($equal === null)
+                            <x-ui.button size="sm" variant="secondary" wire:click="addShare" data-add-share>Split: add a share</x-ui.button>
+                            <x-ui.button size="sm" variant="secondary" wire:click="splitEqually" data-split-equally>Split equally</x-ui.button>
+                        @else
+                            <x-ui.button size="sm" variant="secondary" wire:click="splitByItems" data-split-by-items>Split by items</x-ui.button>
+                        @endif
+                    </span>
                 </div>
                 <x-ui.error :messages="$errors->get('shares')" />
+                @if ($equal !== null)
+                    <x-food.equal-split :equal="$equal" :figures="$equalFigures" :accounts="$accounts" :tips-on="$tipsOn" />
+                @else
                 @if (count($shares) > 1)
                     <x-ui.table :headers="array_merge(['Item'], array_map(fn ($i) => 'Share '.($i + 1), array_keys($shares)))">
                         @foreach ($order->items->filter(fn ($l) => $l->status->isBillable() && $l->sale_id === null) as $line)
@@ -595,6 +608,7 @@ new #[Layout('layouts.app')] #[Title('Food Order')] class extends Component
                     @endforeach
                 </div>
                 <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'bill-order' })">Cancel</x-ui.button><x-ui.button wire:click="bill" data-confirm-bill>Bill {{ count($shares) > 1 ? count($shares).' shares' : '' }}</x-ui.button></div>
+                @endif
             @endif
         </div>
     </x-ui.modal>
