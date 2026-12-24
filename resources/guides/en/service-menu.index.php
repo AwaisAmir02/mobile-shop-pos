@@ -19,6 +19,10 @@ return [
                     'label' => 'Places',
                     'text' => 'More than 1 makes it a class: that many people can book the same time.',
                 ],
+                [
+                    'label' => 'Products used',
+                    'text' => 'Optional: the stock one of it uses up (hair colour, wax, gas). Taken from stock each time it is billed, and its cost counts against the service\'s profit. Short stock never stops the bill.',
+                ],
             ],
         ],
         [

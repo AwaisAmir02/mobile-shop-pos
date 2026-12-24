@@ -13,6 +13,7 @@ use App\Models\ShipperAccount;
 use App\Support\BatchExpiry;
 use App\Support\BranchContext;
 use App\Support\PhoneNumber;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -83,7 +84,7 @@ class Pickups
                 return $pickup;
             }
 
-            $parcels = Consignment::withoutGlobalScopes()->where('shop_id', $pickup->shop_id)->where('customer_id', $pickup->customer_id)->where('status', ConsignmentStatus::Booked->value)->whereIn('id', array_map('intval', $parcelIds))->get();
+            $parcels = self::ready($pickup)->whereIn('id', $pickup->consignment_id !== null ? [$pickup->consignment_id] : array_map('intval', $parcelIds))->get();
 
             if ($parcels->count() > (int) $count) {
                 throw ValidationException::withMessages(['count' => 'You ticked '.$parcels->count().' parcels, more than you collected.']);
@@ -94,6 +95,20 @@ class Pickups
 
             return $pickup;
         });
+    }
+
+    /**
+     * The booked parcels a rider can tick at a pickup: the shipper's own, or a
+     * reverse pickup's one parcel. A reverse parcel is never among the shipper's:
+     * it is at their buyer's door, not theirs.
+     */
+    public static function ready(Pickup $pickup): Builder
+    {
+        return Consignment::withoutGlobalScopes()->where('shop_id', $pickup->shop_id)->where('status', ConsignmentStatus::Booked->value)
+            ->when($pickup->consignment_id !== null,
+                fn ($q) => $q->whereKey($pickup->consignment_id),
+                fn ($q) => $q->where('customer_id', $pickup->customer_id)->where('is_reverse', false))
+            ->orderBy('id');
     }
 
     public static function cancel(Pickup $pickup): void

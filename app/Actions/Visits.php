@@ -7,10 +7,13 @@ use App\Enums\AppointmentStatus;
 use App\Enums\ClinicalStatus;
 use App\Enums\LabOrderStatus;
 use App\Enums\SaleLineKind;
+use App\Models\Admission;
 use App\Models\Appointment;
+use App\Models\EmergencyArrival;
 use App\Models\LabOrder;
 use App\Models\Patient;
 use App\Models\Sale;
+use App\Models\Shop;
 use App\Models\User;
 use App\Models\Visit;
 use App\Support\AuditTrail;
@@ -26,6 +29,9 @@ use Illuminate\Validation\ValidationException;
  * at the doctor's fee (their share is worked out from it), procedures from
  * the service menu, and the visit's unbilled tests, all on the payer's
  * account, through the same sale, receipt and dues as any other bill.
+ * An emergency arrival's visit is billed the same way, at the hospital's
+ * emergency fee; if the patient was admitted from the ER, the bill goes on
+ * the admission's running bill, to settle at discharge.
  */
 class Visits
 {
@@ -141,6 +147,36 @@ class Visits
         AuditTrail::record($visit, AccessAction::AccessChanged, $private ? 'Kept off the online link' : 'Allowed on the online link', $user);
     }
 
+    /** What seeing the doctor costs: the booked service's price, else the doctor's fee; in the ER, the emergency fee if the hospital set one. */
+    public static function fee(Visit $visit): float
+    {
+        if (self::arrival($visit) !== null) {
+            $erFee = (float) Shop::query()->whereKey($visit->shop_id)->value('er_fee');
+
+            if ($erFee > 0) {
+                return $erFee;
+            }
+        }
+
+        $booked = $visit->appointment_id ? (float) (Appointment::withoutGlobalScopes()->with('services')->find($visit->appointment_id)?->services->first()?->price ?? 0) : 0.0;
+
+        return $booked > 0 ? $booked : (float) (Doctors::forEmployee($visit->shop_id, $visit->employee_id)?->consultation_fee ?? 0);
+    }
+
+    /** The emergency arrival this visit is the record of, if any. */
+    public static function arrival(Visit $visit): ?EmergencyArrival
+    {
+        return EmergencyArrival::withoutGlobalScopes()->where('visit_id', $visit->id)->first(['id', 'admission_id', 'er_no']);
+    }
+
+    /** The open admission an ER visit's bill goes on, when the patient was admitted from the ER. */
+    public static function admissionFor(Visit $visit): ?Admission
+    {
+        $admissionId = self::arrival($visit)?->admission_id;
+
+        return $admissionId ? Admission::withoutGlobalScopes()->open()->find($admissionId) : null;
+    }
+
     /**
      * The visit's bill on the payer's account. $procedures are service-menu
      * items done in the room; the visit's tests not billed yet join them.
@@ -157,12 +193,14 @@ class Visits
             $visit = Visit::withoutGlobalScopes()->with('patient')->lockForUpdate()->findOrFail($visit->id);
             $appointment = $visit->appointment_id ? Appointment::withoutGlobalScopes()->with('services')->find($visit->appointment_id) : null;
             $doctor = Doctors::forEmployee($visit->shop_id, $visit->employee_id);
-            $fee = $appointment?->services->first()?->price ?? $doctor?->consultation_fee ?? 0;
+            $fee = self::fee($visit);
+            $emergency = self::arrival($visit) !== null;
+            $admission = $emergency ? self::admissionFor($visit) : null;
             $performer = $visit->employee_id ? (string) $visit->employee_id : '';
 
             $lines = [[
                 'kind' => SaleLineKind::Consultation->value,
-                'name' => Opd::CONSULTATION.($doctor ? ' · '.$doctor->displayName() : ''),
+                'name' => ($emergency ? Opd::EMERGENCY : Opd::CONSULTATION).($doctor ? ' · '.$doctor->displayName() : ''),
                 'unit_price' => (string) (float) $fee,
                 'quantity' => 1,
                 'performed_by' => $performer,
@@ -191,10 +229,11 @@ class Visits
                 customerId: $visit->patient->customer_id,
                 userId: $user->id,
                 saleDate: Carbon::now('Asia/Karachi')->toDateString(),
-                amountPaid: max(0.0, round($amountPaid, 2)),
+                amountPaid: $admission !== null ? 0.0 : max(0.0, round($amountPaid, 2)),
                 shopId: $visit->shop_id,
-                paymentMethod: $method,
-                shopAccountId: $accountId,
+                attributes: $admission !== null ? ['admission_id' => $admission->id] : [],
+                paymentMethod: $admission !== null ? null : $method,
+                shopAccountId: $admission !== null ? null : $accountId,
                 services: $lines,
             );
 

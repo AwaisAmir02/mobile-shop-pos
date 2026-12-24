@@ -81,6 +81,7 @@ class Admissions
             }
 
             AuditTrail::record($admission, AccessAction::Created, null, $user);
+            EmergencyArrivals::admitted($admission, $user);
 
             return $admission;
         });
@@ -205,6 +206,7 @@ class Admissions
             }
 
             self::closeStay($admission, $at);
+            MedicationOrders::stopAll($admission, $user, $at);
             $admission->forceFill(['status' => AdmissionStatus::Discharged, 'discharged_at' => $at, 'discharge_type' => $type])->save();
             self::applyAdvance($admission, $user);
             AuditTrail::record($admission, AccessAction::Updated, 'Discharged ('.$type->label().')', $user);
@@ -225,6 +227,7 @@ class Admissions
         DB::transaction(function () use ($admission, $user) {
             $stay = BedStay::withoutGlobalScopes()->where('admission_id', $admission->id)->whereNull('to_at')->first();
             $stay?->forceFill(['to_at' => now()])->save();
+            MedicationOrders::stopAll($admission, $user);
             Bed::withoutGlobalScopes()->whereKey($stay?->bed_id)->update(['status' => BedStatus::Free->value]);
             $admission->forceFill(['status' => AdmissionStatus::Cancelled])->save();
             AuditTrail::record($admission, AccessAction::Updated, 'Cancelled', $user);

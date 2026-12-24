@@ -31,4 +31,6 @@ enum OnlineTool: string
     case Storefronts = 'storefronts';
     /** O9: asking us to build a website, tracked like a support ticket. */
     case WebsiteRequests = 'website';
+    /** Asking the buyer of a store or social order to confirm it before it ships, by a link or WhatsApp. */
+    case OrderConfirmations = 'order_confirm';
 }

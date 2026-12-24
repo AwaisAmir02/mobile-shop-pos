@@ -50,6 +50,8 @@ class StockIn extends Model
         'cancel_reason',
         // Food group: a bakery's own production, not a purchase (ProductionRuns).
         'production_run_id',
+        // A by-product of that run (ProductionRuns::finish), not what it set out to make.
+        'is_byproduct',
         // The lines saved together on one Stock In share their first line's id (Purchase Report).
         'receipt_id',
         // Stock found on Adjust stock (WriteOffReason value): no purchase, no vendor, nothing owed.
@@ -83,6 +85,7 @@ class StockIn extends Model
             'unit' => QuantityUnit::class,
             'cost_price' => 'decimal:2',
             'selling_price' => 'decimal:2',
+            'is_byproduct' => 'boolean',
             'quantity_remaining' => QuantityCast::class,
             'total_cost' => 'decimal:2',
             'currency' => \App\Enums\Currency::class,

@@ -29,6 +29,7 @@ new class extends Component
     public string $billing = 'cod';
     public string $rateCardId = '';
     public bool $otpRequired = false;
+    public bool $codeReplacesPhoto = false;
     public string $pickupAddress = '';
     public string $payoutDetails = '';
     public string $branchId = '';
@@ -41,6 +42,7 @@ new class extends Component
         $this->billing = $account->billing->value;
         $this->rateCardId = (string) $account->rate_card_id;
         $this->otpRequired = $account->otp_required;
+        $this->codeReplacesPhoto = $account->code_replaces_photo;
         $this->pickupAddress = (string) $account->pickup_address;
         $this->payoutDetails = (string) $account->payout_details;
         $this->branchId = (string) $account->branch_id;
@@ -52,7 +54,8 @@ new class extends Component
         $this->resetErrorBag();
 
         try {
-            ShipperAccounts::save(Customer::findOrFail($this->customerId), ['billing' => $this->billing, 'rate_card_id' => $this->rateCardId, 'otp_required' => $this->otpRequired, 'pickup_address' => $this->pickupAddress, 'payout_details' => $this->payoutDetails, 'branch_id' => $this->branchId]);
+            ShipperAccounts::save(Customer::findOrFail($this->customerId), ['billing' => $this->billing, 'rate_card_id' => $this->rateCardId, 'otp_required' => $this->otpRequired,
+                'code_replaces_photo' => $this->codeReplacesPhoto, 'pickup_address' => $this->pickupAddress, 'payout_details' => $this->payoutDetails, 'branch_id' => $this->branchId]);
         } catch (ValidationException $e) {
             foreach ($e->errors() as $key => $messages) {
                 $this->addError(\Illuminate\Support\Str::camel($key), $messages[0]);
@@ -113,6 +116,9 @@ new class extends Component
             </div>
             <x-ui.checkbox wire:model="otpRequired" value="1" label="Receivers confirm with a code sent to their phone before the rider can mark it delivered" />
             <x-ui.error :messages="$errors->get('otpRequired')" />
+            <div x-show="$wire.otpRequired" x-cloak class="ml-6">
+                <x-ui.checkbox wire:model="codeReplacesPhoto" value="1" label="The code is proof enough: riders needn't take a photo" />
+            </div>
             @if ($canEdit)<x-ui.button type="submit" size="sm">Save Terms</x-ui.button>@endif
         </fieldset>
     </form>

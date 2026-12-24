@@ -10,6 +10,8 @@ use App\Actions\CashShifts;
 use App\Livewire\Concerns\PicksPaymentMethod;
 use App\Livewire\Concerns\RedeemsLoyaltyPoints;
 use App\Livewire\Concerns\PromptsForMeasuredQuantity;
+use App\Livewire\Concerns\RespectsLayaways;
+use App\Livewire\Concerns\ScansScaleLabels;
 use App\Livewire\Concerns\SellsOnline;
 use App\Livewire\Concerns\SellsServices;
 use App\Livewire\Concerns\SellsWholesale;
@@ -37,6 +39,7 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 {
     use \App\Livewire\Concerns\ChargesSalesTax, PicksPaymentMethod, PromptsForMeasuredQuantity, RedeemsLoyaltyPoints;
     use \App\Livewire\Concerns\SellsFromBranch, SellsOnline, SellsServices, SellsWholesale, Toasts, \Livewire\WithFileUploads;
+    use RespectsLayaways, ScansScaleLabels;
 
     /** Register details for prescription medicines in the cart (App\Actions\Prescriptions). */
     public array $prescription = [];
@@ -613,6 +616,11 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
         $product = Product::where('barcode', $code)->first();
 
+        // No exact match: maybe a weighing scale's label, with the weight in it.
+        if ($product === null && $this->addScaleLabel($code)) {
+            return;
+        }
+
         if ($product === null) {
             if (Product::where('name', 'like', "%{$code}%")->exists()) {
                 return;
@@ -863,6 +871,8 @@ new #[Layout('layouts.app')] #[Title('New Sale')] class extends Component
 
         // Online: stock pending orders hold, then the channel, delivery and its charge (SellsOnline).
         $this->assertNotHeldForPendingOrders($lines);
+        // Clothing: what's put aside on layaway isn't for sale (RespectsLayaways).
+        $this->assertNotHeldForLayaways($lines);
         $online = $this->onlineSaleArguments();
 
         try {

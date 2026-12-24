@@ -170,12 +170,13 @@ class CourierBookingTest extends TestCase
         [$sale, $order] = $this->whatsappSale(3500);
         $this->connect(CourierKey::Leopards, ['api_key' => 'good-key', 'api_password' => 'secret', 'environment' => 'live']);
 
-        Livewire::test('shipments.book', ['sale' => $sale])
+        $booking = Livewire::test('shipments.book', ['sale' => $sale])
             ->assertSet('name', 'Ayesha Khan')->assertSet('phone', '03214445556')->assertSet('cod', '3500')
             ->assertSet('city', '789')->assertSee('Filled in from the WhatsApp order')
-            ->call('book')->assertHasNoErrors()->assertRedirect(route('shipments.index', ['focus' => 1]));
+            ->call('book')->assertHasNoErrors();
 
         $shipment = Shipment::sole();
+        $booking->assertRedirect(route('shipments.index', ['focus' => $shipment->id]));
         $this->assertSame('LE7512345678', $shipment->tracking_number);
         $this->assertSame($order->id, $shipment->whatsapp_order_id);
         $this->assertSame(ShipmentStatus::Booked, $shipment->status);

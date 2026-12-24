@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Actions\CancelSale;
+use App\Actions\ForeignPayments;
 use App\Actions\Quotations;
 use App\Actions\SalesTaxSettings;
+use App\Enums\Currency;
 use App\Enums\QuotationKind;
 use App\Enums\QuotationStatus;
 use App\Enums\SaleLineKind;
@@ -20,7 +22,8 @@ use Tests\TestCase;
  * Quotations and proforma invoices (Company group P1): saved with product
  * lines and typed lines, printed with the shop's sales tax, and turned into
  * a sale, a sales order or (an agency's) a project; declined, cancelled,
- * and reopened when the sale they became is cancelled.
+ * and reopened when the sale they became is cancelled. One priced in a
+ * foreign currency keeps it, without sales tax.
  */
 class QuotationsTest extends TestCase
 {
@@ -144,6 +147,102 @@ class QuotationsTest extends TestCase
 
         $this->expectException(ValidationException::class);
         Quotations::toSale($quotation, 0, null, null, $this->owner->id);
+    }
+
+    /** 2 almirahs at USD 90 less 5 on the line, plus freight USD 20: USD 195. */
+    protected function quoteInDollars(): Quotation
+    {
+        return Quotations::save(null, $this->shop->id, $this->client->id, QuotationKind::Proforma, '2026-12-10', null, [
+            ['product_id' => $this->almirah->id, 'quantity' => 2, 'unit_price' => 90, 'discount' => 5],
+            ['product_id' => '', 'description' => 'Sea freight', 'quantity' => 1, 'unit_price' => 20],
+        ], 0, null, null, $this->owner->id, 'USD');
+    }
+
+    public function test_a_quotation_priced_in_dollars_keeps_them_and_carries_no_sales_tax(): void
+    {
+        SalesTaxSettings::save($this->shop, ['enabled' => true, 'rate' => 18], null, null);
+        $quotation = $this->quoteInDollars();
+
+        $this->assertSame([Currency::USD, 195.0, 'USD 195.00'], [$quotation->currency, $quotation->netTotal(), $quotation->money($quotation->netTotal())]);
+        $this->assertSame([0.0, 195.0], [Quotations::totals($quotation)['tax_amount'], Quotations::totals($quotation)['total']]);
+
+        $html = view('pdf.quotation', ['quotation' => $quotation->load(['lines', 'customer', 'shop']), 'shop' => $this->shop->fresh(), 'totals' => Quotations::totals($quotation)])->render();
+        foreach (['USD 90.00', 'USD 175.00', 'USD 195.00', 'Prices are in US dollar (USD).'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $this->assertStringNotContainsString('Rs ', $html);
+        $this->assertStringNotContainsString('Sales tax 18%', $html);
+
+        $this->expectException(ValidationException::class);
+        Quotations::save(null, $this->shop->id, $this->client->id, QuotationKind::Quotation, '2026-12-10', null, [['product_id' => '', 'description' => 'X', 'quantity' => 1, 'unit_price' => 1]],
+            0, null, null, $this->owner->id, 'XYZ');
+    }
+
+    public function test_accepted_in_dollars_it_is_billed_in_rupees_at_the_rate_and_keeps_its_dollar_total(): void
+    {
+        SalesTaxSettings::save($this->shop, ['enabled' => true, 'rate' => 18], null, null);
+        $quotation = $this->quoteInDollars();
+
+        foreach ([[0, null, 'exchangeRate'], [100, '280', 'amountPaid']] as [$paid, $rate, $key]) {
+            try {
+                Quotations::toSale($quotation, $paid, 'cash', null, $this->owner->id, $rate);
+                $this->fail("Should refuse: {$key}.");
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey($key, $e->errors());
+            }
+        }
+
+        $sale = Quotations::toSale($quotation, 0, null, null, $this->owner->id, '280');
+
+        // USD 195 at Rs 280 = Rs 54,600, with no sales tax; the bill keeps USD 195 owed.
+        $this->assertSame([54600.0, 0.0, Currency::USD, 280.0, 195.0], [(float) $sale->total, (float) $sale->tax_amount, $sale->currency, (float) $sale->exchange_rate, (float) $sale->foreign_total]);
+        $this->assertSame(195.0, ForeignPayments::foreignDue($sale));
+        $almirah = $sale->items->firstWhere('product_id', $this->almirah->id);
+        $this->assertSame([25200.0, 5600.0], [(float) $almirah->unit_price, (float) $sale->items->firstWhere('line_kind', SaleLineKind::Custom)->line_total]);
+        $this->assertSame(8.0, (float) $this->almirah->fresh()->stock_quantity);
+        $this->assertSame([QuotationStatus::Accepted, $sale->id], [$quotation->fresh()->status, $quotation->fresh()->sale_id]);
+    }
+
+    public function test_a_dollar_quotation_cant_become_a_rupee_sales_order(): void
+    {
+        $quotation = Quotations::save(null, $this->shop->id, $this->client->id, QuotationKind::Quotation, '2026-12-10', null, [
+            ['product_id' => $this->almirah->id, 'quantity' => 1, 'unit_price' => 90],
+        ], 0, null, null, $this->owner->id, 'USD');
+
+        try {
+            Quotations::toSalesOrder($quotation, $this->owner->id);
+            $this->fail('A sales order is in rupees.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('in USD', $e->errors()['convert'][0]);
+        }
+
+        $this->assertSame(QuotationStatus::Open, $quotation->fresh()->status);
+    }
+
+    public function test_the_screen_prices_a_quotation_in_dollars_and_asks_the_rate_when_accepted(): void
+    {
+        Volt::test('quotations.index')
+            ->call('openForm')
+            ->set('customerId', (string) $this->client->id)
+            ->set('currency', 'USD')
+            ->set('lines.0.product_id', (string) $this->almirah->id)
+            ->assertSet('lines.0.unit_price', '')
+            ->assertSee('Prices are in USD, with no sales tax')
+            ->set('lines.0.quantity', '1')
+            ->set('lines.0.unit_price', '90')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $quotation = Quotation::sole();
+        $this->assertSame(Currency::USD, $quotation->currency);
+        $this->get(route('quotations.index'))->assertOk()->assertSee('USD 90.00');
+
+        Volt::test('quotations.index')->call('openForm', $quotation->id)->assertSet('currency', 'USD');
+        Volt::test('quotations.index')->call('startConvert', $quotation->id)
+            ->assertSee('Exchange rate')->assertDontSee('A sales order: deliver later')->assertDontSee('Paid now (Rs)')
+            ->call('convert')->assertHasErrors('exchangeRate')
+            ->set('exchangeRate', '280')->call('convert')->assertHasNoErrors();
+        $this->assertSame(25200.0, (float) $quotation->fresh()->sale->total);
     }
 
     public function test_the_quotations_screen_saves_and_converts_one(): void

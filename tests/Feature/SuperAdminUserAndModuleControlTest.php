@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\BusinessCategory;
 use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Role;
@@ -261,5 +262,40 @@ class SuperAdminUserAndModuleControlTest extends TestCase
 
         $this->get('/admin')->assertForbidden();
         $this->get(route('admin.shops.show', $shop))->assertForbidden();
+    }
+
+    public function test_module_access_lists_only_what_the_shops_own_type_and_group_can_have(): void
+    {
+        $admin = User::factory()->create(['shop_id' => null, 'is_super_admin' => true]);
+        $this->actingAs($admin);
+
+        $restaurant = Shop::create(['name' => 'Karahi House', 'business_category' => BusinessCategory::Restaurant]);
+        $page = Livewire::test('admin.shops.show', ['shop' => $restaurant->fresh()]);
+        $page->assertSeeHtml("toggleModule('food-orders')")
+            ->assertDontSeeHtml("toggleModule('production')")
+            ->assertDontSeeHtml("toggleFeature('result_alerts')")
+            ->assertDontSee('School: Students');
+        // Not even reachable by calling it directly.
+        $page->call('toggleModule', 'production')->assertStatus(404);
+
+        $academy = Shop::create(['name' => 'Star Academy', 'business_category' => BusinessCategory::Academy]);
+        // Loaded as the app loads it, with the column defaults (barcodes start on for every shop, so they list).
+        Livewire::test('admin.shops.show', ['shop' => $academy->fresh()])
+            ->assertSeeHtml("toggleModule('batches')")
+            ->assertSeeHtml("toggleFeature('result_alerts')")
+            ->assertDontSeeHtml("toggleModule('timetable')")
+            ->assertDontSeeHtml("toggleModule('transport')")
+            ->assertDontSeeHtml("toggleFeature('couriers')");
+
+        $agency = Shop::create(['name' => 'Pixel Agency', 'business_category' => BusinessCategory::Agency]);
+        Livewire::test('admin.shops.show', ['shop' => $agency->fresh()])
+            ->assertDontSeeHtml("toggleModule('online-orders')")
+            ->assertDontSeeHtml("toggleModule('services')")
+            ->assertDontSeeHtml("toggleFeature('couriers')")
+            ->call('toggleFeature', 'result_alerts')->assertStatus(404);
+
+        // A switch already on outside its group still lists, so it can be turned off.
+        $agency->update(['couriers_enabled' => true]);
+        Livewire::test('admin.shops.show', ['shop' => $agency->fresh()])->assertSeeHtml("toggleFeature('couriers')");
     }
 }

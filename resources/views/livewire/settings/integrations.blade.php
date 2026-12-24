@@ -2,6 +2,7 @@
 
 use App\Enums\ChannelProvider;
 use App\Enums\IntegrationProvider;
+use App\Fiscal\TaxRules;
 use App\Livewire\Concerns\Toasts;
 use App\Models\PlatformIntegration;
 use App\Models\ShopChannelConnection;
@@ -52,7 +53,14 @@ new class extends Component
             + (Auth::user()->shop?->ads_enabled ? ['ads' => 'Meta Ad Account'] : [])
             + (Auth::user()->shop?->online_store_enabled ? ['online-store' => 'Online Store'] : [])
             + (Auth::user()->shop?->connectsCouriers() ? ['couriers' => 'Couriers'] : [])
-            + ($this->offersDaraz() ? ['daraz' => 'Daraz'] : []);
+            + ($this->offersDaraz() ? ['daraz' => 'Daraz'] : [])
+            + ($this->offersTaxAuthorities() ? ['tax' => 'Tax authorities'] : []);
+    }
+
+    /** FBR, PRA, SRB and KPRA credentials: the owner's, once the shop charges sales tax. */
+    protected function offersTaxAuthorities(): bool
+    {
+        return TaxRules::offeredTo(Auth::user());
     }
 
     /** An online seller (OnlineTool::Marketplace), as the Daraz screen itself. */
@@ -72,6 +80,7 @@ new class extends Component
             (bool) $shop?->online_store_enabled => 'online-store',
             (bool) $shop?->connectsCouriers() => 'couriers',
             $this->offersDaraz() => 'daraz',
+            $this->offersTaxAuthorities() => 'tax',
             default => 'whatsapp',
         };
     }
@@ -315,7 +324,9 @@ new class extends Component
         @endforeach
     </div>
 
-    @if ($section === 'couriers')
+    @if ($section === 'tax')
+        <livewire:settings.tax-authorities key="tax-authorities" />
+    @elseif ($section === 'couriers')
         <livewire:settings.couriers key="couriers" />
     @elseif ($section === 'daraz')
         <livewire:settings.daraz key="daraz" />

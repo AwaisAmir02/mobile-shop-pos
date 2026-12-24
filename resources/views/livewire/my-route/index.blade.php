@@ -4,6 +4,7 @@ use App\Actions\LoadSheets;
 use App\Actions\SalesOrders;
 use App\Enums\SalesOrderStatus;
 use App\Livewire\Concerns\BooksOrderLines;
+use App\Livewire\Concerns\CapturesBookingLocation;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Customer;
 use App\Models\DeliveryRoute;
@@ -27,11 +28,13 @@ use Livewire\Volt\Component;
  * the same SalesOrder the office form makes (SalesOrders::save), booked by
  * them. Deliveries: the stops on the vans they took out, each delivered with
  * a photo or the customer's signature (RepDeliveryController, sent again
- * when the connection drops) or brought back. No location is recorded.
+ * when the connection drops) or brought back. Booking records where the
+ * phone was, if the booker allows it (CapturesBookingLocation); nothing tracks
+ * them between bookings.
  */
 new #[Layout('layouts.rider')] #[Title('My Route')] class extends Component
 {
-    use BooksOrderLines, Toasts;
+    use BooksOrderLines, CapturesBookingLocation, Toasts;
 
     public string $tab = 'book';
     public string $routeId = '';
@@ -93,6 +96,7 @@ new #[Layout('layouts.rider')] #[Title('My Route')] class extends Component
         $this->customerId = '';
         $this->lines = [];
         $this->search = '';
+        $this->location = [];
         $this->resetErrorBag();
     }
 
@@ -110,6 +114,7 @@ new #[Layout('layouts.rider')] #[Title('My Route')] class extends Component
         // The rep books their own orders; the owner booking for someone off sick books it as the route's.
         $bookerId = Auth::user()->is_owner ? ($route->booker_id ?? Auth::id()) : Auth::id();
         $order = SalesOrders::save(null, $customer->id, $this->orderLines(), $bookerId, $this->deliveryDate ?: null, $this->note, Auth::id());
+        SalesOrders::recordLocation($order, $this->bookingLocation());
 
         $this->toastSuccess($order->number().' booked for '.$customer->name.'.');
         $this->leaveCustomer();

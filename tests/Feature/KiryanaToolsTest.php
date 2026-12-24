@@ -292,6 +292,8 @@ class KiryanaToolsTest extends TestCase
 
     public function test_sms_reminders_stay_off_until_switched_on_then_send_one_short_sms_within_the_cap(): void
     {
+        // Early in a month, so the week's jump below stays inside it and the cap still counts.
+        $this->travelTo(now()->startOfMonth()->addDays(2)->setTime(10, 0));
         $customer = $this->customerWithDues();
         $notifications = app(CustomerNotifications::class);
         $this->assertFalse($notifications->smsRemindersAvailable());

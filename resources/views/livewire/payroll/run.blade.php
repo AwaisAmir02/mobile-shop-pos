@@ -15,6 +15,7 @@ use App\Models\ShopAccount;
 use App\Services\PayslipPdfService;
 use App\Support\BatchExpiry;
 use App\Support\BranchContext;
+use App\Support\PayrollTax;
 use App\Support\Quantity;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -45,6 +46,9 @@ new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
     /** @var array<int, array{kind: string, label: string, amount: string, deduction_type_id: string}> */
     public array $editLines = [];
     public int $nextLine = 1;
+
+    /** @var list<string> how the last "Work out tax & EOBI" got its figures */
+    public array $taxWorking = [];
     /** A daily wage is 0 until its days are typed, so the advance is suggested then. */
     public bool $suggestRecovery = false;
 
@@ -101,6 +105,7 @@ new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
         $context = BranchContext::current();
         $payslips = $this->payslips();
         $editing = $this->editingId ? $payslips->firstWhere('id', $this->editingId) : null;
+        $shop = Auth::user()->shop;
 
         return [
             'payslips' => $payslips,
@@ -111,6 +116,7 @@ new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
             'manualSalaries' => $this->possibleManualSalaries(),
             'showNotice' => $this->showPayrollNotice(),
             'enabled' => (bool) Auth::user()->shop?->payroll_enabled,
+            'taxOn' => (bool) ($shop?->payroll_tax_enabled || $shop?->eobi_enabled || $shop?->social_security_enabled),
             'branches' => $context->restrictedBranchId() !== null ? collect() : $context->branchesFor(Auth::user()->shop_id),
             'deductionTypes' => DeductionType::query()->where('is_active', true)->orderBy('name')->get(),
             'accounts' => ShopAccount::query()->orderBy('name')->get(),
@@ -144,6 +150,7 @@ new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
         $this->editAdvance = (string) $payslip->advance_recovery;
         $this->suggestRecovery = $payslip->days === null && (float) $payslip->advance_recovery === 0.0;
         $this->editLines = [];
+        $this->taxWorking = [];
         $this->nextLine = 1;
 
         foreach ($payslip->lines as $line) {
@@ -225,10 +232,28 @@ new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
         $this->closeEdit();
     }
 
+    /** Replaces the tax and EOBI lines on the form with what the pay on it works out to; nothing is saved until Save Draft. */
+    public function workOutTax(): void
+    {
+        $payslip = $this->findPayslip($this->editingId);
+        $suggestion = PayrollTax::suggest($payslip, $this->previewEdit($payslip)['gross']);
+        $statutory = DeductionType::query()->whereNotNull('statutory')->pluck('id')->map(fn ($id) => (string) $id)->all();
+
+        $this->editLines = array_filter($this->editLines, fn ($line) => ! in_array((string) $line['deduction_type_id'], $statutory, true));
+
+        foreach ($suggestion['lines'] as $line) {
+            $type = PayrollTax::type($payslip->shop_id, $line['statutory']);
+            $this->editLines[$this->nextLine++] = ['kind' => PayslipLine::DEDUCTION, 'label' => $type->name, 'amount' => (string) $line['amount'],
+                'deduction_type_id' => (string) $type->id];
+        }
+
+        $this->taxWorking = $suggestion['working'] ?: ['Nothing to withhold on this pay.'];
+    }
+
     public function closeEdit(): void
     {
         $this->dispatch('close-modal', name: 'payslip-form');
-        $this->reset(['editingId', 'editRate', 'editDays', 'editAdvance', 'editLines']);
+        $this->reset(['editingId', 'editRate', 'editDays', 'editAdvance', 'editLines', 'taxWorking']);
     }
 
     public function openPay(?int $id = null): void
@@ -399,68 +424,7 @@ new #[Layout('layouts.app')] #[Title('Run Payroll')] class extends Component
         </x-ui.table>
     @endif
 
-    <x-ui.modal name="payslip-form" max-width="2xl">
-        <form wire:submit="saveEdit" class="p-6">
-            @if ($editing)
-                <h2 class="text-lg font-semibold text-ink">{{ $editing->employee_name }}: {{ $editing->period->format('F Y') }}</h2>
-
-                <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <x-ui.field :label="$editing->salary_type->rateLabel()" name="editRate" for="editRate">
-                        <x-ui.input wire:model.live.debounce.400ms="editRate" id="editRate" type="number" min="0" step="0.01" />
-                    </x-ui.field>
-                    @if ($editing->salary_type === SalaryType::Daily)
-                        <x-ui.field label="Days Worked" name="editDays" for="editDays">
-                            <x-ui.input wire:model.live.debounce.400ms="editDays" id="editDays" type="number" min="0" max="31" step="0.5" />
-                        </x-ui.field>
-                    @endif
-                    <x-ui.field label="Advance Recovery" name="editAdvance" for="editAdvance" :help="'Owes Rs '.number_format($editBalance ?? 0, 2)">
-                        <x-ui.input wire:model.live.debounce.400ms="editAdvance" id="editAdvance" type="number" min="0" step="0.01" />
-                    </x-ui.field>
-                </div>
-
-                <div class="mt-5 space-y-3">
-                    @foreach ($editLines as $key => $line)
-                        <div class="grid grid-cols-[minmax(0,1fr)_8rem_auto] items-start gap-2" wire:key="edit-line-{{ $key }}">
-                            @if ($line['kind'] === 'earning')
-                                <x-ui.input wire:model="editLines.{{ $key }}.label" placeholder="Extra earning, like Bonus or Commission" aria-label="Earning name" />
-                            @else
-                                <x-ui.select wire:model.live="editLines.{{ $key }}.deduction_type_id" aria-label="Deduction type">
-                                    <option value="">Choose a deduction</option>
-                                    @foreach ($deductionTypes as $type)
-                                        <option value="{{ $type->id }}">{{ $type->name }}</option>
-                                    @endforeach
-                                </x-ui.select>
-                            @endif
-                            <x-ui.input wire:model.live.debounce.400ms="editLines.{{ $key }}.amount" type="number" min="0" step="0.01" aria-label="Amount" wire:key="edit-line-amount-{{ $key }}-{{ $line['deduction_type_id'] }}" />
-                            <x-ui.button type="button" size="sm" variant="ghost" wire:click="removeLine({{ $key }})">Remove</x-ui.button>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="mt-3 flex flex-wrap gap-2">
-                    <x-ui.button type="button" size="sm" variant="secondary" wire:click="addLine('earning')">Add Earning</x-ui.button>
-                    <x-ui.button type="button" size="sm" variant="secondary" wire:click="addLine('deduction')" :disabled="$deductionTypes->isEmpty()">Add Deduction</x-ui.button>
-                    @if ($deductionTypes->isEmpty())
-                        <a href="{{ route('payroll.deduction-types') }}" wire:navigate class="self-center text-sm font-medium text-link hover:underline">Set up deduction types →</a>
-                    @endif
-                </div>
-
-                <x-ui.error :messages="$errors->get('payslip')" class="mt-3" />
-
-                <dl class="mt-5 space-y-1 rounded-lg bg-surface-sunken px-4 py-3 text-sm">
-                    <div class="flex justify-between"><dt class="text-ink-faint">Earnings</dt><dd>Rs {{ number_format($editPreview['gross'], 2) }}</dd></div>
-                    <div class="flex justify-between"><dt class="text-ink-faint">Deductions</dt><dd>Rs {{ number_format($editPreview['deductions'], 2) }}</dd></div>
-                    <div class="flex justify-between"><dt class="text-ink-faint">Advance recovery</dt><dd>Rs {{ number_format((float) $editAdvance, 2) }}</dd></div>
-                    <div class="flex justify-between font-semibold text-ink"><dt>Net pay</dt><dd>Rs {{ number_format($editPreview['net'], 2) }}</dd></div>
-                </dl>
-
-                <div class="mt-6 flex justify-end gap-3">
-                    <x-ui.button type="button" variant="secondary" wire:click="closeEdit">Cancel</x-ui.button>
-                    <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="saveEdit">Save Draft</x-ui.button>
-                </div>
-            @endif
-        </form>
-    </x-ui.modal>
+    @include('livewire.payroll.partials.payslip-form')
 
     <x-ui.modal name="payslip-pay-form" max-width="sm">
         <form wire:submit="pay" class="p-6">

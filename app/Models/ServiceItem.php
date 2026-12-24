@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\RecipeOwner;
 use App\Models\Concerns\BelongsToShop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,6 +48,12 @@ class ServiceItem extends Model
         $times = $this->class_times[(string) $weekday] ?? [];
 
         return collect(is_array($times) ? $times : [])->filter(fn ($t) => is_string($t) && preg_match('/^\d{2}:\d{2}$/', $t))->unique()->sort()->values()->all();
+    }
+
+    /** The stock one of it uses up (optional), taken when it is billed (App\Actions\Recipes). */
+    public function productsUsed(): HasMany
+    {
+        return $this->hasMany(RecipeLine::class, 'recipeable_id')->where('recipeable_type', RecipeOwner::ServiceItem->value)->orderBy('id');
     }
 
     public function servicePayments(): HasMany

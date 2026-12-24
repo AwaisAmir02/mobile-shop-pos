@@ -150,6 +150,12 @@
                 {{-- A bill carrying the shop's sales tax is a sales tax invoice; rates only, nothing is filed anywhere. --}}
                 <div class="invoice-title">{{ (float) $sale->tax_amount > 0 && ! $sale->shop->isFood() ? 'Sales Tax Invoice' : 'Invoice' }}</div>
                 <div class="invoice-meta">{{ $sale->invoiceNumber() }}</div>
+                @if ($taxInvoiceNo = \App\Actions\TaxInvoices::number($sale))
+                    <div class="invoice-meta" data-tax-invoice-no>Tax invoice {{ $taxInvoiceNo }}</div>
+                @endif
+                @if (! empty($fiscal))
+                    <div class="invoice-meta" data-fiscal-no>{{ $fiscal['authority'] }} invoice {{ $fiscal['number'] }}{{ $fiscal['test'] ? ' (sandbox test)' : '' }}</div>
+                @endif
                 <div class="invoice-meta">{{ $sale->created_at->format('d M Y, h:i A') }}</div>
             </td>
         </tr>
@@ -178,7 +184,7 @@
                     @if ($place = collect([$billTo->address, $billTo->area])->filter()->implode(', '))
                         <div class="shop-meta">{{ $place }}</div>
                     @endif
-                    @if ($taxLine = $billTo->taxNumbersLine())
+                    @if ($taxLine = collect([$billTo->taxNumbersLine(), $billTo->province?->label()])->filter()->implode(' · '))
                         <div class="shop-meta">{{ $taxLine }}</div>
                     @endif
                 </td>
@@ -189,6 +195,9 @@
                 @endif
             </tr>
         </table>
+    @endif
+    @if ($sale->transport)
+        <div class="shop-meta" data-invoice-transport>Sent by {{ $sale->transport->summary() }}</div>
     @endif
     <table class="items">
         <thead>
@@ -207,8 +216,8 @@
                 <tr>
                     <td>
                         {{ $item->product_name }}
-                        @if ($item->serial_number)
-                            <div class="item-note">IMEI {{ $item->serial_number }}</div>
+                        @if ($item->serial_number || $item->pta_status)
+                            <div class="item-note">{{ collect([$item->serial_number ? 'IMEI '.$item->serial_number : null, $item->pta_status?->label()])->filter()->implode(' · ') }}</div>
                         @endif
                         @if ($promotionNote = $item->promotionNote())
                             <div class="item-note">{{ $promotionNote }}</div>
@@ -237,6 +246,10 @@
             @endforeach
         </tbody>
     </table>
+
+    @if (! empty($taxLines))
+        @include('pdf.partials.invoice-tax-lines')
+    @endif
 
     <table class="totals">
         <tr>
@@ -331,6 +344,17 @@
     @endif
 
     <div class="footer">
+        @if (! empty($fiscal))
+            <div data-fiscal-qr>
+                @if ($fiscal['logo'])
+                    <img src="{{ $fiscal['logo'] }}" alt="FBR Digital Invoicing System" style="width: 25.4mm; height: 25.4mm;" data-fbr-logo>
+                @endif
+                <img src="{{ $fiscal['qr'] }}" alt="Verify {{ $fiscal['number'] }}" style="width: {{ $fiscal['qr_mm'] }}mm; height: {{ $fiscal['qr_mm'] }}mm;">
+                @if ($fiscal['test'])
+                    <div>Sandbox test: not a fiscal invoice</div>
+                @endif
+            </div>
+        @endif
         Thank you for your business!
         @if ($sale->user)
             &middot; Served by {{ $sale->user->name }}

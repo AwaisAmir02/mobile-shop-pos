@@ -20,6 +20,9 @@ use Illuminate\Database\Eloquent\Model;
  * - the paisa that rounding the run's cost into a per-unit cost leaves
  *   between the two (to Inventory Adjustments), so the ledger keeps
  *   matching the batches exactly.
+ *
+ * By-products are batches on the same run: their value came off the main
+ * batch, so the difference is taken over all of the run's batches together.
  */
 class ProductionRunBuilder implements EntryBuilder
 {
@@ -29,7 +32,8 @@ class ProductionRunBuilder implements EntryBuilder
             return [];
         }
 
-        $batch = StockIn::withoutGlobalScopes()->where('production_run_id', $document->id)->first();
+        $batches = StockIn::withoutGlobalScopes()->where('production_run_id', $document->id)->orderBy('is_byproduct')->orderBy('id')->get();
+        $batch = $batches->firstWhere('is_byproduct', false);
 
         if ($batch === null) {
             return [];
@@ -51,7 +55,8 @@ class ProductionRunBuilder implements EntryBuilder
         }
 
         // A job worker's charge is posted with their batch (StockInBuilder), so it is no rounding.
-        $difference = round(Quantity::money($batch->cost_price ?? 0, $batch->quantity) - $materials - $conversion - round((float) $document->outside_charge, 2), 2);
+        $value = round($batches->sum(fn (StockIn $made) => Quantity::money($made->cost_price ?? 0, $made->quantity)), 2);
+        $difference = round($value - $materials - $conversion - round((float) $document->outside_charge, 2), 2);
 
         if ($difference > 0) {
             $lines[] = Line::debit(Chart::INVENTORY, $difference, $document->made_on, $batch->branch_id);

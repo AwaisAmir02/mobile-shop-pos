@@ -5,15 +5,18 @@ namespace App\Actions;
 use App\Enums\RecordStatus;
 use App\Enums\SalePaymentMethod;
 use App\Models\Appointment;
+use App\Models\CateringEvent;
 use App\Models\Customer;
 use App\Models\CustomerDeposit;
 use App\Models\JobCard;
+use App\Models\Layaway;
 use App\Models\Sale;
+use App\Models\TableReservation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Advance deposits on a booking or a job card. The money is the customer's
+ * Advance deposits on a booking, a job card, an event or a layaway. The money is the customer's
  * until it is used on their bill (a "deposit" payment, no money moving then),
  * refunded, or kept by the shop when they don't turn up. It is never part of
  * what they owe: it sits beside Udhaar and dues like store credit does
@@ -21,8 +24,20 @@ use Illuminate\Validation\ValidationException;
  */
 class CustomerDeposits
 {
-    public static function receive(Customer $customer, float $amount, string $date, ?string $method, ?int $shopAccountId, ?int $userId, ?Appointment $appointment = null, ?JobCard $jobCard = null, ?string $note = null, ?\App\Models\CateringEvent $cateringEvent = null, ?\App\Models\TableReservation $reservation = null): CustomerDeposit
-    {
+    public static function receive(
+        Customer $customer,
+        float $amount,
+        string $date,
+        ?string $method,
+        ?int $shopAccountId,
+        ?int $userId,
+        ?Appointment $appointment = null,
+        ?JobCard $jobCard = null,
+        ?string $note = null,
+        ?CateringEvent $cateringEvent = null,
+        ?TableReservation $reservation = null,
+        ?Layaway $layaway = null,
+    ): CustomerDeposit {
         $amount = round($amount, 2);
 
         if ($amount <= 0) {
@@ -38,6 +53,8 @@ class CustomerDeposits
             // Food group P2: an event's or a reservation's advance.
             ...($cateringEvent !== null ? ['catering_event_id' => $cateringEvent->id] : []),
             ...($reservation !== null ? ['table_reservation_id' => $reservation->id] : []),
+            // Clothing: a deposit on items held for the customer.
+            ...($layaway !== null ? ['layaway_id' => $layaway->id] : []),
             'amount' => $amount,
             'received_on' => $date,
             'payment_method' => $attributes['payment_method'],

@@ -2,8 +2,14 @@
 
 use App\Enums\DeliveryProofKind;
 use App\Http\Controllers\DeliveryProofController;
+use App\Http\Controllers\OrderConfirmationController;
 use App\Http\Controllers\PatientLinkController;
 use App\Http\Controllers\RepDeliveryController;
+use App\Models\CateringEvent;
+use App\Models\Student;
+use App\Services\CateringBeoPdfService;
+use App\Services\TranscriptPdfService;
+use App\Support\ClassScope;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Livewire\Volt\Volt;
@@ -123,6 +129,8 @@ Route::get('o/{token}', [\App\Http\Controllers\OrderPaymentController::class, 's
 Route::post('o/{token}/pay', [\App\Http\Controllers\OrderPaymentController::class, 'pay'])->middleware('throttle:10,1')->name('order-payment.pay');
 Route::get('r/{token}', [\App\Http\Controllers\ParcelReviewController::class, 'show'])->middleware('throttle:60,1')->name('parcel-review.show');
 Route::post('r/{token}', [\App\Http\Controllers\ParcelReviewController::class, 'store'])->middleware('throttle:10,1')->name('parcel-review.store');
+Route::get('oc/{token}', [OrderConfirmationController::class, 'show'])->middleware('throttle:60,1')->name('order-confirmation.show');
+Route::post('oc/{token}', [OrderConfirmationController::class, 'store'])->middleware('throttle:10,1')->name('order-confirmation.store');
 // A proposal its client accepts by typing their name (App\Actions\Proposals).
 Route::get('p/{token}', [\App\Http\Controllers\ProposalController::class, 'show'])->middleware('throttle:60,1')->name('proposal.show');
 Route::post('p/{token}', [\App\Http\Controllers\ProposalController::class, 'accept'])->middleware('throttle:10,1')->name('proposal.accept');
@@ -286,6 +294,9 @@ Route::middleware(['auth'])->group(function () {
         // An agency lists its staff here too, for its projects, with or without the payroll plan.
         Volt::route('staff', 'staff.index')->name('staff.index')->middleware(['shop.access:users', 'shop.tool:commission,projects']);
         Volt::route('staff-earnings', 'staff-earnings.index')->name('staff-earnings.index')->middleware(['shop.access:users', 'shop.tool:commission']);
+        // Staff leave (App\Actions\Leaves): managed by whoever runs staff or payroll; each staff member asks for their own.
+        Volt::route('leave', 'leave.index')->name('leave.index')->middleware(['shop.access:users,payroll', 'shop.tool:staff_leave']);
+        Volt::route('my-leave', 'leave.mine')->name('leave.mine')->middleware('shop.tool:staff_leave');
         Volt::route('staff-attendance', 'staff-attendance.index')->name('staff-attendance.index')->middleware(['shop.access:users', 'shop.tool:attendance']);
         Volt::route('appointments', 'appointments.index')->name('appointments.index')->middleware(['shop.access:sales', 'shop.tool:appointments']);
         Volt::route('online-booking', 'online-booking.index')->name('online-booking.index')->middleware(['shop.access:sales', 'shop.tool:online_booking']);
@@ -299,6 +310,12 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('job-cards/create', 'job-cards.create')->name('job-cards.create')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('job-cards/history', 'job-cards.history')->name('job-cards.history')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('job-cards/{jobCard}', 'job-cards.show')->name('job-cards.show')->whereNumber('jobCard')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
+        // A job card photo: private, shown in the page to the shop's own users who can open sales.
+        Route::get('job-cards/photos/{photo}', fn (\App\Models\JobCardPhoto $photo) => \App\Actions\JobCardPhotos::response($photo))
+            ->name('job-cards.photo')->whereNumber('photo')->middleware(['shop.access:sales', 'shop.tool:job_cards']);
+        Volt::route('amc-contracts', 'amc-contracts.index')->name('amc-contracts.index')->middleware(['shop.access:sales', 'shop.tool:amc']);
+        Volt::route('amc-contracts/create', 'amc-contracts.form')->name('amc-contracts.create')->middleware(['shop.access:sales', 'shop.tool:amc']);
+        Volt::route('amc-contracts/{contract}', 'amc-contracts.show')->name('amc-contracts.show')->whereNumber('contract')->middleware(['shop.access:sales', 'shop.tool:amc']);
 
         // Hospitals & Clinics: patients, OPD, records, lab, dispensary, beds, theatre, claims (App\Enums\HealthTool).
         require __DIR__.'/health.php';
@@ -335,6 +352,15 @@ Route::middleware(['auth'])->group(function () {
         })->name('students.certificate')->whereNumber('certificate')->middleware(['shop.access:students', 'shop.tool:students']);
         Volt::route('exams', 'exams.index')->name('exams.index')->middleware(['shop.access:exams', 'shop.tool:exams']);
         Volt::route('exams/{exam}', 'exams.show')->name('exams.show')->whereNumber('exam')->middleware(['shop.access:exams', 'shop.tool:exams']);
+        // A college's semesters (classes taught in semesters): courses, marks, GPA, semester fees; the transcript PDF.
+        Volt::route('semesters', 'semesters.index')->name('semesters.index')->middleware(['shop.access:exams', 'shop.tool:semesters']);
+        Volt::route('semesters/{semester}', 'semesters.show')->name('semesters.show')->whereNumber('semester')
+            ->middleware(['shop.access:exams', 'shop.tool:semesters']);
+        Route::get('students/{student}/transcript', function (Student $student, TranscriptPdfService $pdf) {
+            abort_unless($student->shop_id === auth()->user()->shop_id && ClassScope::allows(auth()->user(), $student->class_section_id), 404);
+
+            return $pdf->download($student);
+        })->name('students.transcript')->whereNumber('student')->middleware(['shop.access:students,exams', 'shop.tool:semesters']);
         Volt::route('timetable', 'timetable.index')->name('timetable.index')->middleware(['shop.access:timetable', 'shop.tool:timetable']);
         Volt::route('transport', 'transport.index')->name('transport.index')->middleware(['shop.access:transport', 'shop.tool:transport']);
         Volt::route('batches', 'batches.index')->name('batches.index')->middleware(['shop.access:batches', 'shop.tool:batches']);
@@ -392,6 +418,7 @@ Route::middleware(['auth'])->group(function () {
         });
         Volt::route('work-orders/{workOrder}', 'work-orders.show')->name('work-orders.show')->whereNumber('workOrder')->middleware(['shop.access:production', 'shop.tool:manufacturing']);
         Volt::route('cake-orders', 'cake-orders.index')->name('cake-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:cake_orders']);
+        Volt::route('meal-plans', 'meal-plans.index')->name('meal-plans.index')->middleware(['shop.access:food-orders', 'shop.tool:meal_plans']);
         Volt::route('food-reports', 'food-reports.index')->name('food-reports.index')->middleware(['shop.access:reports', 'shop.tool:food_orders']);
 
         // Food group P2: catering, reservations, printers, delivery platforms, the table QR posters.
@@ -399,6 +426,8 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('catering/{event}', 'catering.show')->name('catering.show')->whereNumber('event')->middleware(['shop.access:catering', 'shop.tool:catering']);
         Route::get('catering/{event}/quote', fn (\App\Models\CateringEvent $event, \App\Services\CateringQuotePdfService $quotes) => $quotes->download($event))
             ->name('catering.quote')->whereNumber('event')->middleware(['shop.access:catering', 'shop.tool:catering']);
+        Route::get('catering/{event}/sheet', fn (CateringEvent $event, CateringBeoPdfService $sheets) => $sheets->download($event))
+            ->name('catering.beo')->whereNumber('event')->middleware(['shop.access:catering', 'shop.tool:catering']);
         Volt::route('reservations', 'reservations.index')->name('reservations.index')->middleware(['shop.access:food-orders', 'shop.tool:reservations']);
         Volt::route('printers', 'printers.index')->name('printers.index')->middleware(['shop.access:settings', 'shop.tool:food_orders']);
         Volt::route('platform-orders', 'platform-orders.index')->name('platform-orders.index')->middleware(['shop.access:food-orders', 'shop.tool:platforms']);
@@ -548,6 +577,7 @@ Route::middleware(['auth'])->group(function () {
         // Reports on the hub (App\Support\ReportCards): the reports permission, plus the screen each one reads.
         Volt::route('reports/sales', 'reports.sales')->name('reports.sales')->middleware(['shop.access:reports', 'shop.access:sales']);
         Volt::route('reports/purchases', 'reports.purchases')->name('reports.purchases')->middleware(['shop.access:reports', 'shop.access:stock-ins']);
+        Volt::route('reports/sales-tax', 'reports.sales-tax')->name('reports.sales-tax')->middleware(['shop.access:reports', 'shop.access:sales']);
         Volt::route('reports/sales-returns', 'reports.sales-returns')->name('reports.sales-returns')->middleware(['shop.access:reports', 'shop.access:sales-returns']);
         Volt::route('reports/stock', 'reports.stock')->name('reports.stock')->middleware(['shop.access:reports', 'shop.access:products', 'shop.module:stock']);
         Volt::route('reports/stock-movements', 'reports.stock-movements')->name('reports.stock-movements')->middleware(['shop.access:reports', 'shop.access:products', 'shop.module:stock']);
@@ -556,6 +586,8 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('reports/appointments', 'reports.appointments')->name('reports.appointments')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:appointments']);
         Volt::route('reports/job-cards', 'reports.job-cards')->name('reports.job-cards')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.tool:job_cards']);
         Volt::route('reports/production', 'reports.production')->name('reports.production')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:production,manufacturing']);
+        Volt::route('reports/staff-utilisation', 'reports.staff-utilisation')->name('reports.staff-utilisation')
+            ->middleware(['shop.access:reports', 'shop.access:projects', 'shop.tool:projects']);
         Volt::route('reports/project-profit', 'reports.project-profit')->name('reports.project-profit')->middleware(['shop.access:reports', 'shop.access:sales', 'shop.access:payroll', 'shop.tool:projects']);
         Volt::route('reports/manufacturing', 'reports.manufacturing')->name('reports.manufacturing')->middleware(['shop.access:reports', 'shop.access:production', 'shop.tool:manufacturing']);
         Volt::route('reports/network', 'reports.courier-network')->name('reports.courier-network')->middleware(['shop.access:reports', 'shop.access:parcels', 'shop.tool:parcel_hubs', 'courier.office']);
@@ -568,6 +600,10 @@ Route::middleware(['auth'])->group(function () {
         Volt::route('cash-balances', 'cash-balances.index')->name('cash-balances.index')->middleware('shop.access:cash-balances');
         // Retail: a cashier's own shift, opened with a float and closed with a count.
         Volt::route('cash-shifts', 'cash-shifts.index')->name('cash-shifts.index')->middleware(['shop.access:sales', 'shop.tool:cash_shifts']);
+        // Clothing: alterations with pickup dates, and items held on layaway against a deposit.
+        Volt::route('alterations', 'alterations.index')->name('alterations.index')->middleware(['shop.access:sales', 'shop.tool:alterations']);
+        Volt::route('layaways', 'layaways.index')->name('layaways.index')->middleware(['shop.access:sales', 'shop.tool:layaway']);
+        Volt::route('layaways/{layaway}', 'layaways.show')->name('layaways.show')->whereNumber('layaway')->middleware(['shop.access:sales', 'shop.tool:layaway']);
 
         Volt::route('settings', 'settings.index')->name('settings.index')->middleware('shop.access:settings,users,shop-accounts,settings-categories,settings-networks,settings-bill-config,settings-percentage,settings-brands,settings-branding,settings-services,settings-integrations');
 

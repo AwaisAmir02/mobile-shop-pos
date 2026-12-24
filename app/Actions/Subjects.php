@@ -22,13 +22,15 @@ class Subjects
     /** Given to every new school and college; an academy names its own. */
     public const STARTERS = ['English', 'Urdu', 'Mathematics', 'Science', 'Islamiat', 'Social Studies', 'Computer'];
 
-    /** @param  array{name?: mixed, pass_percent?: mixed}  $fields */
+    /** @param  array{name?: mixed, pass_percent?: mixed, code?: mixed, credit_hours?: mixed}  $fields  code and credit hours left out keep theirs */
     public static function save(int $shopId, array $fields, ?Subject $subject = null): Subject
     {
         $data = validator($fields, [
             'name' => ['required', 'string', 'max:60', Rule::unique('subjects', 'name')->where('shop_id', $shopId)->ignore($subject?->id)],
             'pass_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-        ], ['name.unique' => 'There is already a subject with that name.'])->validate();
+            'code' => ['nullable', 'string', 'max:20'],
+            'credit_hours' => ['nullable', 'numeric', 'min:0', 'max:12'],
+        ], ['name.unique' => 'There is already a subject with that name.', 'credit_hours.max' => 'Credit hours go up to 12.'])->validate();
 
         $subject ??= new Subject;
         $subject->shop_id = $shopId;
@@ -36,6 +38,16 @@ class Subjects
             'name' => trim($data['name']),
             'pass_percent' => round((float) ($data['pass_percent'] ?? Subject::DEFAULT_PASS_PERCENT), 2),
         ]);
+
+        // A course code and credit hours, for a college's semester courses.
+        if (array_key_exists('code', $fields)) {
+            $subject->code = trim((string) ($data['code'] ?? '')) ?: null;
+        }
+
+        if (array_key_exists('credit_hours', $fields)) {
+            $hours = $data['credit_hours'] ?? null;
+            $subject->credit_hours = $hours === null || $hours === '' || (float) $hours <= 0 ? null : round((float) $hours * 2) / 2;
+        }
 
         if (! $subject->exists) {
             $subject->sort_order = (int) Subject::withoutGlobalScopes()->where('shop_id', $shopId)->max('sort_order') + 1;
@@ -51,10 +63,11 @@ class Subjects
     {
         $used = DB::table('exam_papers')->where('subject_id', $subject->id)->exists()
             || DB::table('batches')->where('subject_id', $subject->id)->exists()
-            || DB::table('timetable_slots')->where('subject_id', $subject->id)->exists();
+            || DB::table('timetable_slots')->where('subject_id', $subject->id)->exists()
+            || DB::table('course_registrations')->where('subject_id', $subject->id)->exists();
 
         if ($used) {
-            throw ValidationException::withMessages(['subject' => $subject->name.' is used on exams, batches or the timetable, so it stays.']);
+            throw ValidationException::withMessages(['subject' => $subject->name.' is used on exams, batches, courses or the timetable, so it stays.']);
         }
 
         DB::transaction(function () use ($subject) {

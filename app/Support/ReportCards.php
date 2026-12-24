@@ -11,6 +11,7 @@ use App\Enums\ServiceTradeTool;
 use App\Enums\ShopTerm;
 use App\Enums\WholesaleTool;
 use App\Models\PurchaseOrder;
+use App\Models\Sale;
 use App\Models\StoreCreditEntry;
 use App\Models\User;
 
@@ -51,6 +52,8 @@ final class ReportCards
                 ['Gross profit', 'Revenue against the cost of goods sold, product by product.', 'profit.index', 'trend', $stock && $can('sales-view-cost-price')],
                 ['Sales history', 'Every sale with its payment status, customer and invoice.', 'sales.history', 'cart', $can('sales')],
                 ['Project profit', 'What each project billed against the staff time and expenses it took.', 'reports.project-profit', 'trend', $can('sales') && ProjectScope::seesCosts($user) && $uses(\App\Enums\CompanyTool::Projects)],
+                ['Sales tax register', 'Every sales tax invoice line by line, with the buyer\'s numbers and HS codes, to file your return from.', 'reports.sales-tax',
+                    'receipt', $can('sales') && ($shop?->sales_tax_enabled || Sale::query()->whereNotNull('tax_invoice_no')->exists())],
                 ['Sales returns', 'Every return: how it was refunded and whether the goods went back to stock.', 'reports.sales-returns', 'receipt', $stock && $can('sales-returns')],
                 ['Promotions', 'What each promotion sold and what it took off.', 'reports.promotions', 'coins', $stock && $can('promotions')],
                 ['Sales by booker & route', 'Sales and gross profit by booker, route and brand.', 'sales-performance.index', 'trend', $uses(WholesaleTool::Routes)],
@@ -115,6 +118,8 @@ final class ReportCards
                 ['Store credit', 'Credit given on returns, what has been used and who still holds it.', 'store-credit.index', 'coins', $can('sales-returns') && ($stock || StoreCreditEntry::query()->exists())],
                 ['Staff attendance', 'Who was in, late or absent, day by day and for the month.', 'staff-attendance.index', 'clock', $can('users') && $uses(ServiceTradeTool::StaffAttendance)],
                 ['Payroll history', 'Payslips and salaries paid, month by month.', 'payroll.history', 'briefcase', ModuleNav::payrollHistoryVisible($user)],
+                ['Staff utilisation', 'Hours each person could work against the hours logged, chargeable and idle, and their project load.', 'reports.staff-utilisation', 'clock',
+                    $can('reports') && $can('projects') && ! ProjectScope::limited($user) && $uses(\App\Enums\CompanyTool::Projects)],
             ],
             'Accounts' => [
                 ['Cash & balances', 'Cash in the drawer and every account\'s balance, with the day\'s money in and out.', 'cash-balances.index', 'wallet', $can('cash-balances')],

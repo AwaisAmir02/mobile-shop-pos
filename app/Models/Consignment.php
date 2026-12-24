@@ -8,6 +8,7 @@ use App\Models\Concerns\BelongsToShop;
 use App\Models\Scopes\CourierBranchScope;
 use App\Services\Billing\Entitlements;
 use App\Support\PhoneNumber;
+use App\Support\ReceiverRisk;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -34,6 +35,7 @@ class Consignment extends Model
         'cod_amount', 'rate_card_id', 'delivery_charge', 'fuel_charge', 'cod_fee', 'return_charge', 'charged_amount', 'charged_on', 'cod_deposit_id', 'shipper_payout_id',
         'status', 'delivered_at', 'returned_at', 'special_instructions', 'sale_id', 'user_id', 'cancelled_at', 'cancelled_by', 'cancel_reason',
         'courier_rider_id', 'run_sheet_id', 'courier_bag_id', 'courier_manifest_id', 'missing_since', 'forwarded_to', 'attempts', 'received_by', 'delivery_photo_path', 'photo_removed_at', 'otp_required', 'delivery_code', 'delivery_code_tries', 'delivery_code_sent_at',
+        'code_replaces_photo', 'is_reverse', 'refusals',
     ];
 
     protected $attributes = ['status' => 'booked'];
@@ -48,13 +50,17 @@ class Consignment extends Model
             'return_charge' => 'decimal:2', 'charged_amount' => 'decimal:2', 'charged_on' => 'date',
             'delivered_at' => 'datetime', 'returned_at' => 'datetime', 'cancelled_at' => 'datetime',
             'missing_since' => 'datetime', 'forwarded_to' => CourierKey::class, 'attempts' => 'integer', 'photo_removed_at' => 'datetime', 'otp_required' => 'boolean', 'delivery_code' => 'encrypted', 'delivery_code_tries' => 'integer', 'delivery_code_sent_at' => 'datetime',
+            'code_replaces_photo' => 'boolean', 'is_reverse' => 'boolean', 'refusals' => 'integer',
         ];
     }
 
     protected static function booted(): void
     {
         static::addGlobalScope(new CourierBranchScope(['branch_id', 'current_branch_id', 'destination_branch_id']));
-        static::saving(fn (self $parcel) => $parcel->receiver_phone_normalized = PhoneNumber::normalize($parcel->receiver_phone));
+        static::saving(function (self $parcel) {
+            $parcel->receiver_phone_normalized = PhoneNumber::normalize($parcel->receiver_phone);
+            $parcel->receiver_address_key = ReceiverRisk::addressKey($parcel->receiver_address, $parcel->city_name);
+        });
     }
 
     public function customer(): BelongsTo
@@ -162,6 +168,12 @@ class Consignment extends Model
     public function isStillOurs(): bool
     {
         return $this->status->canEdit() && $this->attempts === 0 && $this->courier_bag_id === null && $this->courier_manifest_id === null;
+    }
+
+    /** The shipper lets the receiver's code be the proof, so the rider needn't take a photo. */
+    public function codeStandsInForPhoto(): bool
+    {
+        return $this->otp_required && $this->code_replaces_photo;
     }
 
     public function isWalkIn(): bool

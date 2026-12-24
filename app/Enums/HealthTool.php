@@ -35,10 +35,21 @@ enum HealthTool: string
     case Admissions = 'admissions';
     /** Hospital: operation theatre bookings and fixed-price procedure packages. */
     case Theatre = 'theatre';
+    /** Hospital: an admission's chart: medicine orders and the doses given (MAR), vitals with an ICU chart, and dated notes. */
+    case InpatientCharts = 'inpatient_charts';
+    /** Hospital: the emergency room's arrivals with triage and what happened next, and the medico-legal (MLC) register. */
+    case Emergency = 'emergency';
+    /** Hospital: the birth and death registers, with the birth slip and death certificate to print. */
+    case BirthsDeaths = 'births_deaths';
+    /** Hospital: its own blood bank: donors, donations with grouping and screening, stock by group, requests, cross-match, issue and reactions. */
+    case BloodBank = 'blood_bank';
+    /** Hospital: the sterile supply department: instrument sets, sterilizer cycles and where each sterile pack went. */
+    case Cssd = 'cssd';
 
     /** @return list<self> what only a hospital has; a clinic's plans never list these */
     public static function hospitalOnly(): array
     {
-        return [self::Departments, self::Wards, self::Admissions, self::Theatre];
+        return [self::Departments, self::Wards, self::Admissions, self::Theatre, self::InpatientCharts, self::Emergency, self::BirthsDeaths,
+            self::BloodBank, self::Cssd];
     }
 }

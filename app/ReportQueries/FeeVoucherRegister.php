@@ -44,6 +44,7 @@ class FeeVoucherRegister
             ->when($search !== '', fn (Builder $q) => $q->where(fn (Builder $q) => $q
                 ->whereHas('family', fn ($f) => $f->withoutGlobalScopes()->where('name', 'like', '%'.$search.'%')->orWhere('phone', 'like', '%'.$search.'%'))
                 ->orWhereIn('fee_vouchers.customer_id', Student::withoutGlobalScopes()->where('shop_id', $this->shopId)->where(fn ($s) => $s->where('name', 'like', '%'.$search.'%')->orWhere('admission_no', $search))->select('customer_id'))
+                ->orWhere('fee_vouchers.challan_no', $search)
                 ->orWhere('fee_vouchers.id', (int) ltrim(preg_replace('/\D/', '', $search), '0') ?: -1)))
             ->orderBy('fee_vouchers.id')
             ->get();

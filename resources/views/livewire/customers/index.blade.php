@@ -37,6 +37,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
     public string $ntn = '';
     public string $strn = '';
     public string $cnic = '';
+    public string $province = '';
     public string $price_tier = '';
     public string $credit_limit = '';
     public string $payment_terms_days = '';
@@ -382,6 +383,7 @@ new #[Layout('layouts.app')] #[Title('Customers')] class extends Component
                             <x-ui.field label="CNIC" name="cnic" for="cnic" help="If not registered">
                                 <x-ui.input wire:model="cnic" id="cnic" maxlength="20" placeholder="xxxxx-xxxxxxx-x" />
                             </x-ui.field>
+                            @include('livewire.customers.partials.province-field')
                         </div>
                     </div>
                 @endif

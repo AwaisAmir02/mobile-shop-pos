@@ -29,8 +29,8 @@ use Illuminate\Support\Str;
  * The register for a service business (Services group): services off the
  * menu, labour, memberships and package sessions on the same bill as
  * products, each with who did it; gift vouchers and deposits paying part of
- * it; and billing a booking (?appointment=ID), a job card (?job_card=ID) or
- * a renewal (?renew=MEMBERSHIP_ID).
+ * it; and billing a booking (?appointment=ID), a job card (?job_card=ID), a
+ * maintenance contract (?amc=ID) or a renewal (?renew=MEMBERSHIP_ID).
  *
  * Guards: servicesOn() (a shop whose trade uses the service menu or job
  * cards) covers every hook; usesTool() narrows memberships, vouchers and
@@ -42,6 +42,8 @@ use Illuminate\Support\Str;
  */
 trait SellsServices
 {
+    use SellsAmcContracts;
+
     /** @var array<string, array{kind: string, service_item_id: ?int, membership_plan_id: ?int, membership_id: ?int, name: string, unit_price: string, quantity: int, discount: string, performed_by: string}> */
     public array $serviceLines = [];
 
@@ -88,6 +90,8 @@ trait SellsServices
             $this->billAppointment((int) $id);
         } elseif (($id = request()->query('job_card')) && ctype_digit((string) $id)) {
             $this->billJobCard((int) $id);
+        } elseif (($id = request()->query('amc')) && ctype_digit((string) $id)) {
+            $this->billAmcContract((int) $id);
         } elseif (($enquiry = \App\Actions\Enquiries::openFor(auth()->user()->shop, request()->query('enquiry'))) && $enquiry->customer_id) {
             // "Sell membership" on an enquiry: its customer is chosen; the membership sold on this bill wins it.
             $this->customerId = (string) $enquiry->customer_id;
@@ -293,6 +297,8 @@ trait SellsServices
         if ($this->jobCardId !== null && ($job = JobCard::find($this->jobCardId))) {
             JobCards::billed($job, $sale);
         }
+
+        $this->afterAmcSale($sale);
     }
 
     protected function servicesViewData(): array
@@ -379,12 +385,16 @@ trait SellsServices
             if (round((float) $line['list_price'], 2) !== round($part['unit_price'], 2)) {
                 $line['custom_price'] = (string) $part['unit_price'];
             }
+            // A part a maintenance contract covers comes off in full.
+            $line['discount'] = (string) ($part['discount'] ?? 0);
 
             $this->cart[$product->id] = $line;
         }
 
         foreach ($lines['services'] as $line) {
-            $this->serviceLines[(string) Str::ulid()] = $this->newServiceLine('service', $line['name'], $line['unit_price'], serviceItemId: $line['service_item_id'], performer: $line['performed_by'], quantity: $line['quantity']);
+            $this->serviceLines[(string) Str::ulid()] = ['discount' => (string) $line['discount']] + $this->newServiceLine(
+                'service', $line['name'], $line['unit_price'], serviceItemId: $line['service_item_id'], performer: $line['performed_by'], quantity: $line['quantity'],
+            );
         }
 
         foreach ($job->deposits as $deposit) {

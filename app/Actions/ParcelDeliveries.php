@@ -48,7 +48,7 @@ class ParcelDeliveries
         $name = mb_substr(trim((string) $receivedBy), 0, 120);
         $errors = array_filter([
             'received_by' => $name === '' ? 'Who took it? Type their name.' : null,
-            'photo' => $byRider && $photo === null ? 'Take a photo of the parcel being handed over.' : null,
+            'photo' => $byRider && $photo === null && ! $parcel->codeStandsInForPhoto() ? 'Take a photo of the parcel being handed over.' : null,
         ]);
 
         if ($errors !== []) {
@@ -145,7 +145,7 @@ class ParcelDeliveries
 
         $text = $why === DeliveryFailure::Other ? trim($note) : $why->label().(filled($note) ? ': '.trim($note) : '');
 
-        return DB::transaction(function () use ($parcel, $text, $userId) {
+        return DB::transaction(function () use ($parcel, $text, $userId, $why) {
             $sheetId = $parcel->run_sheet_id;
 
             if ($parcel->status === ConsignmentStatus::Returning && $sheetId !== null) {
@@ -154,7 +154,10 @@ class ParcelDeliveries
                 Consignments::log($parcel, 'Shipper didn\'t take it back. '.$text, $userId);
             } else {
                 self::assertOut($parcel, ConsignmentStatus::OutForDelivery);
-                $parcel = Consignments::move($parcel, ConsignmentStatus::Attempted, $text, $userId, ['attempts' => min(255, $parcel->attempts + 1), 'run_sheet_id' => null]);
+                $parcel = Consignments::move($parcel, ConsignmentStatus::Attempted, $text, $userId, [
+                    'attempts' => min(255, $parcel->attempts + 1), 'run_sheet_id' => null,
+                    'refusals' => $why === DeliveryFailure::Refused ? min(255, $parcel->refusals + 1) : $parcel->refusals,
+                ]);
                 self::message($parcel, $text);
             }
 
@@ -276,7 +279,7 @@ class ParcelDeliveries
         }
 
         if (! SendParcelMessage::code($parcel)) {
-            throw ValidationException::withMessages(['code' => 'The code couldn\'t be sent on WhatsApp. Call the office: they can see it.']);
+            throw ValidationException::withMessages(['code' => 'The code couldn\'t be sent. Call the office: they can see it.']);
         }
     }
 

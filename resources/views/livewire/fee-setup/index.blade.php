@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\FeeHeads;
+use App\Enums\EducationTool;
 use App\Enums\FeeFrequency;
 use App\Enums\FeeShareBasis;
 use App\Enums\FeeShareScope;
@@ -24,6 +25,9 @@ use Livewire\Volt\Component;
  * whether a share is of the fee after concessions or the full fee, and
  * whether only batch fees count or class tuition too (a fee marked "counts
  * as tuition for teachers' fee share").
+ *
+ * A college with semesters also has fees charged "Each semester", flat or
+ * per credit hour; a class in semesters is charged only those.
  */
 new #[Layout('layouts.app')] #[Title('Fee Setup')] class extends Component
 {
@@ -35,6 +39,7 @@ new #[Layout('layouts.app')] #[Title('Fee Setup')] class extends Component
     /** @var list<string> */
     public array $months = [];
     public bool $concessionApplies = false;
+    public bool $perCreditHour = false;
     public bool $teacherShare = false;
     public bool $headActive = true;
 
@@ -74,6 +79,7 @@ new #[Layout('layouts.app')] #[Title('Fee Setup')] class extends Component
         $this->frequency = $head?->frequency->value ?? FeeFrequency::Monthly->value;
         $this->months = array_map('strval', $head?->months ?? []);
         $this->concessionApplies = $head?->concession_applies ?? false;
+        $this->perCreditHour = $head?->per_credit_hour ?? false;
         $this->teacherShare = $head?->teacher_share ?? false;
         $this->headActive = $head?->is_active ?? true;
         $this->resetErrorBag();
@@ -88,6 +94,7 @@ new #[Layout('layouts.app')] #[Title('Fee Setup')] class extends Component
                 'frequency' => $this->frequency,
                 'months' => array_map('intval', $this->months),
                 'concession_applies' => $this->concessionApplies,
+                'per_credit_hour' => $this->perCreditHour,
                 'teacher_share' => $this->teacherShare,
                 'is_active' => $this->headActive,
             ], $this->headId ? FeeHead::findOrFail($this->headId) : null);
@@ -134,6 +141,7 @@ new #[Layout('layouts.app')] #[Title('Fee Setup')] class extends Component
         return [
             'heads' => FeeHead::query()->orderBy('sort_order')->orderBy('id')->get(),
             'classes' => SchoolClass::query()->orderBy('sort_order')->orderBy('name')->get(),
+            'semestersOn' => Auth::user()->shop->usesTool(EducationTool::Semesters),
         ];
     }
 }; ?>
@@ -174,6 +182,8 @@ new #[Layout('layouts.app')] #[Title('Fee Setup')] class extends Component
             </form>
         </x-ui.card>
 
+        <div class="lg:col-span-2"><livewire:fee-setup.bank-challan /></div>
+
         <x-ui.card class="lg:col-start-3">
             <form wire:submit="saveShare" class="space-y-3" data-fee-share-settings>
                 <h2 class="text-base font-bold text-ink">Teachers' fee share</h2>
@@ -206,15 +216,20 @@ new #[Layout('layouts.app')] #[Title('Fee Setup')] class extends Component
                 <x-ui.card wire:key="class-fees-{{ $class->id }}">
                     <form wire:submit="saveClass({{ $class->id }})" class="flex flex-wrap items-end gap-3">
                         <h3 class="w-full text-sm font-bold text-ink sm:w-40">{{ $class->name }}</h3>
-                        @foreach ($heads->where('is_active', true) as $head)
-                            <x-ui.field :label="$head->name" for="fee-{{ $class->id }}-{{ $head->id }}" class="w-36"><x-ui.input wire:model="amounts.{{ $class->id }}.{{ $head->id }}" id="fee-{{ $class->id }}-{{ $head->id }}" type="number" min="0" step="1" placeholder="—" /></x-ui.field>
+                        @foreach ($heads->where('is_active', true)->filter(fn ($h) => ($h->frequency === FeeFrequency::PerSemester) === $class->inSemesters()) as $head)
+                            <x-ui.field :label="$head->name.($head->per_credit_hour ? ' (per credit hr)' : '')" for="fee-{{ $class->id }}-{{ $head->id }}" class="w-36">
+                                <x-ui.input wire:model="amounts.{{ $class->id }}.{{ $head->id }}" id="fee-{{ $class->id }}-{{ $head->id }}" type="number" min="0" step="1" placeholder="—" />
+                            </x-ui.field>
                         @endforeach
                         <x-ui.button type="submit" size="sm" variant="secondary">Save</x-ui.button>
                     </form>
                 </x-ui.card>
             @endforeach
         </div>
-        <p class="mt-2 text-xs text-ink-faint">Blank means the class isn't charged that fee. A student's own amount (under Students) beats the class amount.</p>
+        <p class="mt-2 text-xs text-ink-faint">
+            A class in semesters lists only its semester fees. Blank means the class isn't charged that fee.
+            A student's own amount (under Students) beats the class amount.
+        </p>
     @endif
 
     <x-ui.modal name="head-form" max-width="md">
@@ -224,11 +239,13 @@ new #[Layout('layouts.app')] #[Title('Fee Setup')] class extends Component
             <x-ui.field label="Charged" name="frequency" for="frequency">
                 <x-ui.select wire:model.live="frequency" id="frequency">
                     @foreach (FeeFrequency::cases() as $f)
-                        <option value="{{ $f->value }}">{{ $f->label() }}</option>
+                        @if ($f !== FeeFrequency::PerSemester || $semestersOn)
+                            <option value="{{ $f->value }}">{{ $f->label() }}</option>
+                        @endif
                     @endforeach
                 </x-ui.select>
             </x-ui.field>
-            @if ($frequency === 'set_months')
+            @if ($frequency === FeeFrequency::SetMonths->value)
                 <div>
                     <p class="text-sm font-medium text-ink-muted">In these months</p>
                     <div class="mt-1 grid grid-cols-4 gap-2">
@@ -238,7 +255,10 @@ new #[Layout('layouts.app')] #[Title('Fee Setup')] class extends Component
                     </div>
                     <x-ui.error :messages="$errors->get('months')" />
                 </div>
-            @elseif ($frequency === 'one_off')
+            @elseif ($frequency === FeeFrequency::PerSemester->value)
+                <p class="text-sm text-ink-faint">On each semester's voucher, issued from the semester's Fees tab, for classes taught in semesters only.</p>
+                <x-ui.checkbox wire:model="perCreditHour" value="1" label="Per credit hour: the class amount is the rate for each credit hour registered" />
+            @elseif ($frequency === FeeFrequency::OneOff->value)
                 <p class="text-sm text-ink-faint">Put on a voucher by ticking it when admitting a student, or as a charge on the family's page.</p>
             @endif
             <x-ui.checkbox wire:model="concessionApplies" value="1" label="A student's concession % comes off this fee" />

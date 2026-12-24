@@ -52,6 +52,26 @@ class SalesOrders
      *
      * @param  list<array{product_id: int, quantity: mixed, unit_price: mixed, discount?: mixed, pack_name?: ?string, pack_size?: ?int, price_tier?: ?string}>  $lines
      */
+    /**
+     * Where the booker was when they booked it (CapturesBookingLocation), with
+     * the time: kept on the order for the owner to see. Only on a new order.
+     *
+     * @param  array{lat: float, lng: float, accuracy: ?int}|null  $location
+     */
+    public static function recordLocation(SalesOrder $order, ?array $location): void
+    {
+        if ($location === null || $order->booked_located_at !== null) {
+            return;
+        }
+
+        $order->forceFill([
+            'booked_lat' => $location['lat'],
+            'booked_lng' => $location['lng'],
+            'booked_accuracy_m' => $location['accuracy'],
+            'booked_located_at' => now(),
+        ])->save();
+    }
+
     public static function save(?SalesOrder $order, int $customerId, array $lines, ?int $bookerId, ?string $deliveryDate, ?string $note, ?int $userId): SalesOrder
     {
         $lines = array_values(array_filter($lines, fn (array $line) => is_numeric($line['quantity'] ?? null) && (float) $line['quantity'] > 0));

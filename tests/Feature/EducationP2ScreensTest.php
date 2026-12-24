@@ -85,7 +85,8 @@ class EducationP2ScreensTest extends TestCase
 
         $this->assertSame([ShopScreen::Students, ShopScreen::StudentAttendance, ShopScreen::FeeVouchers, ShopScreen::FeeSetup, ShopScreen::Exams, ShopScreen::Timetable, ShopScreen::Transport,
             ShopScreen::Batches, ShopScreen::Homework, ShopScreen::Library], ShopScreen::grouped($this->shop)['School']);
-        $this->assertSame([ShopModule::Students, ShopModule::Exams, ShopModule::Timetable, ShopModule::Transport, ShopModule::Batches,
+        // A school runs no academy batches, so the Super Admin isn't offered a switch for them.
+        $this->assertSame([ShopModule::Students, ShopModule::Exams, ShopModule::Timetable, ShopModule::Transport,
             ShopModule::Homework, ShopModule::Library], ShopModule::grouped($this->shop)['School']);
 
         $teacher = $this->teacher(['exams'], [$this->fiveA]);

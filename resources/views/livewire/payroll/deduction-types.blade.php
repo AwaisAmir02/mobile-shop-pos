@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\PayrollTaxSettings;
 use App\Livewire\Concerns\Toasts;
 use App\Models\DeductionType;
 use Illuminate\Support\Facades\Auth;
@@ -27,9 +28,31 @@ new #[Layout('layouts.app')] #[Title('Deduction Types')] class extends Component
     public string $effect = 'reduces';
     public string $defaultAmount = '';
 
+    /** @var array<string, mixed> the shop's payroll tax settings, keyed by PayrollTaxSettings::columns() */
+    public array $tax = [];
+
+    public function mount(): void
+    {
+        $shop = Auth::user()->shop;
+
+        foreach (PayrollTaxSettings::columns() as $column) {
+            $value = $shop->{$column};
+            $this->tax[$column] = is_bool($value) ? $value : (string) ($value ?? '');
+        }
+    }
+
     public function with(): array
     {
-        return ['types' => DeductionType::query()->orderByDesc('is_active')->orderBy('name')->get()];
+        return [
+            'types' => DeductionType::query()->orderByDesc('is_active')->orderBy('name')->get(),
+            'taxYears' => array_keys(config('payroll_tax.income_tax')),
+        ];
+    }
+
+    public function saveTax(): void
+    {
+        PayrollTaxSettings::save(Auth::user()->shop, $this->tax);
+        $this->toastSuccess('Tax settings saved.');
     }
 
     public function edit(int $id): void
@@ -62,7 +85,8 @@ new #[Layout('layouts.app')] #[Title('Deduction Types')] class extends Component
         $type = $this->editingId ? DeductionType::findOrFail($this->editingId) : new DeductionType;
         $type->fill([
             'name' => $this->name,
-            'reduces_cost' => $this->effect === 'reduces',
+            // Tax and EOBI are always held for someone else: they are still part of the salary cost.
+            'reduces_cost' => $type->statutory === null && $this->effect === 'reduces',
             'default_amount' => $this->defaultAmount !== '' ? $this->defaultAmount : null,
         ])->save();
 
@@ -87,8 +111,11 @@ new #[Layout('layouts.app')] #[Title('Deduction Types')] class extends Component
     @endunless
 
     <div class="mb-4 rounded-xl border border-line bg-surface-sunken px-4 py-3 text-sm text-ink-muted">
-        <span class="font-semibold">This isn't tax advice.</span> The app applies no tax, EOBI, SESSI or other legal rules. You decide what to deduct and how much, so please check what applies to your shop with a qualified advisor.
+        <span class="font-semibold">This isn't tax advice.</span> If you turn on tax or EOBI below, the app suggests the amounts from the published
+        slabs and your own rates; you can change every line on a draft payslip. Please check what applies to your shop with a qualified advisor.
     </div>
+
+    @include('livewire.payroll.partials.tax-settings')
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <x-ui.card :title="$editingId ? 'Edit Deduction Type' : 'Add Deduction Type'">

@@ -4,6 +4,7 @@ use App\Enums\Integration;
 use App\Enums\StoreOrderStatus;
 use App\Models\StoreConnection;
 use App\Models\StoreOrder;
+use App\Support\ParcelRefusals;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -40,13 +41,17 @@ new #[Layout('layouts.app')] #[Title('Online Store Orders')] class extends Compo
 
     public function with(): array
     {
+        $orders = StoreOrder::query()
+            ->with(['items', 'connection'])
+            ->where('status', $this->tab)
+            ->orderByDesc($this->tab === 'pending' ? 'placed_at' : 'decided_at')
+            ->paginate(20);
+
         return [
             'tabs' => self::TABS,
-            'orders' => StoreOrder::query()
-                ->with(['items', 'connection'])
-                ->where('status', $this->tab)
-                ->orderByDesc($this->tab === 'pending' ? 'placed_at' : 'decided_at')
-                ->paginate(20),
+            'orders' => $orders,
+            // Numbers that refused parcels or sent orders back before, for this page's orders only.
+            'riskFlags' => ParcelRefusals::forPhones(Auth::user()->shop_id, $orders->pluck('customer_phone')->all()),
             'pendingCount' => StoreOrder::where('status', StoreOrderStatus::Pending->value)->count(),
             'flaggedCount' => StoreOrder::whereNotNull('cancel_flagged_at')->count(),
             'stoppedCount' => StoreConnection::notRemoved()->whereNotNull('delivery_paused_at')->count(),
@@ -123,6 +128,7 @@ new #[Layout('layouts.app')] #[Title('Online Store Orders')] class extends Compo
                     <x-ui.table-cell label="Customer">
                         <span class="font-medium text-ink">{{ $order->customer_name ?? '—' }}</span>
                         <span class="ui-sub">{{ $order->customer_phone }}</span>
+                        <x-shipments.risk-flag :flag="ParcelRefusals::flagFor($riskFlags, $order->customer_phone)" class="mt-1" />
                     </x-ui.table-cell>
                     <x-ui.table-cell label="Payment">{{ $order->isPrepaid() ? 'Prepaid' : 'Cash on delivery' }}</x-ui.table-cell>
                     <x-ui.table-cell label="Goods Total" class="font-semibold text-ink">Rs {{ number_format($order->goodsTotal(), 2) }}</x-ui.table-cell>

@@ -10,6 +10,7 @@ use App\Models\ProductionRun;
 use App\Models\Vendor;
 use App\Models\WorkOrder;
 use App\Support\BatchExpiry;
+use App\Support\Byproducts;
 use App\Support\Quantity;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -229,10 +230,13 @@ class WorkOrders
      * takes everything it still holds; $outsideCharge is the job worker's bill for the work.
      *
      * @param  list<array{reason?: mixed, quantity?: mixed, note?: mixed}>  $rejects
+     * @param  list<array{product_id?: mixed, quantity?: mixed, value?: mixed}>  $byproducts  what else came out, valued per unit (Support\Byproducts)
      */
-    public static function complete(WorkOrder $order, mixed $made, mixed $rejected, array $rejects, string $madeOn, ?string $expiryDate, bool $final, mixed $outsideCharge, ?string $note, ?int $userId): ProductionRun
-    {
-        return DB::transaction(function () use ($order, $made, $rejected, $rejects, $madeOn, $expiryDate, $final, $outsideCharge, $note, $userId) {
+    public static function complete(
+        WorkOrder $order, mixed $made, mixed $rejected, array $rejects, string $madeOn, ?string $expiryDate, bool $final, mixed $outsideCharge, ?string $note, ?int $userId,
+        array $byproducts = [],
+    ): ProductionRun {
+        return DB::transaction(function () use ($order, $made, $rejected, $rejects, $madeOn, $expiryDate, $final, $outsideCharge, $note, $userId, $byproducts) {
             $order = self::lockOpen($order);
             $product = $order->product;
 
@@ -241,6 +245,7 @@ class WorkOrders
             }
 
             [$rejected, $rejectRows] = ProductionRuns::checkMade($product, $made, $rejected, $rejects, $madeOn, $expiryDate);
+            $byproducts = Byproducts::check($order->shop_id, $product->id, $byproducts);
             $charge = 0.0;
 
             if ($order->job_worker_id !== null) {
@@ -268,7 +273,7 @@ class WorkOrders
             // Done by the job worker: their charge is the work; in-house it is the product's conversion cost.
             $conversion = $order->job_worker_id === null ? Quantity::money((float) $product->conversion_cost, $made) : 0.0;
 
-            ProductionRuns::finish($run, $product, $materials, $conversion, $charge, $order->job_worker_id, $rejectRows, $userId);
+            ProductionRuns::finish($run, $product, $materials, $conversion, $charge, $order->job_worker_id, $rejectRows, $userId, $byproducts);
 
             if ($final) {
                 $order->update(['status' => WorkOrderStatus::Completed, 'completed_at' => now()]);

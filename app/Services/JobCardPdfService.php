@@ -18,7 +18,7 @@ class JobCardPdfService
 
     public function render(JobCard $job, bool $estimate = false): string
     {
-        $job->loadMissing(['shop', 'customer', 'technician', 'items', 'lines', 'deposits']);
+        $job->loadMissing(['shop', 'customer', 'technician', 'items', 'lines', 'deposits', 'checks', 'amcContract']);
 
         return Pdf::loadView('pdf.job-card', [
             'job' => $job,

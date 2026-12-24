@@ -36,6 +36,9 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
     public string $userId = '';
     public string $joinedOn = '';
     public string $notes = '';
+    public bool $withholdTax = true;
+    public bool $eobiCovered = false;
+    public bool $socialSecurityCovered = false;
 
     public function with(): array
     {
@@ -51,6 +54,7 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
             'showBranch' => $context->hasMultipleBranches($shopId),
             'logins' => User::where('shop_id', $shopId)->orderBy('name')->get(),
             'showNotice' => $this->showPayrollNotice(),
+            'shop' => Auth::user()->shop,
         ];
     }
 
@@ -76,6 +80,9 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
         $this->userId = (string) ($employee->user_id ?? '');
         $this->joinedOn = $employee->joined_on?->toDateString() ?? '';
         $this->notes = (string) $employee->notes;
+        $this->withholdTax = $employee->withhold_income_tax;
+        $this->eobiCovered = $employee->eobi_covered;
+        $this->socialSecurityCovered = $employee->social_security_covered;
         $this->dispatch('open-modal', name: 'employee-form');
     }
 
@@ -87,7 +94,8 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
 
     protected function resetForm(): void
     {
-        $this->reset(['editingId', 'name', 'phone', 'email', 'designation', 'salaryType', 'rate', 'branchId', 'userId', 'joinedOn', 'notes']);
+        $this->reset(['editingId', 'name', 'phone', 'email', 'designation', 'salaryType', 'rate', 'branchId', 'userId', 'joinedOn', 'notes',
+            'withholdTax', 'eobiCovered', 'socialSecurityCovered']);
         $this->formNonce++;
         $this->resetErrorBag();
     }
@@ -121,6 +129,9 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
             'user_id' => $this->userId !== '' ? (int) $this->userId : null,
             'joined_on' => $this->joinedOn !== '' ? $this->joinedOn : null,
             'notes' => $this->notes !== '' ? $this->notes : null,
+            'withhold_income_tax' => $this->withholdTax,
+            'eobi_covered' => $this->eobiCovered,
+            'social_security_covered' => $this->socialSecurityCovered,
         ]);
 
         // Branch-restricted staff can only keep people in their own branch.
@@ -276,6 +287,20 @@ new #[Layout('layouts.app')] #[Title('Employees')] class extends Component
                 <x-ui.field label="Notes" name="notes" for="employeeNotes">
                     <x-ui.input wire:model="notes" id="employeeNotes" />
                 </x-ui.field>
+
+                @if ($shop?->payroll_tax_enabled || $shop?->eobi_enabled || $shop?->social_security_enabled)
+                    <div class="space-y-2">
+                        @if ($shop->payroll_tax_enabled)
+                            <x-ui.checkbox wire:model="withholdTax" label="Withhold income tax from their salary" />
+                        @endif
+                        @if ($shop->eobi_enabled)
+                            <x-ui.checkbox wire:model="eobiCovered" label="Registered with EOBI" />
+                        @endif
+                        @if ($shop->social_security_enabled)
+                            <x-ui.checkbox wire:model="socialSecurityCovered" label="Covered by social security (PESSI, SESSI...)" />
+                        @endif
+                    </div>
+                @endif
             </div>
 
             <div class="mt-6 flex justify-end gap-3">

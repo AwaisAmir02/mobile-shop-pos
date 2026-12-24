@@ -23,5 +23,14 @@ return [
                 ['label' => 'Sign', 'text' => 'Signs the discharge summary, ready to print.'],
             ],
         ],
+        [
+            'id' => 'chart',
+            'heading' => 'On the ward',
+            'tool' => 'inpatient_charts',
+            'needs' => 'health-clinical',
+            'items' => [
+                ['label' => 'Chart', 'text' => 'The medicine orders and doses given, the vitals and the notes for this stay.'],
+            ],
+        ],
     ],
 ];

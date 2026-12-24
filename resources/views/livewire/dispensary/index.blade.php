@@ -4,6 +4,7 @@ use App\Actions\Dispensing;
 use App\Actions\HealthSetup;
 use App\Enums\AdmissionStatus;
 use App\Enums\ClinicalStatus;
+use App\Enums\HealthTool;
 use App\Enums\TypeModule;
 use App\Livewire\Concerns\PicksPaymentMethod;
 use App\Livewire\Concerns\Toasts;
@@ -23,7 +24,9 @@ use Livewire\Volt\Component;
  * The dispensary: signed prescriptions waiting to be given out, with the
  * medicines that are in stock. Giving one out is a sale from the shop's
  * stock (earliest expiry first) on the payer's account; for an inpatient
- * it goes on the admission's bill. Medicines are kept on Stock as usual.
+ * it goes on the admission's bill. Ward orders are inpatients' running
+ * medicine orders, sent to the ward on the admission's bill (WardSupply).
+ * Medicines are kept on Stock as usual.
  */
 new #[Layout('layouts.app')] #[Title('Dispensary')] class extends Component
 {
@@ -100,7 +103,7 @@ new #[Layout('layouts.app')] #[Title('Dispensary')] class extends Component
     {
         $shop = Auth::user()->shop;
         $visible = PatientScope::apply(Patient::query(), Auth::user())->select('patients.id');
-        $list = PatientPrescription::query()->with('items.product', 'patient:id,name,mr_no', 'employee:id,name')
+        $list = $this->show === 'ward' ? collect() : PatientPrescription::query()->with('items.product', 'patient:id,name,mr_no', 'employee:id,name')
             ->where('status', ClinicalStatus::Signed->value)->whereIn('patient_id', $visible)
             ->whereHas('items', fn ($q) => $q->whereNotNull('product_id'))
             ->when($this->show === 'waiting', fn ($q) => $q->whereNull('dispense_sale_id'))
@@ -110,6 +113,7 @@ new #[Layout('layouts.app')] #[Title('Dispensary')] class extends Component
 
         return [
             'stockOn' => $shop->showsModule(TypeModule::Stock),
+            'wardOn' => $shop->usesTool(HealthTool::InpatientCharts),
             'prescriptions' => $list,
             'current' => $current,
             'admitted' => $current ? Admission::query()->where('patient_id', $current->patient_id)->where('status', AdmissionStatus::Admitted->value)->value('admission_no') : null,
@@ -133,9 +137,14 @@ new #[Layout('layouts.app')] #[Title('Dispensary')] class extends Component
         </x-ui.alert>
     @endunless
 
-    <x-ui.segmented wire:model.live="show" name="show" label="Show" :options="['waiting' => 'Waiting', 'given' => 'Given out']" class="mb-4 w-64" />
+    <x-ui.segmented wire:model.live="show" name="show" label="Show"
+        :options="array_filter(['waiting' => 'Waiting', 'given' => 'Given out', 'ward' => $wardOn ? 'Ward orders' : null])" @class(['mb-4', 'w-96 max-w-full' => $wardOn, 'w-64' => ! $wardOn]) />
 
-    @if ($prescriptions->isEmpty())
+    @if ($show === 'ward' && $wardOn)
+        @if ($stockOn)
+            <livewire:dispensary.ward-orders />
+        @endif
+    @elseif ($prescriptions->isEmpty())
         <x-ui.empty-state title="{{ $show === 'waiting' ? 'Nothing waiting' : 'Nothing given out yet' }}" description="Signed prescriptions with medicines from your stock show up here." />
     @else
         <div class="space-y-3" data-dispensary>

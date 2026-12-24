@@ -2,6 +2,7 @@
 
 use App\Actions\Quotations;
 use App\Enums\CompanyTool;
+use App\Enums\Currency;
 use App\Enums\QuotationKind;
 use App\Enums\QuotationStatus;
 use App\Enums\WholesaleTool;
@@ -39,6 +40,8 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
     public string $discount = '';
     public string $note = '';
     public string $terms = '';
+    /** Blank for rupees, else a Currency code. */
+    public string $currency = '';
     /** @var list<array{product_id: string, description: string, quantity: string, unit_price: string, discount: string}> */
     public array $lines = [];
 
@@ -47,6 +50,8 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
     public string $amountPaid = '';
     public string $paidInto = 'cash';
     public string $projectName = '';
+    /** Rupees for one unit of a foreign quotation's currency, given when it is accepted. */
+    public string $exchangeRate = '';
 
     /** The enquiry this new quotation is made from ("Make quotation" on Enquiries); saving it wins the enquiry. */
     public ?int $enquiryId = null;
@@ -70,7 +75,7 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
         $this->enquiryId = null;
 
         if ($id === null) {
-            $this->reset('customerId', 'validUntil', 'discount', 'note', 'terms');
+            $this->reset('customerId', 'validUntil', 'discount', 'note', 'terms', 'currency');
             $this->kind = QuotationKind::Quotation->value;
             $this->quoteDate = BatchExpiry::today();
             $this->lines = [$this->blankLine()];
@@ -83,6 +88,7 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
             $this->discount = (float) $quotation->discount > 0 ? (string) (0 + $quotation->discount) : '';
             $this->note = (string) $quotation->note;
             $this->terms = (string) $quotation->terms;
+            $this->currency = (string) $quotation->currency?->value;
             $this->lines = $quotation->lines->map(fn ($line) => [
                 'product_id' => (string) $line->product_id,
                 'description' => $line->isProduct() ? '' : $line->description,
@@ -106,10 +112,10 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
         $this->lines = array_values($this->lines);
     }
 
-    /** Picking a product fills its selling price, once. */
+    /** Picking a product fills its selling price, once, on a quotation in rupees. */
     public function updatedLines(mixed $value, string $key): void
     {
-        if (preg_match('/^(\d+)\.product_id$/', $key, $m) === 1 && filled($value) && ($this->lines[$m[1]]['unit_price'] ?? '') === '') {
+        if ($this->currency === '' && preg_match('/^(\d+)\.product_id$/', $key, $m) === 1 && filled($value) && ($this->lines[$m[1]]['unit_price'] ?? '') === '') {
             $this->lines[$m[1]]['unit_price'] = (string) (0 + (Product::find((int) $value)?->price ?? 0));
         }
     }
@@ -129,6 +135,7 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
                 $this->note,
                 $this->terms,
                 Auth::id(),
+                $this->currency,
             );
             $enquiry = $this->editingId === null && $this->enquiryId ? \App\Actions\Enquiries::openFor(Auth::user()->shop, $this->enquiryId) : null;
             $quotation = $enquiry ? \App\Actions\Enquiries::convert($enquiry, \App\Enums\EnquiryOutcome::Quotation, $make) : $make();
@@ -151,6 +158,7 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
         $this->amountPaid = '';
         $this->paidInto = 'cash';
         $this->projectName = '';
+        $this->exchangeRate = '';
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'quotation-convert');
     }
@@ -158,12 +166,15 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
     public function convert(): void
     {
         $quotation = Quotation::findOrFail((int) $this->convertingId);
+        $this->resetErrorBag();
 
         try {
+            $account = is_numeric($this->paidInto) ? (int) $this->paidInto : null;
             $message = match ($this->convertTo) {
                 'sales_order' => 'Booked as order #'.Quotations::toSalesOrder($quotation, Auth::id())->id.'.',
-                'project' => 'Started as project '.Quotations::toProject($quotation, $this->projectName, Auth::id())->reference().'.',
-                default => 'Billed as '.Quotations::toSale($quotation, (float) ($this->amountPaid ?: 0), is_numeric($this->paidInto) ? 'account' : 'cash', is_numeric($this->paidInto) ? (int) $this->paidInto : null, Auth::id())->invoiceNumber().'.',
+                'project' => 'Started as project '.Quotations::toProject($quotation, $this->projectName, Auth::id(), $this->exchangeRate)->reference().'.',
+                default => 'Billed as '.Quotations::toSale($quotation, (float) ($this->amountPaid ?: 0), $account !== null ? 'account' : 'cash', $account, Auth::id(),
+                    $this->exchangeRate)->invoiceNumber().'.',
             };
         } catch (ValidationException $e) {
             $this->setErrorBag($e->errors());
@@ -209,7 +220,10 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
 
         return [
             'quotations' => Quotation::query()->with(['customer', 'sale', 'project'])
-                ->when($this->show === 'open', fn ($q) => $q->where('status', QuotationStatus::Open->value)->orderByDesc('quote_date'), fn ($q) => $q->where('status', '!=', QuotationStatus::Open->value)->latest('decided_at')->limit(100))
+                ->when(
+                    $this->show === 'open',
+                    fn ($q) => $q->where('status', QuotationStatus::Open->value)->orderByDesc('quote_date'),
+                    fn ($q) => $q->where('status', '!=', QuotationStatus::Open->value)->latest('decided_at')->limit(100))
                 ->orderByDesc('number')
                 ->get(),
             'customers' => Customer::query()->orderBy('name')->limit(500)->get(['id', 'name', 'business_name', 'phone']),
@@ -238,11 +252,13 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
         <x-ui.table :headers="['Quotation', 'Customer', 'Date', 'Valid until', 'Amount', '']" data-quotations>
             @foreach ($quotations as $quotation)
                 <tr wire:key="quotation-{{ $quotation->id }}">
-                    <td class="px-4 py-2.5 text-sm font-semibold text-ink">{{ $quotation->reference() }}<span class="block text-xs font-normal text-ink-faint">{{ $quotation->kind->label() }} · {{ $quotation->statusLabel() }}</span></td>
+                    <td class="px-4 py-2.5 text-sm font-semibold text-ink">{{ $quotation->reference() }}
+                        <span class="block text-xs font-normal text-ink-faint">{{ $quotation->kind->label() }} · {{ $quotation->statusLabel() }}</span>
+                    </td>
                     <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $quotation->customer?->business_name ?: $quotation->customer?->name }}</td>
                     <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $quotation->quote_date->format('d M Y') }}</td>
                     <td class="px-4 py-2.5 text-sm {{ $quotation->isExpired() ? 'text-danger' : 'text-ink-muted' }}">{{ $quotation->valid_until?->format('d M Y') ?? '—' }}</td>
-                    <td class="px-4 py-2.5 text-sm text-ink">Rs {{ number_format($quotation->netTotal(), 2) }}</td>
+                    <td class="px-4 py-2.5 text-sm text-ink">{{ $quotation->money($quotation->netTotal()) }}</td>
                     <td class="px-4 py-2.5 text-right text-sm">
                         <a href="{{ route('quotations.pdf', $quotation) }}" class="text-xs font-semibold text-link">PDF</a>
                         @if ($quotation->isOpen())
@@ -287,74 +303,70 @@ new #[Layout('layouts.app')] #[Title('Quotations')] class extends Component
                 </x-ui.field>
                 <x-ui.field label="Date" name="quoteDate" for="quoteDate"><x-ui.input wire:model="quoteDate" id="quoteDate" type="date" /></x-ui.field>
                 <x-ui.field label="Valid until" name="validUntil" for="quoteValidUntil" help="Optional"><x-ui.input wire:model="validUntil" id="quoteValidUntil" type="date" /></x-ui.field>
+                <x-ui.field label="Priced in" name="currency" for="quoteCurrency" help="A foreign customer: no sales tax on it">
+                    <select wire:model.live="currency" id="quoteCurrency" data-quote-currency
+                        class="block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link">
+                        <option value="">Pakistani rupee (PKR)</option>
+                        @foreach (Currency::options() as $code => $label)
+                            <option value="{{ $code }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </x-ui.field>
             </div>
 
             <div class="space-y-2">
                 <x-ui.error :messages="$errors->get('lines')" />
                 @foreach ($lines as $i => $line)
                     <div class="grid grid-cols-12 gap-2" wire:key="qline-{{ $i }}" data-quotation-line>
-                        <select wire:model.live="lines.{{ $i }}.product_id" class="col-span-4 block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link" aria-label="Product">
+                        <select wire:model.live="lines.{{ $i }}.product_id" aria-label="Product"
+                            class="col-span-12 sm:col-span-3 block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link">
                             <option value="">No product: describe it →</option>
                             @foreach ($products as $product)
                                 <option value="{{ $product->id }}">{{ $product->name }}</option>
                             @endforeach
                         </select>
-                        <x-ui.input wire:model="lines.{{ $i }}.description" class="col-span-3" :placeholder="$line['product_id'] !== '' ? 'Optional wording' : 'What you are quoting'" aria-label="Description" />
-                        <x-ui.input wire:model="lines.{{ $i }}.quantity" class="col-span-1" type="number" min="0" step="0.001" aria-label="Quantity" />
-                        <x-ui.input wire:model="lines.{{ $i }}.unit_price" class="col-span-2" type="number" min="0" step="0.01" placeholder="Rate" aria-label="Rate" />
-                        <x-ui.input wire:model="lines.{{ $i }}.discount" class="col-span-1" type="number" min="0" step="0.01" placeholder="Disc." aria-label="Discount" />
-                        <x-ui.button size="sm" variant="ghost" class="col-span-1" wire:click="removeLine({{ $i }})" aria-label="Remove line">✕</x-ui.button>
-                        <x-ui.error class="col-span-12" :messages="array_merge($errors->get('lines.'.$i.'.product_id'), $errors->get('lines.'.$i.'.quantity'), $errors->get('lines.'.$i.'.unit_price'), $errors->get('lines.'.$i.'.discount'))" />
+                        <x-ui.input wire:model="lines.{{ $i }}.description" class="col-span-12 sm:col-span-3"
+                            :placeholder="$line['product_id'] !== '' ? 'Optional wording' : 'What you are quoting'" aria-label="Description" />
+                        <x-ui.input wire:model="lines.{{ $i }}.quantity" class="col-span-3 sm:col-span-1" type="number" min="0" step="0.001"
+                            placeholder="Qty" aria-label="Quantity" />
+                        <x-ui.input wire:model="lines.{{ $i }}.unit_price" class="col-span-4 sm:col-span-2" type="number" min="0" step="0.01"
+                            :placeholder="'Rate'.($currency !== '' ? ' ('.$currency.')' : '')" aria-label="Rate" />
+                        <x-ui.input wire:model="lines.{{ $i }}.discount" class="col-span-3 sm:col-span-2" type="number" min="0" step="0.01"
+                            placeholder="Disc." aria-label="Discount" />
+                        <x-ui.button size="sm" variant="ghost" class="col-span-2 sm:col-span-1" wire:click="removeLine({{ $i }})" aria-label="Remove line">✕</x-ui.button>
+                        <x-ui.error class="col-span-12" :messages="array_merge(
+                            $errors->get('lines.'.$i.'.product_id'), $errors->get('lines.'.$i.'.quantity'),
+                            $errors->get('lines.'.$i.'.unit_price'), $errors->get('lines.'.$i.'.discount'))" />
                     </div>
                 @endforeach
                 <x-ui.button size="sm" variant="ghost" wire:click="addLine">Add a line</x-ui.button>
             </div>
 
             <div class="grid gap-3 sm:grid-cols-3">
-                <x-ui.field label="Discount on the whole (Rs)" name="discount" for="quoteDiscount" help="Optional"><x-ui.input wire:model="discount" id="quoteDiscount" type="number" min="0" step="0.01" /></x-ui.field>
+                <x-ui.field :label="'Discount on the whole ('.($currency !== '' ? $currency : 'Rs').')'" name="discount" for="quoteDiscount" help="Optional">
+                    <x-ui.input wire:model="discount" id="quoteDiscount" type="number" min="0" step="0.01" />
+                </x-ui.field>
             </div>
-            <x-ui.field label="Note" name="note" for="quoteNote" help="Optional, printed on it"><textarea wire:model="note" id="quoteNote" rows="2" class="block w-full rounded-lg border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-link focus:ring-link"></textarea></x-ui.field>
-            <x-ui.field label="Terms" name="terms" for="quoteTerms" help="Optional: payment, delivery, warranty"><textarea wire:model="terms" id="quoteTerms" rows="2" class="block w-full rounded-lg border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-link focus:ring-link"></textarea></x-ui.field>
-            <p class="text-xs text-ink-faint">Sales tax isn't part of the quoted prices: the printed quotation shows it at your current rates, and the bill charges it at the rates on the day.</p>
-            <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'quotation-form' })">Cancel</x-ui.button><x-ui.button type="submit">Save</x-ui.button></div>
+            <x-ui.field label="Note" name="note" for="quoteNote" help="Optional, printed on it">
+                <textarea wire:model="note" id="quoteNote" rows="2"
+                    class="block w-full rounded-lg border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-link focus:ring-link"></textarea>
+            </x-ui.field>
+            <x-ui.field label="Terms" name="terms" for="quoteTerms" help="Optional: payment, delivery, warranty">
+                <textarea wire:model="terms" id="quoteTerms" rows="2"
+                    class="block w-full rounded-lg border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-link focus:ring-link"></textarea>
+            </x-ui.field>
+            @if ($currency !== '')
+                <p class="text-xs text-ink-faint" data-foreign-quote-note>Prices are in {{ $currency }}, with no sales tax. When it is accepted you give the exchange rate:
+                    a sale is booked in rupees at that rate and paid in {{ $currency }} from the bill, and a project is billed in {{ $currency }}.</p>
+            @else
+                <p class="text-xs text-ink-faint">Sales tax isn't part of the quoted prices: the printed quotation shows it at your current rates, and the bill charges it at the rates on the day.</p>
+            @endif
+            <div class="flex justify-end gap-3">
+                <x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'quotation-form' })">Cancel</x-ui.button>
+                <x-ui.button type="submit">Save</x-ui.button>
+            </div>
         </form>
     </x-ui.modal>
 
-    <x-ui.modal name="quotation-convert" max-width="md">
-        <form wire:submit="convert" class="space-y-4 p-6" data-quotation-convert>
-            <h2 class="text-lg font-bold text-ink">Accept {{ $converting?->reference() }}</h2>
-            <x-ui.field label="Turn it into" name="convertTo" for="convertTo">
-                <select wire:model.live="convertTo" id="convertTo" class="block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link">
-                    <option value="sale">A sale: bill it now</option>
-                    @if ($booksOrders)
-                        <option value="sales_order">A sales order: deliver later</option>
-                    @endif
-                    @if ($runsProjects)
-                        <option value="project">A project: bill it milestone by milestone</option>
-                    @endif
-                </select>
-            </x-ui.field>
-            @if ($convertTo === 'sale')
-                <p class="text-sm text-ink-muted">Products leave stock at the quoted prices, and your sales tax is added on the bill.</p>
-                <div class="grid grid-cols-2 gap-3">
-                    <x-ui.field label="Paid now (Rs)" name="amountPaid" for="convertPaid" help="Leave empty to bill it on their account"><x-ui.input wire:model="amountPaid" id="convertPaid" type="number" min="0" step="0.01" /></x-ui.field>
-                    <x-ui.field label="Paid by" name="paidInto" for="convertPaidInto">
-                        <select wire:model="paidInto" id="convertPaidInto" class="block w-full rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link">
-                            <option value="cash">Cash</option>
-                            @foreach ($accounts as $account)
-                                <option value="{{ $account->id }}">{{ $account->name }}</option>
-                            @endforeach
-                        </select>
-                    </x-ui.field>
-                </div>
-            @elseif ($convertTo === 'project')
-                <p class="text-sm text-ink-muted">Each line becomes a milestone, billed when you reach it.</p>
-                <x-ui.field label="Project name" name="projectName" for="convertProjectName" help="Optional"><x-ui.input wire:model="projectName" id="convertProjectName" /></x-ui.field>
-            @else
-                <p class="text-sm text-ink-muted">The products are held for the customer until the order is delivered.</p>
-            @endif
-            <x-ui.error :messages="array_merge($errors->get('convert'), $errors->get('amountPaid'))" />
-            <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'quotation-convert' })">Cancel</x-ui.button><x-ui.button type="submit">Accept</x-ui.button></div>
-        </form>
-    </x-ui.modal>
+    @include('livewire.quotations.partials.convert-modal')
 </div>

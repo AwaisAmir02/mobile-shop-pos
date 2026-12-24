@@ -2,6 +2,7 @@
 
 use App\Actions\CreateProduct;
 use App\Enums\LimitKey;
+use App\Enums\PtaStatus;
 use App\Enums\QuantityUnit;
 use App\Exceptions\UsageLimitReached;
 use App\Livewire\Concerns\Toasts;
@@ -39,6 +40,8 @@ new class extends Component
     public string $brand = '';
     public string $model = '';
     public string $imei = '';
+    // Phones: PtaStatus value, blank for not recorded.
+    public string $pta = '';
 
     public string $category = '';
 
@@ -186,7 +189,7 @@ new class extends Component
             'stock_quantity' => $this->stock_quantity,
             'unit' => $this->formUnit(),
             'shelf_life_days' => Auth::user()->shop?->expiry_tracking_enabled && $this->shelf_life_days !== '' ? (int) $this->shelf_life_days : null,
-            'details' => CreateProduct::detailsForType($this->type, $this->category, $this->brand, $this->model, $this->imei),
+            'details' => CreateProduct::detailsForType($this->type, $this->category, $this->brand, $this->model, $this->imei, PtaStatus::fromInput($this->pta)),
         ];
 
         if (Auth::user()->canUseBarcodes()) {
@@ -218,7 +221,7 @@ new class extends Component
             mainCategorySlug: $product->type,
             subCategoryName: $product->details['category'] ?? '',
         );
-        $this->reset(['name', 'image', 'price', 'cost_price', 'brand', 'model', 'imei', 'category', 'barcode', 'unit', 'shelf_life_days']);
+        $this->reset(['name', 'image', 'price', 'cost_price', 'brand', 'model', 'imei', 'pta', 'category', 'barcode', 'unit', 'shelf_life_days']);
         $this->stock_quantity = '0';
     }
 
@@ -233,7 +236,7 @@ new class extends Component
     public function close(): void
     {
         $this->dispatch('close-modal', name: 'quick-create-product');
-        $this->reset(['name', 'image', 'price', 'cost_price', 'brand', 'model', 'imei', 'category', 'barcode', 'unit', 'shelf_life_days']);
+        $this->reset(['name', 'image', 'price', 'cost_price', 'brand', 'model', 'imei', 'pta', 'category', 'barcode', 'unit', 'shelf_life_days']);
         $this->stock_quantity = '0';
         $this->syncDefaultType();
         $this->resetErrorBag();
@@ -287,6 +290,16 @@ new class extends Component
                     @if ($type === 'mobile')
                         <x-ui.field label="IMEI" name="imei" for="quickProductImei" help="Optional. 15 digits: dial *#06# or check the box">
                             <x-ui.input wire:model="imei" id="quickProductImei" inputmode="numeric" maxlength="20" />
+                        </x-ui.field>
+                        <x-ui.field label="PTA status" name="pta" for="quickProductPta" help="Optional. Shown on the bill when sold">
+                            <div wire:key="pta-{{ $pta }}">
+                                <x-ui.select wire:model="pta" id="quickProductPta" data-quick-product-pta>
+                                    <option value="">Not recorded</option>
+                                    @foreach (PtaStatus::cases() as $status)
+                                        <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                                    @endforeach
+                                </x-ui.select>
+                            </div>
                         </x-ui.field>
                     @endif
 

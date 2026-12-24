@@ -35,8 +35,11 @@ class FoodGroupTest extends TestCase
     public function test_each_sub_type_gets_its_own_tools(): void
     {
         $this->assertSame([FoodTool::Orders, FoodTool::Menu, FoodTool::Kitchen, FoodTool::Riders, FoodTool::Tables, FoodTool::Reservations, FoodTool::QrOrdering, FoodTool::Platforms], BusinessCategory::Restaurant->foodTools());
-        $this->assertSame([FoodTool::Orders, FoodTool::Menu, FoodTool::Kitchen, FoodTool::Riders, FoodTool::Platforms], BusinessCategory::HomeKitchen->foodTools());
-        $this->assertSame([FoodTool::Orders, FoodTool::Menu, FoodTool::Riders, FoodTool::Production, FoodTool::CakeOrders, FoodTool::Platforms], BusinessCategory::Bakery->foodTools());
+        $this->assertSame([FoodTool::Orders, FoodTool::Menu, FoodTool::Kitchen, FoodTool::Riders, FoodTool::Platforms, FoodTool::MealPlans], BusinessCategory::HomeKitchen->foodTools());
+        $this->assertSame(
+            [FoodTool::Orders, FoodTool::Menu, FoodTool::Riders, FoodTool::Production, FoodTool::CakeOrders, FoodTool::Platforms, FoodTool::MealPlans],
+            BusinessCategory::Bakery->foodTools(),
+        );
         $this->assertSame([FoodTool::Orders, FoodTool::Menu, FoodTool::Catering], BusinessCategory::Catering->foodTools());
 
         foreach (BusinessCategory::cases() as $category) {

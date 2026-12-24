@@ -8,6 +8,7 @@ use App\Actions\CreateServiceCategory;
 use App\Actions\CreateServiceItem;
 use App\Enums\ShopScreen;
 use App\Enums\TypeModule;
+use App\Fiscal\TaxRules;
 use App\Livewire\Concerns\Toasts;
 use App\Livewire\Concerns\UploadsImages;
 use App\Models\AccessoryCategoryOption;
@@ -51,7 +52,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
      */
     protected const TAB_GROUPS = [
         'Your shop' => ['branding', 'shop-accounts', 'returns', 'shifts-loyalty', 'sales-tax', 'branch-stock'],
-        'Catalogue' => ['accessory-categories', 'brands', 'networks'],
+        'Catalogue' => ['accessory-categories', 'brands', 'networks', 'scale'],
         'Pricing & services' => ['percentage', 'bills', 'services', 'deduction-types'],
         'Team & access' => ['roles', 'modules'],
         'Connections' => ['integrations'],
@@ -206,7 +207,13 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             $tabs[] = 'services';
         }
 
-        if ((Auth::user()->shop?->usesWhatsApp() || Auth::user()->shop?->social_enabled || Auth::user()->shop?->ads_enabled || Auth::user()->shop?->online_store_enabled || Auth::user()->shop?->connectsCouriers() || Auth::user()->shop?->usesTool(\App\Enums\OnlineTool::Marketplace)) && Auth::user()->hasAccessTo('settings-integrations')) {
+        $shop = Auth::user()->shop;
+        $connects = $shop?->usesWhatsApp() || $shop?->social_enabled || $shop?->ads_enabled || $shop?->online_store_enabled
+            || $shop?->connectsCouriers() || $shop?->usesTool(\App\Enums\OnlineTool::Marketplace);
+        // The owner of a shop that charges sales tax connects its tax authority there.
+        $reportsTax = TaxRules::offeredTo(Auth::user());
+
+        if (($connects || $reportsTax) && Auth::user()->hasAccessTo('settings-integrations')) {
             $tabs[] = 'integrations';
         }
 
@@ -242,6 +249,11 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             // Retail: cashier shifts and loyalty points, while its plan has either.
             if ($shop !== null && ($shop->usesTool(RetailTool::CashShifts) || $shop->usesTool(RetailTool::Loyalty))) {
                 $tabs[] = 'shifts-loyalty';
+            }
+
+            // A shop that scans barcodes and sells by weight can read its scale's labels.
+            if ($shop?->canReadScaleLabels()) {
+                $tabs[] = 'scale';
             }
 
             // Round B: only a shop with branches has anything to switch (or one already switched on, to switch off).
@@ -1188,6 +1200,7 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
             'branch-stock' => 'Stock per Branch',
             'sales-tax' => 'Sales tax',
             'shifts-loyalty' => 'Shifts & loyalty',
+            'scale' => 'Weighing scale',
         ];
     @endphp
 
@@ -1774,6 +1787,8 @@ new #[Layout('layouts.app')] #[Title('Settings')] class extends Component
         <livewire:settings.sales-tax />
     @elseif ($tab === 'shifts-loyalty')
         <livewire:settings.shifts-loyalty />
+    @elseif ($tab === 'scale')
+        <livewire:settings.scale-barcodes />
     @elseif ($tab === 'returns')
         <div class="max-w-2xl space-y-6">
             <x-ui.card title="Returns" description="How this shop takes goods back on Sale Receipt > Return Items.">

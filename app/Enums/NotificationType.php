@@ -31,6 +31,8 @@ enum NotificationType: string
     /** Health group, automatic: a patient's appointment coming up, or a report ready on their link. Never what it is about. */
     case PatientReminder = 'patient_reminder';
     case RecordReady = 'record_ready';
+    /** An online or social order the shop asks the buyer to confirm before it ships (App\Actions\OrderConfirmations). */
+    case OrderConfirmation = 'order_confirm';
 
     /** The WhatsApp feature a shop needs on to send this. Order updates are part of ordering. */
     public function feature(): FeatureKey
@@ -42,7 +44,7 @@ enum NotificationType: string
     {
         return in_array($this, [self::ParcelUpdate, self::PaymentReminder, self::RestockAlert, self::ReviewRequest, self::Broadcast, self::AppointmentReminder,
             self::RenewalReminder, self::ServiceDue, self::WaitlistOpening, self::AbsenceAlert, self::FeeVoucher, self::ExamResult, self::HomeworkDiary,
-            self::PatientReminder, self::RecordReady], true);
+            self::PatientReminder, self::RecordReady, self::OrderConfirmation], true);
     }
 
     public function label(): string
@@ -65,6 +67,7 @@ enum NotificationType: string
             self::ParcelUpdate => 'Parcel update',
             self::PatientReminder => 'Patient reminder',
             self::RecordReady => 'Record ready',
+            self::OrderConfirmation => 'Order confirmation',
         };
     }
 }

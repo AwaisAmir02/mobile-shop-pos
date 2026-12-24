@@ -23,6 +23,14 @@ return [
             ],
         ],
         [
+            'id' => 'charges',
+            'heading' => 'Charges',
+            'items' => [
+                ['label' => 'ER consultation fee', 'text' => 'Billed for each ER visit instead of the doctor\'s fee. Blank uses the doctor\'s fee.', 'tool' => 'emergency'],
+                ['label' => 'Blood bank processing', 'text' => 'Charged per unit issued. Blank isn\'t billed.', 'tool' => 'blood_bank'],
+            ],
+        ],
+        [
             'id' => 'privacy',
             'heading' => 'Privacy & alerts',
             'owner' => true,

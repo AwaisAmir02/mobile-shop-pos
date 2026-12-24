@@ -24,6 +24,8 @@ return [
                 ['label' => 'Paid', 'text' => 'What has been paid so far. The badge says Paid, Partial or Unpaid.'],
                 ['label' => 'Paid by', 'text' => 'Each payment on this sale and how it came in, when that was recorded.'],
                 ['label' => 'Download PDF', 'text' => 'The same PDF invoice, at any time.'],
+                ['label' => 'Reported, Waiting to send, Not accepted', 'text' => 'For a shop connected to FBR, PRA, SRB or KPRA: where this bill\'s report stands, with the authority\'s number once accepted. '
+                    .'Waiting bills are sent again by themselves. For one not accepted, fix what it says (often a product\'s HS code), then press Send again.', 'owner' => true],
             ],
         ],
         [

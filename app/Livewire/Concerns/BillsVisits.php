@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Concerns;
 
-use App\Actions\Doctors;
 use App\Actions\Visits;
 use App\Enums\LabOrderStatus;
 use App\Models\Appointment;
@@ -18,7 +17,8 @@ use Illuminate\Validation\ValidationException;
  * fee, procedures picked from the service menu, and the visit's tests not
  * billed yet, on the payer's account (Visits::bill). A token billed without
  * the doctor having opened a record gets an empty visit, so every billed
- * consultation has one. Needs PicksPaymentMethod and Toasts.
+ * consultation has one. The ER bills its arrivals' visits the same way
+ * (openVisitBill). Needs PicksPaymentMethod and Toasts.
  */
 trait BillsVisits
 {
@@ -38,6 +38,11 @@ trait BillsVisits
         $visit = Visit::query()->where('appointment_id', $appointment->id)->first()
             ?? Visits::start(Patient::findOrFail($appointment->patient_id), $appointment->employee_id, $appointment, Auth::user());
 
+        $this->openVisitBill($visit);
+    }
+
+    protected function openVisitBill(Visit $visit): void
+    {
         $this->billingVisitId = $visit->id;
         $this->procedureIds = [];
         $this->billDiscount = '';
@@ -79,8 +84,7 @@ trait BillsVisits
             return 0.0;
         }
 
-        $fee = $visit->appointment_id ? (float) (Appointment::with('services')->find($visit->appointment_id)?->services->first()?->price ?? 0) : 0.0;
-        $fee = $fee > 0 ? $fee : (float) (Doctors::forEmployee($visit->shop_id, $visit->employee_id)?->consultation_fee ?? 0);
+        $fee = Visits::fee($visit);
         $procedures = (float) ServiceItem::query()->whereIn('id', array_map('intval', $this->procedureIds))->sum('price');
         $labs = (float) LabOrder::query()->where('visit_id', $visit->id)->whereNull('sale_id')->where('status', '!=', LabOrderStatus::Cancelled->value)->sum('price');
 
@@ -92,6 +96,7 @@ trait BillsVisits
     {
         return [
             'billTotal' => $this->billingVisitId ? $this->billTotal() : 0.0,
+            'billOnAdmission' => $this->billingVisitId ? Visits::admissionFor(Visit::findOrFail($this->billingVisitId))?->admission_no : null,
             'procedures' => ServiceItem::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'price']),
             'billLabs' => $this->billingVisitId
                 ? LabOrder::query()->where('visit_id', $this->billingVisitId)->whereNull('sale_id')->where('status', '!=', LabOrderStatus::Cancelled->value)->get(['id', 'test_name', 'price'])

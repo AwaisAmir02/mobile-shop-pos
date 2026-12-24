@@ -15,6 +15,7 @@ use App\Models\Sale;
 use App\Models\SalesOrder;
 use App\Models\Shop;
 use App\Support\BatchExpiry;
+use App\Support\ForeignMoney;
 use App\Support\Quantity;
 use App\Support\SalesTax;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,13 @@ use Illuminate\Validation\ValidationException;
  * - a sales order (toSalesOrder), for a shop that books orders: products only;
  * - a project (toProject, an agency): one milestone per line.
  * Cancelling the sale it became opens it again (billCancelled).
+ *
+ * A quotation priced in a foreign currency keeps it: as a project it is
+ * billed in that currency, and as a sale it is booked in rupees at the rate
+ * given when it is accepted, with its foreign total kept beside it to be
+ * paid in that currency (ForeignPayments). Like every foreign bill it carries
+ * no sales tax. A sales order is in rupees only, so a foreign quotation
+ * can't become one.
  */
 class Quotations
 {
@@ -41,8 +49,11 @@ class Quotations
      *
      * @param  list<array{product_id?: mixed, description?: mixed, quantity?: mixed, unit_price?: mixed, discount?: mixed}>  $lines
      */
-    public static function save(?Quotation $quotation, int $shopId, int $customerId, QuotationKind $kind, string $quoteDate, ?string $validUntil, array $lines, float $discount, ?string $note, ?string $terms, ?int $userId): Quotation
-    {
+    public static function save(
+        ?Quotation $quotation, int $shopId, int $customerId, QuotationKind $kind, string $quoteDate, ?string $validUntil, array $lines, float $discount,
+        ?string $note, ?string $terms, ?int $userId, ?string $currency = null,
+    ): Quotation {
+        $foreign = ForeignMoney::currency($currency);
         $customer = Customer::withoutGlobalScopes()->where('shop_id', $shopId)->find($customerId)
             ?? throw ValidationException::withMessages(['customerId' => 'Choose the customer this is for.']);
 
@@ -62,7 +73,7 @@ class Quotations
             throw ValidationException::withMessages(['discount' => 'The discount is more than the quotation.']);
         }
 
-        return DB::transaction(function () use ($quotation, $shopId, $customer, $kind, $quoteDate, $validUntil, $rows, $subtotal, $discount, $note, $terms, $userId) {
+        return DB::transaction(function () use ($quotation, $shopId, $customer, $kind, $quoteDate, $validUntil, $rows, $subtotal, $discount, $note, $terms, $userId, $foreign) {
             $attributes = [
                 'customer_id' => $customer->id,
                 'kind' => $kind,
@@ -70,6 +81,7 @@ class Quotations
                 'valid_until' => filled($validUntil) ? $validUntil : null,
                 'subtotal' => $subtotal,
                 'discount' => $discount,
+                'currency' => $foreign,
                 'note' => filled($note) ? mb_substr(trim($note), 0, 2000) : null,
                 'terms' => filled($terms) ? mb_substr(trim($terms), 0, 2000) : null,
             ];
@@ -160,13 +172,14 @@ class Quotations
 
     /**
      * The sales tax the shop's rates put on it today, at the standard rate (how
-     * it will be paid isn't known yet), for the printed quotation.
+     * it will be paid isn't known yet), for the printed quotation. None on a
+     * foreign one.
      *
      * @return array{tax_amount: float, tax_rate: ?float, tax_inclusive: bool, added: float, total: float}
      */
     public static function totals(Quotation $quotation): array
     {
-        $tax = SalesTax::compute(Shop::findOrFail($quotation->shop_id), $quotation->netTotal(), null, null);
+        $tax = $quotation->currency !== null ? SalesTax::none() : SalesTax::compute(Shop::findOrFail($quotation->shop_id), $quotation->netTotal(), null, null);
 
         return $tax + ['total' => round($quotation->netTotal() + $tax['added'], 2)];
     }
@@ -183,27 +196,40 @@ class Quotations
 
     /**
      * The customer agreed: the quoted lines become a bill (CreateSale), with the
-     * shop's sales tax and whatever is paid now.
+     * shop's sales tax and whatever is paid now. A foreign quotation is billed
+     * in rupees at $exchangeRate, without sales tax, and is paid later in its
+     * own currency from the bill.
      */
-    public static function toSale(Quotation $quotation, float $amountPaid, ?string $paymentMethod, ?int $shopAccountId, ?int $userId): Sale
-    {
-        return DB::transaction(function () use ($quotation, $amountPaid, $paymentMethod, $shopAccountId, $userId) {
+    public static function toSale(
+        Quotation $quotation, float $amountPaid, ?string $paymentMethod, ?int $shopAccountId, ?int $userId, mixed $exchangeRate = null,
+    ): Sale {
+        $rate = $quotation->currency !== null ? ForeignMoney::rate($exchangeRate) : null;
+
+        if ($rate !== null && $amountPaid > 0) {
+            throw ValidationException::withMessages(['amountPaid' => 'A bill in '.$quotation->currency->value.' is paid in '
+                .$quotation->currency->value.' from the bill once it is made. Leave this empty.']);
+        }
+
+        return DB::transaction(function () use ($quotation, $amountPaid, $paymentMethod, $shopAccountId, $userId, $rate) {
             $quotation = self::lockOpen($quotation);
+            $rupees = fn (float|string $amount) => $rate !== null ? ForeignMoney::toRupees($amount, $rate) : round((float) $amount, 2);
             $lines = [];
             $custom = [];
 
             foreach ($quotation->lines as $line) {
                 if ($line->isProduct()) {
-                    $lines[] = ['product_id' => $line->product_id, 'quantity' => Quantity::normalize($line->quantity), 'discount' => (float) $line->discount, 'custom_price' => (float) $line->unit_price];
+                    $lines[] = ['product_id' => $line->product_id, 'quantity' => Quantity::normalize($line->quantity),
+                        'discount' => $rupees($line->discount), 'custom_price' => $rupees($line->unit_price)];
                 } else {
-                    $custom[] = ['kind' => SaleLineKind::Custom->value, 'name' => $line->description, 'unit_price' => (float) $line->unit_price, 'quantity' => (int) $line->quantity, 'discount' => (float) $line->discount];
+                    $custom[] = ['kind' => SaleLineKind::Custom->value, 'name' => $line->description, 'unit_price' => $rupees($line->unit_price),
+                        'quantity' => (int) $line->quantity, 'discount' => $rupees($line->discount)];
                 }
             }
 
             try {
                 $sale = CreateSale::handle(
                     lines: $lines,
-                    invoiceDiscount: (float) $quotation->discount,
+                    invoiceDiscount: $rupees($quotation->discount),
                     customerId: $quotation->customer_id,
                     userId: $userId,
                     saleDate: BatchExpiry::today(),
@@ -213,7 +239,7 @@ class Quotations
                     paymentMethod: $amountPaid > 0 ? $paymentMethod : null,
                     shopAccountId: $amountPaid > 0 ? $shopAccountId : null,
                     services: $custom,
-                    salesTax: true,
+                    salesTax: $rate === null,
                 );
             } catch (ValidationException $e) {
                 // CreateSale names lines by product; say which quoted product is short.
@@ -222,6 +248,10 @@ class Quotations
 
             if (round((float) $sale->total, 2) < round($amountPaid, 2)) {
                 throw ValidationException::withMessages(['amountPaid' => 'That is more than the bill (Rs '.number_format((float) $sale->total, 2).').']);
+            }
+
+            if ($rate !== null) {
+                ForeignPayments::bookBill($sale, $quotation->currency, $rate, $quotation->netTotal());
             }
 
             $quotation->update(['status' => QuotationStatus::Accepted, 'sale_id' => $sale->id, 'decided_at' => now()]);
@@ -239,6 +269,11 @@ class Quotations
 
         return DB::transaction(function () use ($quotation, $userId) {
             $quotation = self::lockOpen($quotation);
+
+            if ($quotation->currency !== null) {
+                throw ValidationException::withMessages(['convert' => 'A sales order is in rupees, and this quotation is in '
+                    .$quotation->currency->value.'. Make it a sale instead.']);
+            }
 
             if ($quotation->lines->contains(fn ($line) => ! $line->isProduct())) {
                 throw ValidationException::withMessages(['convert' => 'A sales order holds products only, and this quotation has lines without one. Make it a sale instead.']);
@@ -265,25 +300,29 @@ class Quotations
         });
     }
 
-    /** An agency's client agreed: a project with one milestone per quoted line, billed as each is reached. */
-    public static function toProject(Quotation $quotation, string $name, ?int $userId): Project
+    /**
+     * An agency's client agreed: a project with one milestone per quoted line,
+     * billed as each is reached, in the quotation's currency. $exchangeRate is
+     * what a foreign currency is expected to be worth.
+     */
+    public static function toProject(Quotation $quotation, string $name, ?int $userId, mixed $exchangeRate = null): Project
     {
         if (! Shop::findOrFail($quotation->shop_id)->usesTool(CompanyTool::Projects)) {
             throw ValidationException::withMessages(['convert' => 'This business doesn\'t run projects.']);
         }
 
-        return DB::transaction(function () use ($quotation, $name, $userId) {
+        return DB::transaction(function () use ($quotation, $name, $userId, $exchangeRate) {
             $quotation = self::lockOpen($quotation);
 
             if ((float) $quotation->discount > 0) {
                 throw ValidationException::withMessages(['convert' => 'A project is billed by its milestones, so it can\'t carry an overall discount. Put the discount on the lines instead.']);
             }
 
-            $project = Projects::create($quotation->shop_id, $quotation->customer_id, filled($name) ? $name : $quotation->reference(), null, null, 'From '.$quotation->reference(), $quotation->lines->map(fn ($line) => [
-                'title' => $line->description,
-                'amount' => (float) $line->line_total,
-                'due_on' => null,
-            ])->all(), $userId);
+            $milestones = $quotation->lines->map(fn ($line) => ['title' => $line->description, 'amount' => (float) $line->line_total, 'due_on' => null])->all();
+            $project = Projects::create(
+                $quotation->shop_id, $quotation->customer_id, filled($name) ? $name : $quotation->reference(), null, null, 'From '.$quotation->reference(),
+                $milestones, $userId, $quotation->currency?->value, $exchangeRate,
+            );
 
             $quotation->update(['status' => QuotationStatus::Accepted, 'project_id' => $project->id, 'decided_at' => now()]);
 

@@ -18,15 +18,17 @@ class FeeHead extends Model
 
     public const MONTHS = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'May', 6 => 'Jun', 7 => 'Jul', 8 => 'Aug', 9 => 'Sep', 10 => 'Oct', 11 => 'Nov', 12 => 'Dec'];
 
-    protected $fillable = ['shop_id', 'name', 'frequency', 'months', 'concession_applies', 'teacher_share', 'for_transport', 'is_active', 'sort_order'];
+    protected $fillable = ['shop_id', 'name', 'frequency', 'months', 'per_credit_hour', 'concession_applies', 'teacher_share', 'for_transport', 'is_active', 'sort_order'];
 
-    protected $attributes = ['concession_applies' => false, 'teacher_share' => false, 'for_transport' => false, 'is_active' => true, 'sort_order' => 0];
+    protected $attributes = ['per_credit_hour' => false, 'concession_applies' => false, 'teacher_share' => false, 'for_transport' => false, 'is_active' => true, 'sort_order' => 0];
 
     protected function casts(): array
     {
         return [
             'frequency' => FeeFrequency::class,
             'months' => 'array',
+            // A semester fee charged per registered credit hour: the class amount is the rate.
+            'per_credit_hour' => 'boolean',
             'concession_applies' => 'boolean',
             // Counts as tuition for subject teachers' fee share, when the school shares tuition (FeeShares).
             'teacher_share' => 'boolean',
@@ -43,13 +45,17 @@ class FeeHead extends Model
         return match ($this->frequency) {
             FeeFrequency::Monthly => true,
             FeeFrequency::SetMonths => in_array($month, array_map('intval', $this->months ?? []), true),
-            FeeFrequency::OneOff => false,
+            FeeFrequency::OneOff, FeeFrequency::PerSemester => false,
         };
     }
 
     /** "Every month", "Apr, Oct", "Once, added by hand". */
     public function whenLabel(): string
     {
+        if ($this->frequency === FeeFrequency::PerSemester && $this->per_credit_hour) {
+            return 'Each semester, per credit hour';
+        }
+
         if ($this->frequency !== FeeFrequency::SetMonths) {
             return $this->frequency->label();
         }

@@ -12,6 +12,7 @@ use App\Support\BatchExpiry;
 use App\Support\BranchContext;
 use App\Support\CourierNetwork;
 use App\Support\PhoneNumber;
+use App\Support\ReceiverRisk;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -141,8 +142,13 @@ new #[Layout('layouts.app')] #[Title('Parcels')] class extends Component
     {
         $counts = Consignment::query()->whereIn('status', ConsignmentStatus::openValues())->selectRaw('status, count(*) as total')->groupBy('status')->toBase()->pluck('total', 'status');
 
+        $parcels = $this->parcels()->paginate(50);
+        // Flagged only while there is still time to call before it goes out.
+        $open = collect($parcels->items())->filter(fn (Consignment $p) => ! $p->is_reverse && ! $p->status->isFinal());
+
         return [
-            'parcels' => $this->parcels()->paginate(50),
+            'parcels' => $parcels,
+            'risks' => ReceiverRisk::forParcels(Auth::user()->shop_id, $open),
             'statuses' => ConsignmentStatus::cases(),
             'counts' => $counts,
             'shippers' => Customer::query()->whereIn('id', Consignment::withoutGlobalScopes()->where('shop_id', Auth::user()->shop_id)->whereNotNull('customer_id')->distinct()->toBase()->pluck('customer_id'))->orderBy('name')->get(['id', 'name', 'business_name']),
@@ -210,8 +216,10 @@ new #[Layout('layouts.app')] #[Title('Parcels')] class extends Component
                     <tr wire:key="parcel-{{ $parcel->id }}" data-parcel="{{ $parcel->id }}">
                         <td class="px-4 py-2.5"><input type="checkbox" wire:model.live="selected" value="{{ $parcel->id }}" aria-label="Select {{ $parcel->tracking_number }}" class="rounded border-line-strong text-link focus:ring-link"></td>
                         <td class="px-4 py-2.5 text-sm"><a href="{{ route('parcels.show', $parcel) }}" wire:navigate class="font-semibold text-link">{{ $parcel->tracking_number }}</a><span class="block text-xs text-ink-faint">{{ $parcel->created_at->timezone('Asia/Karachi')->format('d M, g:i a') }}{{ $parcel->reference ? ' · '.$parcel->reference : '' }}</span></td>
-                        <td class="px-4 py-2.5 text-sm text-ink">{{ $parcel->receiver_name }}<span class="block text-xs text-ink-faint">{{ $parcel->city_name }} · {{ $parcel->receiver_phone }}</span></td>
-                        <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $parcel->sender_name }}@if ($parcel->isWalkIn())<span class="block text-xs text-ink-faint">Walk-in</span>@endif</td>
+                        <td class="px-4 py-2.5 text-sm text-ink">{{ $parcel->receiver_name }}<span class="block text-xs text-ink-faint">{{ $parcel->city_name }} · {{ $parcel->receiver_phone }}</span>
+                            <x-parcels.receiver-risk :risk="$risks[$parcel->id] ?? null" class="mt-1" /></td>
+                        <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $parcel->sender_name }}@if ($parcel->isWalkIn())<span class="block text-xs text-ink-faint">Walk-in</span>@endif
+                            @if ($parcel->is_reverse)<x-ui.badge variant="info" class="mt-1">Reverse</x-ui.badge>@endif</td>
                         <td class="px-4 py-2.5 text-right text-sm tabular-nums text-ink">{{ (float) $parcel->cod_amount > 0 ? 'Rs '.number_format((float) $parcel->cod_amount) : '—' }}</td>
                         <td class="px-4 py-2.5 text-sm"><x-ui.badge :variant="$parcel->status->badge()">{{ $parcel->status->label() }}</x-ui.badge></td>
                     </tr>

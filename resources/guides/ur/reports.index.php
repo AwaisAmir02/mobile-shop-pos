@@ -76,6 +76,12 @@ return [
             'intro' => 'Is muddat ka har event: bill kitna bana, khane ki cost kitni, munafa kul aur fi mehmaan. Jin events ka bill abhi nahi bana un ke liye rakhe gaye deposits dikhte hain.',
         ],
         [
+            'id' => 'staff-utilisation',
+            'heading' => 'Staff utilisation',
+            'tool' => 'projects',
+            'intro' => 'Har active staff member ke liye: woh kitne ghante kaam kar sakte the (kaam ke din guna din ke ghante jo aap chunein, join karne ke din se), Timesheets par kitne ghante likhe, un mein se kitne chargeable the, kitne khali rahe, kin projects par kaam kiya aur un ke kitne tasks abhi khule hain. Chhuttiyan is mein se nahi ghattin.',
+        ],
+        [
             'id' => 'courier',
             'heading' => 'Parcel report',
             'intro' => 'Deliver aur wapas hue parcels: din, shipper, city ya rider ke hisab se, collect hua COD aur aap ke charges. Rider ki line mein har koshish ginti hai.',

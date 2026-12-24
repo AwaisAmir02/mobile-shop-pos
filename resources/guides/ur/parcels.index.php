@@ -44,6 +44,14 @@ return [
                     'label' => 'Collected Here',
                     'text' => 'Receiver khud office se lene aya. Cash lein, likhein kis ne liya, aur cash kahan gaya.',
                 ],
+                [
+                    'label' => 'Risky',
+                    'text' => 'Is receiver ke phone ya address par pehle parcel wapas aaye ya inkaar hua, kisi bhi shipper ke. Tafseel ke liye us par mouse rakhein. Sirf woh parcel jo abhi niklay nahin.',
+                ],
+                [
+                    'label' => 'Reverse',
+                    'text' => 'Buyer ki wapsi jo shipper ko ja rahi hai, Pickups se book hui. Yeh kabhi kisi ko risky receiver nahin banati.',
+                ],
             ],
         ],
     ],

@@ -2,10 +2,12 @@
 
 namespace App\Support;
 
+use App\Enums\LayawayStatus;
 use App\Enums\SalesOrderStatus;
 use App\Enums\StockHoldKind;
 use App\Enums\StoreOrderStatus;
 use App\Enums\WhatsAppOrderStatus;
+use App\Models\LayawayLine;
 use App\Models\Product;
 use App\Models\SalesOrderLine;
 use App\Models\Shop;
@@ -21,8 +23,8 @@ use Illuminate\Validation\ValidationException;
  * ask, so two buyers on two channels can't both be promised the last piece.
  *
  * Free = stock, less batches already expired (expiry-tracked shops), less what
- * every open order holds: booked sales orders (W7), confirmed WhatsApp orders
- * and online-store orders waiting for a decision. Never below zero. Only ever
+ * every open order holds: booked sales orders (W7), confirmed WhatsApp orders,
+ * online-store orders waiting for a decision, and clothes on layaway. Never below zero. Only ever
  * worked out, never stored, so nothing here touches stock or batches; stock
  * leaves only when an order becomes a sale through CreateSale.
  *
@@ -42,9 +44,10 @@ class StockAvailability
      *
      * @param  list<int>  $productIds
      * @param  array{0: StockHoldKind, 1: int}|null  $except  the order to leave out
+     * @param  list<StockHoldKind>|null  $only  just these kinds of hold (every kind when null)
      * @return array<int, array<string, int>> product id => [kind value => thousandths]
      */
-    public static function holds(array $productIds, ?array $except = null, ?int $pool = null): array
+    public static function holds(array $productIds, ?array $except = null, ?int $pool = null, ?array $only = null): array
     {
         $productIds = array_values(array_unique(array_map('intval', $productIds)));
 
@@ -110,6 +113,22 @@ class StockAvailability
             ->selectRaw('job_card_lines.product_id, SUM(job_card_lines.quantity) as total')
             ->toBase()->get());
 
+        // Clothes put aside for a customer (layaway) wait for the pickup.
+        $add(StockHoldKind::Layaway, LayawayLine::withoutGlobalScopes()
+            ->join('layaways', 'layaways.id', '=', 'layaway_lines.layaway_id')
+            ->where('layaways.status', LayawayStatus::Open->value)
+            ->tap($leaveOut(StockHoldKind::Layaway, 'layaways.id'))
+            ->tap($atBranch('layaways.branch_id'))
+            ->whereIn('layaway_lines.product_id', $productIds)
+            ->groupBy('layaway_lines.product_id')
+            ->selectRaw('layaway_lines.product_id, SUM(layaway_lines.quantity) as total')
+            ->toBase()->get());
+
+        if ($only !== null) {
+            $kept = array_flip(array_map(fn (StockHoldKind $kind) => $kind->value, $only));
+            $holds = array_filter(array_map(fn (array $kinds) => array_intersect_key($kinds, $kept), $holds));
+        }
+
         return $holds;
     }
 
@@ -130,9 +149,10 @@ class StockAvailability
      *
      * @param  Collection<int, Product>  $products
      * @param  array{0: StockHoldKind, 1: int}|null  $except
+     * @param  list<StockHoldKind>|null  $only  counting just these kinds of hold
      * @return array<int, int|float> keyed by product id
      */
-    public static function free(Collection $products, ?array $except = null, ?int $pool = null): array
+    public static function free(Collection $products, ?array $except = null, ?int $pool = null, ?array $only = null): array
     {
         if ($products->isEmpty()) {
             return [];
@@ -140,7 +160,7 @@ class StockAvailability
 
         $ids = $products->pluck('id')->all();
         $expired = self::expiredThousandths((int) $products->first()->shop_id, $ids, $pool);
-        $holds = self::holds($ids, $except, $pool);
+        $holds = self::holds($ids, $except, $pool, $only);
         $stock = BranchStock::heldMap($products, $pool);
 
         return $products->mapWithKeys(function (Product $product) use ($expired, $holds, $stock) {
@@ -165,8 +185,9 @@ class StockAvailability
      *
      * @param  list<array{product_id: int, quantity: mixed}>  $lines
      * @param  callable(int): string  $errorKey  product id => validation key
+     * @param  list<StockHoldKind>|null  $only  checking just these kinds of hold
      */
-    public static function assertFree(array $lines, callable $errorKey, ?array $except = null, ?int $pool = null): void
+    public static function assertFree(array $lines, callable $errorKey, ?array $except = null, ?int $pool = null, ?array $only = null): void
     {
         $wanted = [];
 
@@ -174,14 +195,14 @@ class StockAvailability
             $wanted[(int) $line['product_id']] = Quantity::add($wanted[(int) $line['product_id']] ?? 0, Quantity::normalize($line['quantity']));
         }
 
-        $holds = self::holds(array_keys($wanted), $except, $pool);
+        $holds = self::holds(array_keys($wanted), $except, $pool, $only);
 
         if ($holds === []) {
             return;
         }
 
         $products = Product::query()->whereIn('id', array_keys($holds))->get()->keyBy('id');
-        $free = self::free($products->values(), $except, $pool);
+        $free = self::free($products->values(), $except, $pool, $only);
 
         foreach ($holds as $productId => $kinds) {
             $product = $products[$productId] ?? null;

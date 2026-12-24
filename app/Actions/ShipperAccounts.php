@@ -7,13 +7,14 @@ use App\Models\Customer;
 use App\Models\RateCard;
 use App\Models\ShipperAccount;
 use App\Models\Shop;
+use App\Services\Sms\ParcelCodeSms;
 use App\Services\WhatsApp\CustomerMessenger;
 use Illuminate\Validation\ValidationException;
 
 /** A shipper's terms (Courier group C1): how they pay, their own rate card, whether their receivers confirm with a code. */
 class ShipperAccounts
 {
-    /** @param  array{billing?: ?string, rate_card_id?: mixed, otp_required?: bool, pickup_address?: ?string, payout_details?: ?string, branch_id?: mixed}  $data */
+    /** @param  array{billing?: ?string, rate_card_id?: mixed, otp_required?: bool, code_replaces_photo?: bool, pickup_address?: ?string, payout_details?: ?string, branch_id?: mixed}  $data */
     public static function save(Customer $customer, array $data): ShipperAccount
     {
         $billing = ShipperBilling::tryFrom((string) ($data['billing'] ?? ''));
@@ -29,7 +30,9 @@ class ShipperAccounts
 
         // Without WhatsApp no receiver could be sent a code, so every one of their deliveries would stop at the door.
         if (($data['otp_required'] ?? false) && ! ShipperAccount::of($customer)->otp_required && ! self::canSendCodes($customer->shop_id)) {
-            throw ValidationException::withMessages(['otp_required' => 'Connect WhatsApp under Settings › Integrations first: the code goes out from your number.']);
+            throw ValidationException::withMessages([
+                'otp_required' => 'Connect WhatsApp under Settings › Integrations first: the code goes out from your number (or by SMS, where that is switched on).',
+            ]);
         }
 
         // In a network: the branch their own bookings go to (Courier Network). Null is head office.
@@ -38,6 +41,7 @@ class ShipperAccounts
         $account = ShipperAccount::of($customer);
         $account->fill([
             'shop_id' => $customer->shop_id, 'branch_id' => $branchId, 'billing' => $billing, 'rate_card_id' => $cardId, 'otp_required' => (bool) ($data['otp_required'] ?? false),
+            'code_replaces_photo' => ($data['otp_required'] ?? false) && ($data['code_replaces_photo'] ?? false),
             'pickup_address' => $text('pickup_address'), 'payout_details' => $text('payout_details'),
         ])->save();
 
@@ -46,6 +50,27 @@ class ShipperAccounts
 
     public static function canSendCodes(int $shopId): bool
     {
-        return (bool) Shop::find($shopId)?->whatsapp_messaging_enabled && CustomerMessenger::whatsappConnection($shopId) !== null;
+        return ((bool) Shop::find($shopId)?->whatsapp_messaging_enabled && CustomerMessenger::whatsappConnection($shopId) !== null)
+            || app(ParcelCodeSms::class)->available($shopId);
+    }
+
+    /**
+     * Whether the receiver gives the rider a code, and whether that stands in
+     * for the photo: the shipper's terms, unless the booking chose for this
+     * parcel (otp_required given). Asked for one parcel, it needs a way to send it.
+     *
+     * @return array{otp_required: bool, code_replaces_photo: bool}
+     */
+    public static function codesFor(Shop $shop, ?int $customerId, array $data): array
+    {
+        $account = $customerId !== null ? ShipperAccount::withoutGlobalScopes()->where('customer_id', $customerId)->first() : null;
+        $asked = array_key_exists('otp_required', $data) && $data['otp_required'] !== null;
+        $otp = $asked ? (bool) $data['otp_required'] : (bool) $account?->otp_required;
+
+        if ($otp && ! $account?->otp_required && ! self::canSendCodes($shop->id)) {
+            throw ValidationException::withMessages(['otp_required' => 'Codes go out on WhatsApp (or SMS where it is on). Connect WhatsApp under Settings › Integrations first.']);
+        }
+
+        return ['otp_required' => $otp, 'code_replaces_photo' => $otp && (bool) $account?->code_replaces_photo];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Actions\Leaves;
 use App\Enums\AppointmentStatus;
 use App\Enums\WaitlistStatus;
 use App\Models\Appointment;
@@ -50,7 +51,9 @@ class BookingSlots
         }
 
         [$appointments, $holds] = self::booked($shop->id, $day, $for);
-        $staff = $service->isClass() ? [] : self::staff($shop->id, $employeeId);
+        // Staff on approved leave that day aren't bookable.
+        $away = Leaves::onLeave($shop->id, $day->toDateString())->keys()->all();
+        $staff = $service->isClass() ? [] : array_values(array_diff(self::staff($shop->id, $employeeId), $away));
         $slots = [];
 
         foreach ($starts as $start) {

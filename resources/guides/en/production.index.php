@@ -20,6 +20,11 @@ return [
                     'text' => 'Takes the ingredients from stock and adds what you made as its own batch, costed from the ingredients. Anything short shows on Food Reports.',
                 ],
                 [
+                    'label' => 'Add a by-product',
+                    'text' => 'What else the run made, like scrap or offcuts: each goes into stock at what one sells for, and that comes off the main product\'s cost.',
+                    'tool' => 'manufacturing',
+                ],
+                [
                     'label' => 'Checks when made',
                     'text' => 'With quality inspection, the product\'s checks when made, answered with the batch. A failed check stops nothing; enter the failed units as rejects.',
                     'needs' => 'quality',

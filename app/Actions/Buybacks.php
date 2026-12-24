@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\BuybackCondition;
+use App\Enums\PtaStatus;
 use App\Enums\RecordStatus;
 use App\Enums\SalePaymentMethod;
 use App\Models\Brand;
@@ -113,6 +114,12 @@ class Buybacks
                 'imei' => $imei !== '' ? $imei : null,
                 'category' => null,
                 'condition' => $condition->value,
+                // The PTA tick on the buyback, carried to the bill when the phone is sold on.
+                'pta' => match ($data['pta_approved'] ?? null) {
+                    true, 1, '1' => PtaStatus::Approved->value,
+                    false, 0, '0' => PtaStatus::NonPta->value,
+                    default => null,
+                },
             ];
             $attributes = [
                 'name' => trim($brand.' '.$model).' (Used)',

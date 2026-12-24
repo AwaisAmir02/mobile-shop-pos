@@ -1,11 +1,14 @@
 <?php
 
-use App\Enums\ShopTerm;
 use App\Actions\CancelSale;
+use App\Actions\OrderConfirmations;
 use App\Actions\SaleReturns;
-use App\Models\SaleReturn;
+use App\Actions\TaxInvoices;
+use App\Enums\ShopTerm;
+use App\Enums\WholesaleTool;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Sale;
+use App\Models\SaleReturn;
 use App\Services\InvoicePdfService;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -197,6 +200,9 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
     <x-slot name="header">
         <x-ui.page-header back="{{ route('sales.history') }}" back-label="Sales History">
             {{ $sale->invoiceNumber() }}
+            @if ($sale->tax_invoice_no)
+                <x-ui.badge variant="info" data-tax-invoice-no>Tax invoice {{ TaxInvoices::number($sale) }}</x-ui.badge>
+            @endif
             <x-slot:actions>
                 @if (auth()->user()->shop?->showsModule(\App\Enums\TypeModule::Sales))
                     <x-ui.button href="{{ route('sales.index') }}" wire:navigate variant="accent" size="sm" @class(['hidden' => $justCompleted && ! $sale->isCancelled()])>New Sale</x-ui.button>
@@ -206,6 +212,9 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
     </x-slot>
 
     <div class="mx-auto max-w-2xl">
+        @if ($sale->tax_invoice_no)
+            <livewire:sales.fiscal-status :sale-id="$sale->id" :key="'fiscal-'.$sale->id" />
+        @endif
         @if (session('status'))
             <x-ui.alert variant="success" class="mb-4" data-status>{{ session('status') }}</x-ui.alert>
         @endif
@@ -329,13 +338,18 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
                             @if ($promotionNote = $item->promotionNote())
                                 <p class="text-xs font-semibold text-success" data-item-promotion>{{ $promotionNote }}</p>
                             @endif
-                            @if ($item->serial_number || $item->hasWarranty())
+                            @if ($item->serial_number || $item->pta_status || $item->hasWarranty())
                                 <p class="text-xs text-ink-faint" data-item-warranty>
                                     @if ($item->serial_number)
                                         IMEI {{ $item->serial_number }}
                                     @endif
+                                    @if ($item->pta_status)
+                                        {{ $item->serial_number ? '·' : '' }} <span data-item-pta>{{ $item->pta_status->label() }}</span>
+                                    @endif
                                     @if ($item->hasWarranty())
-                                        {{ $item->serial_number ? '·' : '' }} {{ $item->warranty_months }}-month {{ strtolower($item->warranty_type?->label() ?? 'warranty') }}, until {{ $item->warrantyEndsOn($sale->created_at)->format('d M Y') }}
+                                        {{ $item->serial_number || $item->pta_status ? '·' : '' }}
+                                        {{ $item->warranty_months.'-month '.strtolower($item->warranty_type?->label() ?? 'warranty')
+                                            .', until '.$item->warrantyEndsOn($sale->created_at)->format('d M Y') }}
                                     @endif
                                 </p>
                             @endif
@@ -412,6 +426,12 @@ new #[Layout('layouts.app')] #[Title('Sale Receipt')] class extends Component
 
             @unless ($sale->isCancelled())
                 <x-shipments.order-courier :sale-id="$sale->id" class="mt-3 rounded-xl border border-line px-4 py-3" />
+                @if (auth()->user()->shop?->usesTool(WholesaleTool::Bilty))
+                    <div class="mt-3"><livewire:sales.transport :sale-id="$sale->id" :key="'transport-'.$sale->id" /></div>
+                @endif
+                @if (OrderConfirmations::asksAboutSale($sale) && OrderConfirmations::enabled(auth()->user()->shop))
+                    <div class="mt-3"><livewire:online-orders.confirmation :sale-id="$sale->id" :key="'confirmation-'.$sale->id" /></div>
+                @endif
                 @if (! $sale->isCancelled() && \App\Actions\SalePaymentLinks::available(auth()->user()->shop))
                     <div class="mt-3"><livewire:sales.payment-link :sale-id="$sale->id" :key="'payment-link-'.$sale->id" /></div>
                 @endif

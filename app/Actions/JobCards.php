@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\AmcCover;
 use App\Enums\JobCardStatus;
 use App\Enums\JobItemKind;
 use App\Enums\JobLineKind;
@@ -235,7 +236,7 @@ class JobCards
      * What the register puts on the bill: parts as product lines (they leave
      * stock then), labour and the visit charge as service lines.
      *
-     * @return array{products: list<array{product_id: int, quantity: int|float, unit_price: float}>, services: list<array<string, mixed>>}
+     * @return array{products: list<array{product_id: int, quantity: int|float, unit_price: float, discount: float}>, services: list<array<string, mixed>>}
      */
     public static function billLines(JobCard $job): array
     {
@@ -245,19 +246,27 @@ class JobCards
 
         foreach ($job->lines as $line) {
             if ($line->kind === JobLineKind::Part) {
-                $products[] = ['product_id' => (int) $line->product_id, 'quantity' => $line->quantity, 'unit_price' => (float) $line->unit_price];
+                $products[] = ['product_id' => (int) $line->product_id, 'quantity' => $line->quantity, 'unit_price' => (float) $line->unit_price, 'discount' => 0.0];
 
                 continue;
             }
 
-            $services[] = ['kind' => 'service', 'service_item_id' => $line->service_item_id, 'name' => $line->description, 'unit_price' => (string) (float) $line->unit_price, 'quantity' => (int) $line->quantity, 'discount' => '0', 'performed_by' => (string) ($line->employee_id ?? $job->technician_id ?? '')];
+            $services[] = [
+                'kind' => 'service', 'service_item_id' => $line->service_item_id, 'name' => $line->description, 'unit_price' => (string) (float) $line->unit_price,
+                'quantity' => (int) $line->quantity, 'discount' => '0', 'performed_by' => (string) ($line->employee_id ?? $job->technician_id ?? ''),
+                'covered_as' => AmcCover::Labour,
+            ];
         }
 
         if ((float) $job->visit_charge > 0) {
-            $services[] = ['kind' => 'service', 'service_item_id' => null, 'name' => 'Site visit', 'unit_price' => (string) (float) $job->visit_charge, 'quantity' => 1, 'discount' => '0', 'performed_by' => (string) ($job->technician_id ?? '')];
+            $services[] = [
+                'kind' => 'service', 'service_item_id' => null, 'name' => 'Site visit', 'unit_price' => (string) (float) $job->visit_charge, 'quantity' => 1,
+                'discount' => '0', 'performed_by' => (string) ($job->technician_id ?? ''), 'covered_as' => AmcCover::Visit,
+            ];
         }
 
-        return ['products' => $products, 'services' => $services];
+        // What a maintenance contract covers is billed at nothing.
+        return AmcContracts::applyCover($job, ['products' => $products, 'services' => $services]);
     }
 
     /** The "it's ready" text to send from the shop's own phone when WhatsApp isn't connected. */
@@ -302,6 +311,7 @@ class JobCards
 
         return [
             'customer_id' => (int) $fields['customer_id'],
+            'amc_contract_id' => AmcContracts::assertUsable(! empty($fields['amc_contract_id']) ? (int) $fields['amc_contract_id'] : null, (int) $fields['customer_id'], $shopId),
             'technician_id' => ! empty($fields['technician_id']) ? (int) $fields['technician_id'] : null,
             'promised_on' => ! empty($fields['promised_on']) ? Carbon::parse($fields['promised_on'])->toDateString() : null,
             'site_visit' => $siteVisit,

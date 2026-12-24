@@ -7,6 +7,7 @@ use App\Actions\CustomerPayments;
 use App\Actions\Projects;
 use App\Actions\Quotations;
 use App\Actions\SalesTaxSettings;
+use App\Enums\Currency;
 use App\Enums\ProjectStatus;
 use App\Enums\QuotationKind;
 use App\Enums\SaleLineKind;
@@ -95,6 +96,28 @@ class ProjectsTest extends TestCase
 
         $this->assertSame([['Brand identity', 80000.0], ['Social media kit', 35000.0]], $project->milestones()->get()->map(fn ($m) => [$m->title, (float) $m->amount])->all());
         $this->assertSame($project->id, $quotation->fresh()->project_id);
+    }
+
+    public function test_a_quotation_in_dollars_becomes_a_project_billed_in_dollars(): void
+    {
+        $quotation = Quotations::save(null, $this->shop->id, $this->client->id, QuotationKind::Quotation, '2026-12-10', null, [
+            ['product_id' => '', 'description' => 'Brand identity', 'quantity' => 1, 'unit_price' => 1500],
+        ], 0, null, null, $this->owner->id, 'USD');
+
+        try {
+            Quotations::toProject($quotation, 'Rebrand', $this->owner->id);
+            $this->fail('A dollar project needs its expected rate.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('exchangeRate', $e->errors());
+        }
+
+        $project = Quotations::toProject($quotation, 'Rebrand', $this->owner->id, '280');
+        $this->assertSame([Currency::USD, 280.0, 'USD 1,500.00'], [$project->currency, (float) $project->exchange_rate, $project->money(1500)]);
+        $this->assertSame(1500.0, (float) $project->milestones()->sole()->amount);
+
+        // Its milestone is billed in rupees at the rate, keeping the dollars.
+        $sale = Projects::billMilestone($project->milestones()->sole(), $this->owner->id);
+        $this->assertSame([420000.0, Currency::USD, 1500.0], [(float) $sale->total, $sale->currency, (float) $sale->foreign_total]);
     }
 
     public function test_a_closed_project_bills_nothing_more(): void

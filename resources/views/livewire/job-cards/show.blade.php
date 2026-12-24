@@ -2,6 +2,7 @@
 
 use App\Actions\CustomerDeposits;
 use App\Actions\JobCards;
+use App\Enums\AmcStanding;
 use App\Enums\JobCardStatus;
 use App\Enums\ServiceTradeTool;
 use App\Livewire\Concerns\PicksPaymentMethod;
@@ -115,7 +116,7 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
 
     public function with(): array
     {
-        $job = $this->jobCard->fresh(['customer', 'technician', 'items', 'lines', 'deposits', 'sale']);
+        $job = $this->jobCard->fresh(['customer', 'technician', 'items', 'lines', 'deposits', 'sale', 'amcContract']);
         $search = trim($this->partSearch);
 
         return [
@@ -258,12 +259,24 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
                     @endforeach
                 </div>
             </x-ui.card>
+
+            <livewire:job-cards.checklist :job-card-id="$job->id" />
+            <livewire:job-cards.photos :job-card-id="$job->id" />
         </div>
 
         <div class="space-y-6">
             <x-ui.card title="Details">
                 <dl class="space-y-2 text-sm">
                     <div class="flex justify-between gap-3"><dt class="text-ink-faint">Customer</dt><dd class="text-right text-ink"><a href="{{ route('customers.show', $job->customer_id) }}" class="hover:underline" wire:navigate>{{ $job->customer?->name }}</a><span class="block text-xs text-ink-faint">{{ $job->customer?->phone }}</span></dd></div>
+                    @if ($job->amcContract)
+                        @php($standing = $job->amcContract->standing())
+                        <div class="flex justify-between gap-3" data-job-contract="{{ $standing->value }}"><dt class="text-ink-faint">Contract</dt>
+                            <dd class="text-right text-ink"><a href="{{ route('amc-contracts.show', $job->amc_contract_id) }}" class="hover:underline"
+                                wire:navigate>{{ $job->amcContract->number() }}</a>
+                                <x-ui.badge :variant="$standing->variant()">{{ $standing->label() }}</x-ui.badge>
+                                <span class="block text-xs text-ink-faint">Covers {{ strtolower(collect($job->amcContract->coverList())->map->label()->implode(', ')) }}{{
+                                    $open && $standing !== AmcStanding::Active ? '; charged in full while not active' : '' }}</span></dd></div>
+                    @endif
                     <div class="flex justify-between gap-3"><dt class="text-ink-faint">Technician</dt><dd class="text-ink">{{ $job->technician?->name ?? '—' }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-ink-faint">Received</dt><dd class="text-ink">{{ $job->received_on->format('d M Y') }}</dd></div>
                     @if ($job->promised_on)<div class="flex justify-between gap-3"><dt class="text-ink-faint">Promised</dt><dd class="text-ink">{{ $job->promised_on->format('d M Y') }}</dd></div>@endif

@@ -188,6 +188,11 @@ class CreateSale
                 $createdItems[] = $sale->items()->create(array_merge($itemData, ['shop_id' => $sale->shop_id]));
             }
 
+            // A taxed bill is a sales tax invoice: its own number, and each line's share of the tax.
+            TaxInvoices::issue($sale, $createdItems);
+            // ...reported to the shop's tax authority once saved, when it has connected one.
+            FiscalReporting::record($sale);
+
             foreach ($pendingStock as [$pending, $from, $to]) {
                 $pending->log(StockMovementKind::Sale, $sale, Carbon::parse($saleDate)->toDateString(), $userId, array_map(
                     fn (SaleItem $item) => ['quantity' => Quantity::subtract(0, $item->quantity), 'stock_in_id' => $item->stock_in_id, 'cost_price' => $item->cost_price, 'line_id' => $item->id],

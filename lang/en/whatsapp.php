@@ -54,6 +54,7 @@ return [
     'order_rejected' => "Sorry, we couldn't accept your order :order.",
     'order_rejected_reason' => 'Reason: :reason',
     'order_limit' => "Sorry, :shop can't take more WhatsApp orders right now. Your cart is saved, and the shop will reply to you here personally.",
+    'order_confirm_ask' => "Assalam o Alaikum:name! :shop has your order :order for Rs :amount. Please confirm it, or cancel it, here: :link",
     'ordering_off' => ":shop isn't taking orders on WhatsApp right now. Tap below to talk to the shop.",
     'say_hi_again' => 'Say hi to browse again.',
 

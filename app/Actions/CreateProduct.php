@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\PtaStatus;
 use App\Enums\QuantityUnit;
 use App\Models\MainCategory;
 use App\Models\Product;
@@ -36,6 +37,7 @@ class CreateProduct
             $rules['model'] = ['nullable', 'string', 'max:255'];
             $currentImei = $ignoreProductId ? (Product::whereKey($ignoreProductId)->first()?->details['imei'] ?? null) : null;
             $rules['imei'] = ['nullable', 'string', 'max:50', Imei::rule($shopId, $ignoreProductId, $currentImei)];
+            $rules['pta'] = ['nullable', Rule::enum(PtaStatus::class)];
         }
 
         if (Shop::whereKey($shopId)->value('barcode_enabled')) {
@@ -66,8 +68,14 @@ class CreateProduct
         };
     }
 
-    public static function detailsForType(string $type, string $category, string $brand = '', string $model = '', string $imei = ''): array
-    {
+    public static function detailsForType(
+        string $type,
+        string $category,
+        string $brand = '',
+        string $model = '',
+        string $imei = '',
+        ?PtaStatus $pta = null,
+    ): array {
         $details = ['category' => $category !== '' ? $category : null];
 
         if ($type === 'mobile') {
@@ -75,6 +83,8 @@ class CreateProduct
                 'brand' => $brand,
                 'model' => $model !== '' ? $model : null,
                 'imei' => Imei::normalize($imei) !== '' ? Imei::normalize($imei) : null,
+                // Only when recorded, so a phone added without it reads as before.
+                ...($pta === null ? [] : ['pta' => $pta->value]),
                 ...$details,
             ];
         }

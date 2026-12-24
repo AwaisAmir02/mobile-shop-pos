@@ -36,6 +36,9 @@ class Employee extends Model
         'notes',
         // Company group P2: what an hour of theirs costs on a timesheet; blank works it out from the salary.
         'hourly_cost',
+        'withhold_income_tax',
+        'eobi_covered',
+        'social_security_covered',
     ];
 
     protected $attributes = ['salary_type' => 'fixed', 'is_active' => true];
@@ -51,6 +54,9 @@ class Employee extends Model
             'joined_on' => 'date',
             'is_active' => 'boolean',
             'takes_appointments' => 'boolean',
+            'withhold_income_tax' => 'boolean',
+            'eobi_covered' => 'boolean',
+            'social_security_covered' => 'boolean',
         ];
     }
 

@@ -9,6 +9,7 @@ use App\Enums\ParcelUpdate;
 use App\Models\Consignment;
 use App\Models\CourierSetting;
 use App\Models\Shop;
+use App\Services\Sms\ParcelCodeSms;
 use App\Services\WhatsApp\CustomerNotifications;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -74,13 +75,21 @@ class SendParcelMessage implements ShouldQueue
         }
     }
 
-    /** The code its receiver gives the rider. False when it couldn't be sent. */
+    /** The code its receiver gives the rider: on WhatsApp, or by SMS where that fails and SMS is on. False when neither went. */
     public static function code(Consignment $parcel): bool
     {
         try {
             $sent = app(CustomerNotifications::class)->parcelUpdate($parcel, 'parcel_code', ['code' => $parcel->delivery_code])->status === NotificationStatus::Sent;
         } catch (RuntimeException) {
-            return false;
+            $sent = false;
+        }
+
+        if (! $sent && app(ParcelCodeSms::class)->available($parcel->shop_id)) {
+            try {
+                $sent = app(ParcelCodeSms::class)->send($parcel)->status === NotificationStatus::Sent;
+            } catch (RuntimeException) {
+                $sent = false;
+            }
         }
 
         if ($sent) {

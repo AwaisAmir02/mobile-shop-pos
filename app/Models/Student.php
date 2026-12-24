@@ -94,6 +94,12 @@ class Student extends Model
         return $this->biometric_consent_at !== null;
     }
 
+    /** Courses registered per semester (a class taught in semesters). */
+    public function courseRegistrations(): HasMany
+    {
+        return $this->hasMany(CourseRegistration::class);
+    }
+
     public function enrollments(): HasMany
     {
         return $this->hasMany(StudentEnrollment::class)->orderBy('from_date')->orderBy('id');

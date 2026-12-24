@@ -2,8 +2,10 @@
 
 use App\Actions\Admissions;
 use App\Actions\CustomerDeposits;
+use App\Actions\MedicoLegalCases;
 use App\Enums\BedStatus;
 use App\Enums\DischargeType;
+use App\Enums\HealthTool;
 use App\Enums\SaleLineKind;
 use App\Enums\ShopScreen;
 use App\Livewire\Concerns\PicksPaymentMethod;
@@ -12,6 +14,7 @@ use App\Models\Admission;
 use App\Models\Bed;
 use App\Models\BedStay;
 use App\Models\Customer;
+use App\Models\DeathRecord;
 use App\Models\Patient;
 use App\Models\ServiceItem;
 use App\Support\PatientScope;
@@ -80,6 +83,13 @@ new #[Layout('layouts.app')] #[Title('Admission')] class extends Component
     public function openDischarge(): void
     {
         $this->dischargeAt = now('Asia/Karachi')->format('Y-m-d\TH:i');
+
+        // A death on the register: discharged as expired, at the time of death.
+        if ($death = DeathRecord::query()->where('patient_id', $this->admission()->patient_id)->first(['died_at'])) {
+            $this->dischargeType = DischargeType::Expired->value;
+            $this->dischargeAt = $death->died_at->timezone('Asia/Karachi')->format('Y-m-d\TH:i');
+        }
+
         $this->dispatch('open-modal', name: 'admission-discharge');
     }
 
@@ -133,7 +143,11 @@ new #[Layout('layouts.app')] #[Title('Admission')] class extends Component
             'roomDays' => $admission->isOpen() ? Admissions::roomDays($admission) : [],
             'freeBeds' => $admission->isOpen() ? Bed::query()->with('room.ward')->where('status', BedStatus::Free->value)->whereDoesntHave('openStay')->get() : collect(),
             'services' => ServiceItem::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'price']),
-            'clinical' => $user->hasAccessTo(ShopScreen::HealthClinical) && PatientScope::allows($user, $admission->patient),
+            'clinical' => $clinical = $user->hasAccessTo(ShopScreen::HealthClinical) && PatientScope::allows($user, $admission->patient),
+            'chartOn' => $clinical && $user->shop->usesTool(HealthTool::InpatientCharts),
+            // Both are the desk's business too: police may come for an MLC, and a death is discharged as expired.
+            'mlc' => $user->shop->usesTool(HealthTool::Emergency) ? MedicoLegalCases::for($admission) : null,
+            'death' => $user->shop->usesTool(HealthTool::BirthsDeaths) ? DeathRecord::query()->where('patient_id', $admission->patient_id)->first(['id', 'record_no', 'died_at']) : null,
             'paymentAccounts' => $this->paymentAccounts(),
         ];
     }
@@ -143,15 +157,27 @@ new #[Layout('layouts.app')] #[Title('Admission')] class extends Component
     <x-slot name="header">
         <x-ui.page-header :subtitle="$admission->admission_no.' · '.$patient->mr_no.' · admitted '.$admission->admitted_at->timezone('Asia/Karachi')->format('d M Y g:i A').($admission->employee ? ' · '.$admission->employee->name : '')">
             {{ $patient->name }} <x-ui.badge>{{ $admission->status->label() }}</x-ui.badge>
+            @if ($mlc)
+                <x-ui.badge variant="danger" data-mlc-badge>MLC {{ $mlc->mlc_no }}</x-ui.badge>
+            @endif
             <x-slot name="actions">
+                @if ($chartOn)
+                    <x-ui.button href="{{ route('admissions.chart', $admission) }}" wire:navigate data-open-chart>Chart</x-ui.button>
+                @endif
                 <x-ui.button variant="secondary" href="{{ route('wards.index') }}" wire:navigate>Beds</x-ui.button>
                 <x-ui.button variant="secondary" href="{{ route('health.print', ['kind' => 'bill', 'id' => $admission->id]) }}" target="_blank">{{ $admission->isOpen() ? 'Interim bill' : 'Final bill' }}</x-ui.button>
             </x-slot>
         </x-ui.page-header>
     </x-slot>
 
+    @if ($death && $admission->isOpen())
+        <x-ui.alert variant="warning" title="Death recorded" class="mb-4" data-death-recorded>
+            {{ $death->record_no }}, {{ $death->died_at->timezone('Asia/Karachi')->format('d M Y g:i A') }}. Discharge this admission as expired.
+        </x-ui.alert>
+    @endif
+
     <div class="grid gap-4 lg:grid-cols-3">
-        <div class="space-y-4 lg:col-span-2">
+        <div class="min-w-0 space-y-4 lg:col-span-2">
             <x-ui.card class="p-5" data-running-bill>
                 <h3 class="mb-3 text-sm font-semibold text-ink">Running bill</h3>
                 @foreach ($bill['sales'] as $sale)

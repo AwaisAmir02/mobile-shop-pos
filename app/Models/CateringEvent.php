@@ -19,7 +19,10 @@ class CateringEvent extends Model
 {
     use BelongsToShop, BelongsToBranch;
 
-    protected $fillable = ['shop_id', 'number', 'customer_id', 'title', 'event_date', 'event_time', 'venue', 'guests_expected', 'guests_guaranteed', 'guests_final', 'status', 'chosen_option_id', 'note', 'sale_id', 'user_id', 'confirmed_at', 'cancelled_at', 'cancel_reason'];
+    protected $fillable = [
+        'shop_id', 'number', 'customer_id', 'title', 'event_date', 'event_time', 'venue', 'guests_expected', 'guests_guaranteed', 'guests_final',
+        'status', 'chosen_option_id', 'note', 'schedule', 'sale_id', 'user_id', 'confirmed_at', 'cancelled_at', 'cancel_reason',
+    ];
     /**
      * Round B: recorded at a branch (where its stock moves from or to), but its
      * lists stay shop-wide until per-branch stock is switched on.
@@ -40,6 +43,7 @@ class CateringEvent extends Model
             'guests_guaranteed' => 'integer',
             'guests_final' => 'integer',
             'status' => CateringStatus::class,
+            'schedule' => 'array',
             'confirmed_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
@@ -68,6 +72,18 @@ class CateringEvent extends Model
     public function deposits(): HasMany
     {
         return $this->hasMany(CustomerDeposit::class)->orderBy('id');
+    }
+
+    /** Who works it (App\Actions\CateringCrew). */
+    public function staff(): HasMany
+    {
+        return $this->hasMany(CateringEventStaff::class)->orderByRaw('arrive_at IS NULL')->orderBy('arrive_at')->orderBy('id');
+    }
+
+    /** What it takes along. */
+    public function equipment(): HasMany
+    {
+        return $this->hasMany(CateringEventEquipment::class)->orderBy('id');
     }
 
     public function reference(): string

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Currency;
 use App\Enums\QuotationKind;
 use App\Enums\QuotationStatus;
 use App\Models\Concerns\BelongsToBranch;
@@ -16,13 +17,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * what was offered to a customer, line by line, until it is accepted (it
  * becomes a sale, a sales order or a project), declined or cancelled. It
  * moves no stock and no money; the sales tax shown on it is worked out at
- * the shop's current rates when it is printed.
+ * the shop's current rates when it is printed. One priced in a foreign
+ * currency carries no sales tax, like the foreign bills it becomes.
  */
 class Quotation extends Model
 {
     use BelongsToShop, BelongsToBranch;
 
-    protected $fillable = ['shop_id', 'number', 'customer_id', 'kind', 'quote_date', 'valid_until', 'status', 'subtotal', 'discount', 'note', 'terms', 'sale_id', 'sales_order_id', 'project_id', 'user_id', 'decided_at', 'cancel_reason'];
+    protected $fillable = [
+        'shop_id', 'number', 'customer_id', 'kind', 'quote_date', 'valid_until', 'status', 'subtotal', 'discount', 'currency', 'note', 'terms',
+        'sale_id', 'sales_order_id', 'project_id', 'user_id', 'decided_at', 'cancel_reason',
+    ];
     /**
      * Round B: recorded at a branch (where its stock moves from or to), but its
      * lists stay shop-wide until per-branch stock is switched on.
@@ -44,6 +49,7 @@ class Quotation extends Model
             'valid_until' => 'date',
             'subtotal' => 'decimal:2',
             'discount' => 'decimal:2',
+            'currency' => Currency::class,
             'decided_at' => 'datetime',
         ];
     }
@@ -94,6 +100,18 @@ class Quotation extends Model
     public function netTotal(): float
     {
         return round(max(0.0, (float) $this->subtotal - (float) $this->discount), 2);
+    }
+
+    /** An amount in the quotation's currency: "USD 1,000.00" or "Rs 1,000.00". */
+    public function money(float|string|null $amount): string
+    {
+        return $this->currency !== null ? $this->currency->format($amount) : 'Rs '.number_format((float) $amount, 2);
+    }
+
+    /** "USD", or "Rs" for rupees: for column headings and field labels. */
+    public function currencyCode(): string
+    {
+        return $this->currency?->value ?? 'Rs';
     }
 
     public function statusLabel(): string

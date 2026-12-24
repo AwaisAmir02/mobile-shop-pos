@@ -1,5 +1,7 @@
 {{-- My Route › Book: one customer's order, priced and saved as the office form does (BooksOrderLines). --}}
 <section class="space-y-4" data-route-booking>
+    {{-- Where they are as they open this customer, kept with the order they book. --}}
+    <x-sales-orders.location wire:key="location-{{ $customer->id }}" />
     <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
             <h2 class="truncate text-lg font-bold text-ink">{{ $customer->displayName() }}</h2>

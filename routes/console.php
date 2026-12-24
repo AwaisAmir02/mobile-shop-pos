@@ -24,11 +24,14 @@ Schedule::command('billing:renewal-reminders')->hourly()->withoutOverlapping();
 Schedule::command('backup:run')->dailyAt('03:30')->timezone('Asia/Karachi')->withoutOverlapping(120);
 Schedule::command('backup:monitor')->hourly()->withoutOverlapping();
 Schedule::command('couriers:refresh')->everyThirtyMinutes()->withoutOverlapping(25);
+Schedule::command('fiscal:send')->everyMinute()->withoutOverlapping(10);
 Schedule::command('credits:expire')->dailyAt('00:20')->timezone('Asia/Karachi')->withoutOverlapping();
 // Retail: loyalty points past the expiry the shop set.
 Schedule::command('loyalty:expire')->dailyAt('00:25')->timezone('Asia/Karachi')->withoutOverlapping();
 // Company group: retainers that bill themselves each month (App\Actions\Retainers).
 Schedule::command('retainers:bill')->dailyAt('00:40')->timezone('Asia/Karachi')->withoutOverlapping();
+// Food group: tiffin plans and standing orders billed each period (App\Actions\MealPlanBilling).
+Schedule::command('meal-plans:bill')->dailyAt('00:45')->timezone('Asia/Karachi')->withoutOverlapping();
 Schedule::command('members:sync-devices')->dailyAt('00:30')->timezone('Asia/Karachi')->withoutOverlapping();
 Schedule::command('services:reminders')->everyFifteenMinutes()->withoutOverlapping();
 // Salon / gym booking page: a lapsed waitlist offer passes to the next person waiting.

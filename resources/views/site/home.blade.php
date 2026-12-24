@@ -5,9 +5,19 @@
         ['Can a wholesaler or distributor use it?', 'Yes. Wholesalers, traders and distributors get trade prices per customer, credit limits, payment terms with a dues aging report, a cheque and PDC register, purchase returns and bonus stock — and distributors also get sales orders, load sheets, routes and trade schemes with claims.'],
         ['Does it work for salons, gyms and workshops?', 'Yes. Salons, spas, gyms and trainers get appointments and a walk-in queue, a service menu billed with products, staff commission that flows into payroll, memberships and packages, staff attendance and WhatsApp reminders, and gyms can check members in with a fingerprint device or a QR card. Repair workshops get job cards with estimates, parts from stock, advances and technician commission.'],
         ['Can a school or academy use it?', 'Yes. Schools, colleges and academies issue a month’s fee vouchers per family in one action, follow up defaulters, mark attendance with WhatsApp alerts to parents, and run exams with report cards. Schools and colleges also get timetables and transport routes; academies get batches with a teacher’s share of the fees.'],
-        ['Does it work for restaurants and bakeries?', 'Yes. Restaurants get tables, kitchen tickets by station, table QR ordering, bookings and split bills; home kitchens get delivery orders and riders; bakeries get production from recipes and cake orders; caterers get per-head quotes and deposits. Service charge and tax use your own rates: HisabOKitab doesn’t file anything with a tax department.'],
+        ['Does it work for restaurants and bakeries?', 'Yes. Restaurants get tables, kitchen tickets by station, table QR ordering, bookings and split bills; home '
+            .'kitchens get delivery orders and riders; bakeries get production from recipes and cake orders; caterers get per-head quotes and deposits. Service charge and '
+            .'tax use your own rates, and once you connect PRA, SRB or KPRA, each taxed bill is sent to them.'],
         ['Can a courier company use it?', 'Yes, from a local COD delivery company to a network with branches and franchises. Book parcels one by one or from a file, print barcode labels, hand riders their run sheet, take a photo and the receiver’s name at the door, and settle each shipper’s COD less your charges. A network also gets bags and trips between cities, each branch’s own cash, franchise accounts and a login for its shippers. It’s new, so we’ll set up your first branch and parcels with you.'],
-        ['Can a factory, importer or agency use it?', 'Yes. Manufacturers record production from a bill of materials, with labour and overhead per unit and rejects, and a run is stopped when materials are short. Every company sends quotations and proforma invoices, bills with sales tax at its own rates and both NTNs on the invoice, and records tax a client withheld. Factories also run work orders and job work; importers follow each shipment, spread landed cost into the goods and buy in foreign currency; agencies bill projects by milestone and monthly retainers that invoice themselves, and log hours to see each project’s profit. HisabOKitab doesn’t file anything with FBR.'],
+        ['Can a factory, importer or agency use it?', 'Yes. Manufacturers record production from a bill of materials, with labour and overhead per unit and rejects, and a '
+            .'run is stopped when materials are short. Every company sends quotations and proforma invoices, bills with sales tax at its own rates and both NTNs on the '
+            .'invoice, and records tax a client withheld. Factories also run work orders and job work; importers follow each shipment, spread landed cost into the goods '
+            .'and buy in foreign currency; agencies bill projects by milestone and monthly retainers that invoice themselves, and log hours to see each project’s profit. '
+            .'Once you connect FBR or your province’s tax authority, each taxed bill is sent to them.'],
+        ['Does it send my bills to FBR, PRA, SRB or KPRA?', 'Yes, once you enter the credentials they give you in Settings. Each taxed bill is then sent '
+            .'as you make it, with their invoice number and QR code printed on it. You register with the authority yourself. For FBR, the token comes from '
+            .'PRAL or another licensed integrator you appoint: FBR’s rules (Sales Tax General Order 46/2026) don’t let a software company like us request '
+            .'or hold one for you. Until you connect, tax uses your own rates and nothing is sent. You still file your returns the way you do now.'],
         ['Can customers return or exchange items?', 'Yes, on every plan. Take items back against the original invoice with a credit note PDF, refund in cash or as store credit, or exchange for another item in one step. You can also run promotions with start and end dates that apply at the counter automatically.'],
         ['Do I need to install anything?', 'No. HisabOKitab runs in your browser on a phone, tablet or computer. Log in and start selling.'],
         ['Is it available in Urdu?', 'Every screen has a guide in Roman Urdu and English, and the WhatsApp chatbot replies to customers in Urdu or English, whichever they write in.'],
@@ -33,7 +43,7 @@
             'Sales returns with credit notes', 'Store credit', 'One-step exchange', 'Scheduled promotions', 'Carton, pack and piece selling',
             'IMEI validation', 'Warranty check', 'Instalment sales', 'Used-phone buyback and trade-in',
             'Salt and generic name search with substitutes', 'DRAP registration numbers', 'Batch numbers', 'Prescription and controlled-drug register',
-            'Size-by-colour stock grid', 'Barcode label printing', 'Customer ledger link', 'JazzCash customer payments', 'Courier booking with Leopards and PostEx',
+            'Size-by-colour stock grid', 'Barcode label printing', 'Customer ledger link', 'JazzCash customer payments', 'Courier booking with Leopards, PostEx, TCS, Trax and M&P',
             'Wholesale and trade price lists', 'Customer credit limits', 'Dues aging report', 'Cheque and PDC register', 'Purchase returns with debit notes', 'Contra settlement',
             'Sales orders and load sheets', 'Delivery routes and bookers', 'Trade schemes and claims',
             'Delivery charges', 'Courier COD payout reconciliation', 'RTO parcel returns', 'Daraz order and payout imports', 'Shopify and WooCommerce stock sync', 'Order payment links',
@@ -315,9 +325,11 @@
             @endforeach
         </div>
 
-        <div class="mt-10">
-            <x-site.roadmap />
-        </div>
+        @if (\App\Support\SiteFeatures::ROADMAP !== [])
+            <div class="mt-10">
+                <x-site.roadmap />
+            </div>
+        @endif
 
         <div class="mt-6 flex flex-col items-start gap-4 rounded-2xl border border-dashed border-slate-300 p-6 sm:flex-row sm:items-center sm:justify-between" data-reveal>
             <div>

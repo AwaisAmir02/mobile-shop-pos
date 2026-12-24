@@ -25,4 +25,10 @@ enum SharedTool: string
      * still need, less what is already on order. Turned into a purchase order on the usual form.
      */
     case PurchaseSuggestions = 'purchase_suggestions';
+
+    /**
+     * Staff leave (App\Actions\Leaves): the shop's own kinds of leave, yearly days, requests and
+     * approvals. Every sub-type has staff, so every one has it; its plan row lets a plan leave it out.
+     */
+    case StaffLeave = 'staff_leave';
 }

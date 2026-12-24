@@ -20,7 +20,13 @@ class JobCard extends Model
 {
     use BelongsToShop, BelongsToBranch;
 
-    protected $fillable = ['shop_id', 'branch_id', 'customer_id', 'technician_id', 'status', 'received_on', 'promised_on', 'site_visit', 'site_address', 'visit_charge', 'estimate_total', 'estimate_approved_at', 'estimate_approved_via', 'warranty_days', 'warranty_until', 'next_service_days', 'service_due_on', 'service_reminded_at', 'notes', 'ready_at', 'delivered_at', 'sale_id', 'user_id', 'cancelled_at', 'cancelled_by', 'cancel_reason'];
+    protected $fillable = [
+        'shop_id', 'branch_id', 'customer_id', 'amc_contract_id', 'technician_id', 'status', 'received_on',
+        'promised_on', 'site_visit', 'site_address', 'visit_charge', 'estimate_total', 'estimate_approved_at',
+        'estimate_approved_via', 'warranty_days', 'warranty_until', 'next_service_days', 'service_due_on',
+        'service_reminded_at', 'notes', 'ready_at', 'delivered_at', 'sale_id', 'user_id', 'cancelled_at',
+        'cancelled_by', 'cancel_reason',
+    ];
 
     protected $attributes = ['status' => 'received', 'site_visit' => false, 'visit_charge' => 0];
 
@@ -48,6 +54,22 @@ class JobCard extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** The maintenance contract it was raised under, if any (App\Actions\AmcContracts). */
+    public function amcContract(): BelongsTo
+    {
+        return $this->belongsTo(AmcContract::class);
+    }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(JobCardPhoto::class)->orderBy('id');
+    }
+
+    public function checks(): HasMany
+    {
+        return $this->hasMany(JobCardCheck::class)->orderBy('position');
     }
 
     public function technician(): BelongsTo

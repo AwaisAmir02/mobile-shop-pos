@@ -53,5 +53,28 @@ return [
                 ],
             ],
         ],
+        [
+            'id' => 'crew',
+            'heading' => 'Event chalana',
+            'intro' => 'Kaun kaam karega, kya saath jayega aur kab, sab team ke liye event sheet par chhapta hai.',
+            'items' => [
+                [
+                    'label' => 'Staff',
+                    'text' => 'Aap ka staff ya din ke liye rakhe log, un ka kaam aur kab pohanchenge. Cost sirf planning ke liye: payment Payroll se karein.',
+                ],
+                [
+                    'label' => 'Equipment',
+                    'text' => 'Apna ya kiraye ka, kis se aur kitne ka. Wapas aane par har cheez tick karein. Kiraya Expenses mein likhein.',
+                ],
+                [
+                    'label' => 'Timings',
+                    'text' => 'Din tarteeb se: loading, rawangi, setup, serving.',
+                ],
+                [
+                    'label' => 'Event sheet',
+                    'text' => 'Kitchen aur floor ke liye PDF: menu, prep list, staff, equipment aur timings. Qeematein nahin.',
+                ],
+            ],
+        ],
     ],
 ];

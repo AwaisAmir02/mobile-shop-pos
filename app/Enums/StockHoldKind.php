@@ -17,6 +17,8 @@ enum StockHoldKind: string
     case StoreOrder = 'store_order';
     /** A part priced on an open job card (repair workshops), until the job is billed or cancelled. */
     case JobCard = 'job_card';
+    /** Clothing: items put aside for a customer against a deposit, until picked up or let go. */
+    case Layaway = 'layaway';
 
     /** As it reads in "... is held for booked orders". */
     public function heldFor(): string
@@ -26,6 +28,7 @@ enum StockHoldKind: string
             self::WhatsAppOrder => 'pending WhatsApp orders',
             self::StoreOrder => 'pending online-store orders',
             self::JobCard => 'open job cards',
+            self::Layaway => 'layaways',
         };
     }
 }

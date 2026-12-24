@@ -25,8 +25,10 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Recipes and the stock they take (Food group P1): a menu item's recipe, an
- * add-on's own recipe ("extra cheese"), a deal's parts, and a bakery
- * product's recipe for one unit of it (ProductionRuns).
+ * add-on's own recipe ("extra cheese"), a deal's parts, a bakery product's
+ * recipe for one unit of it (ProductionRuns), and the products a service uses
+ * up each time it is done (a salon's colour, a workshop's AC gas). A service
+ * follows the kitchen's rule below: what was used is taken, never refused.
  *
  * Stock is taken when the bill is made (ServiceLines::record, for menu lines)
  * or the production run is recorded, never when the kitchen ticket prints.
@@ -184,16 +186,58 @@ class Recipes
         }
     }
 
+    /** @return array<int, int|float> product id => quantity that $quantity of a service uses up */
+    public static function needsForService(int $serviceItemId, int|float $quantity): array
+    {
+        $needs = [];
+
+        foreach (self::lines(RecipeOwner::ServiceItem, [$serviceItemId]) as $line) {
+            $needs[$line->product_id] = Quantity::add($needs[$line->product_id] ?? 0, Quantity::normalize((float) $line->quantity * (float) $quantity));
+        }
+
+        return $needs;
+    }
+
+    /** Whether a bill has a line that takes stock this way: a menu line, or a service that uses products. */
+    public static function takesStock(Sale $sale): bool
+    {
+        $lines = SaleItem::withoutGlobalScopes()->where('sale_id', $sale->id);
+
+        return (clone $lines)->where('line_kind', SaleLineKind::Menu->value)->exists()
+            || RecipeLine::withoutGlobalScopes()
+                ->where('recipeable_type', RecipeOwner::ServiceItem->value)
+                ->whereIn('recipeable_id', (clone $lines)->where('line_kind', SaleLineKind::Service->value)->whereNotNull('service_item_id')->select('service_item_id'))
+                ->exists();
+    }
+
     /**
      * After CreateSale saved a bill: each menu line takes its recipe from
-     * stock, and keeps the exact cost of what was taken (line_cost) and that
-     * cost per unit (cost_price, for the per-item reports). A line with no
-     * recipe costs nothing and takes nothing.
+     * stock, and each service line the products its service uses, and keeps
+     * the exact cost of what was taken (line_cost) and that cost per unit
+     * (cost_price, for the per-item reports). A menu line with no recipe costs
+     * nothing and takes nothing; a service with no products is left as it was.
      */
     public static function takeForSale(Sale $sale): void
     {
-        $items = SaleItem::withoutGlobalScopes()->where('sale_id', $sale->id)->where('line_kind', SaleLineKind::Menu->value)->orderBy('id')->get();
         $date = Carbon::parse($sale->created_at)->toDateString();
+
+        foreach (SaleItem::withoutGlobalScopes()->where('sale_id', $sale->id)->where('line_kind', SaleLineKind::Service->value)->whereNotNull('service_item_id')->orderBy('id')->get() as $item) {
+            $needs = self::needsForService((int) $item->service_item_id, Quantity::normalize($item->quantity));
+
+            if ($needs === []) {
+                continue;
+            }
+
+            $cost = 0.0;
+
+            foreach ($needs as $productId => $quantity) {
+                $cost += self::take((int) $productId, $quantity, $sale->shop_id, $date, ['sale_id' => $sale->id, 'sale_item_id' => $item->id], StockMovementKind::ServiceUse);
+            }
+
+            $item->forceFill(['line_cost' => round($cost, 2), 'cost_price' => round($cost / max(1, (float) $item->quantity), 2)])->save();
+        }
+
+        $items = SaleItem::withoutGlobalScopes()->where('sale_id', $sale->id)->where('line_kind', SaleLineKind::Menu->value)->orderBy('id')->get();
 
         foreach ($items as $item) {
             $orderItem = $item->food_order_item_id !== null ? FoodOrderItem::withoutGlobalScopes()->find($item->food_order_item_id) : null;
@@ -215,7 +259,12 @@ class Recipes
     /** CancelSale: what the bill took goes back to the batches it came from. Shortfalls were never taken. */
     public static function giveBackForSale(Sale $sale): void
     {
-        self::giveBack(FoodIngredientUse::withoutGlobalScopes()->where('sale_id', $sale->id)->where('shortfall', false)->get());
+        $uses = FoodIngredientUse::withoutGlobalScopes()->where('sale_id', $sale->id)->where('shortfall', false)->get();
+        $services = SaleItem::withoutGlobalScopes()->where('sale_id', $sale->id)->where('line_kind', SaleLineKind::Service->value)->pluck('id')->all();
+        [$forServices, $forMenu] = $uses->partition(fn (FoodIngredientUse $use) => in_array($use->sale_item_id, $services, false));
+
+        self::giveBack($forMenu);
+        self::giveBack($forServices, StockMovementKind::ServiceUseReturned);
     }
 
     /**

@@ -17,4 +17,5 @@ enum WholesaleTool: string
     case SalesOrders = 'orders';            // W7: booked orders, load sheets, challans
     case Routes = 'routes';                 // W8: delivery routes and bookers
     case Schemes = 'schemes';               // W9: buy X get Y and the claims on them
+    case Bilty = 'bilty';                   // goods sent by a transporter: bilty number, vehicle, packages on the sale
 }

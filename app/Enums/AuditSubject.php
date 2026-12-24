@@ -3,10 +3,23 @@
 namespace App\Enums;
 
 use App\Models\Admission;
+use App\Models\BirthRecord;
+use App\Models\BloodDonation;
+use App\Models\BloodDonor;
+use App\Models\BloodIssue;
+use App\Models\BloodRequest;
+use App\Models\DeathRecord;
+use App\Models\EmergencyArrival;
+use App\Models\InpatientNote;
+use App\Models\InpatientVital;
 use App\Models\LabOrder;
+use App\Models\MedicationDose;
+use App\Models\MedicationOrder;
+use App\Models\MedicoLegalCase;
 use App\Models\Patient;
 use App\Models\PatientPrescription;
 use App\Models\Shop;
+use App\Models\TransfusionReaction;
 use App\Models\Visit;
 
 /**
@@ -21,6 +34,19 @@ enum AuditSubject: string
     case Prescription = 'prescription';
     case LabOrder = 'lab_order';
     case Admission = 'admission';
+    case MedicationOrder = 'medication_order';
+    case MedicationDose = 'medication_dose';
+    case InpatientVital = 'inpatient_vital';
+    case InpatientNote = 'inpatient_note';
+    case EmergencyArrival = 'emergency_arrival';
+    case MedicoLegalCase = 'medico_legal_case';
+    case BirthRecord = 'birth_record';
+    case DeathRecord = 'death_record';
+    case BloodDonor = 'blood_donor';
+    case BloodDonation = 'blood_donation';
+    case BloodRequest = 'blood_request';
+    case BloodIssue = 'blood_issue';
+    case TransfusionReaction = 'transfusion_reaction';
     /** A shop-wide switch about who may see the records (the owner's clinical access). */
     case Setting = 'setting';
 
@@ -33,6 +59,19 @@ enum AuditSubject: string
             self::Prescription => PatientPrescription::class,
             self::LabOrder => LabOrder::class,
             self::Admission => Admission::class,
+            self::MedicationOrder => MedicationOrder::class,
+            self::MedicationDose => MedicationDose::class,
+            self::InpatientVital => InpatientVital::class,
+            self::InpatientNote => InpatientNote::class,
+            self::EmergencyArrival => EmergencyArrival::class,
+            self::MedicoLegalCase => MedicoLegalCase::class,
+            self::BirthRecord => BirthRecord::class,
+            self::DeathRecord => DeathRecord::class,
+            self::BloodDonor => BloodDonor::class,
+            self::BloodDonation => BloodDonation::class,
+            self::BloodRequest => BloodRequest::class,
+            self::BloodIssue => BloodIssue::class,
+            self::TransfusionReaction => TransfusionReaction::class,
             self::Setting => Shop::class,
         };
     }
@@ -45,6 +84,19 @@ enum AuditSubject: string
             self::Prescription => 'Prescription',
             self::LabOrder => 'Lab test',
             self::Admission => 'Admission',
+            self::MedicationOrder => 'Medicine order',
+            self::MedicationDose => 'Medicine dose',
+            self::InpatientVital => 'Vitals',
+            self::InpatientNote => 'Chart note',
+            self::EmergencyArrival => 'Emergency arrival',
+            self::MedicoLegalCase => 'Medico-legal case',
+            self::BirthRecord => 'Birth record',
+            self::DeathRecord => 'Death record',
+            self::BloodDonor => 'Blood donor',
+            self::BloodDonation => 'Blood donation',
+            self::BloodRequest => 'Blood request',
+            self::BloodIssue => 'Blood issued',
+            self::TransfusionReaction => 'Transfusion reaction',
             self::Setting => 'Access setting',
         };
     }

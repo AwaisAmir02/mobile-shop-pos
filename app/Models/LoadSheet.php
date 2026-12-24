@@ -25,6 +25,12 @@ class LoadSheet extends Model
         return $this->hasMany(SalesOrder::class);
     }
 
+    /** What went out on the van and came back (LoadSheets::vanStock); none when the load wasn't recorded. */
+    public function items(): HasMany
+    {
+        return $this->hasMany(LoadSheetItem::class);
+    }
+
     public function salesman(): BelongsTo
     {
         return $this->belongsTo(User::class, 'salesman_id');

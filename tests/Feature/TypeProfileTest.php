@@ -79,7 +79,7 @@ class TypeProfileTest extends TestCase
             'kiryana' => ['has' => self::SHOP, 'optional' => self::COUNTER, 'categories' => ['Grocery', 'Household'], 'tabs' => [...$retailTabs, 'modules'], 'menu' => $retailMenu],
             'pharmacy' => ['has' => self::SHOP, 'categories' => ['Medicines', 'Personal care'], 'terms' => ['products' => 'Medicines & Products'], 'tabs' => $retailTabs,
                 'menu' => array_map(fn ($label) => $label === 'Products' ? 'Medicines & Products' : $label, $retailMenu)],
-            'clothing' => ['has' => self::SHOP, 'categories' => ['Men', 'Women', 'Kids'], 'tabs' => $retailTabs, 'menu' => $retailMenu],
+            'clothing' => ['has' => self::SHOP, 'categories' => ['Men', 'Women', 'Kids'], 'tabs' => $retailTabs, 'menu' => [...$retailMenu, 'Alterations', 'Layaway']],
             'other' => ['has' => self::SHOP, 'optional' => self::COUNTER, 'categories' => ['General'], 'tabs' => [...$retailTabs, 'modules'], 'menu' => $retailMenu],
 
             'wholesaler' => ['has' => self::SHOP, 'categories' => ['General'], 'terms' => $wholesale, 'tabs' => $shopTabs, 'menu' => $wholesaleMenu],
@@ -98,16 +98,16 @@ class TypeProfileTest extends TestCase
             'gym' => [...$salonSet, 'categories' => ['Supplements', 'Accessories'], 'terms' => $fitness, 'menu' => $fitnessMenu],
             'personal_training' => [...$salonSet, 'categories' => ['Supplements', 'Accessories'], 'terms' => $fitness, 'menu' => $fitnessMenu],
             'repair_workshop' => ['has' => self::SHOP, 'categories' => ['Spare parts'], 'terms' => ['products' => 'Parts', 'sales' => 'Billing'], 'tabs' => $shopTabs,
-                'menu' => [...$base, 'Billing', 'Promotions', 'Customers', 'Udhaar', 'Job Cards', 'Service Menu', 'Parts', 'Stock In', 'Vendors', 'Staff', 'Get a Website']],
+                'menu' => [...$base, 'Billing', 'Promotions', 'Customers', 'Udhaar', 'Job Cards', 'Maintenance Contracts', 'Service Menu', 'Parts', 'Stock In', 'Vendors', 'Staff', 'Get a Website']],
 
             'school' => [...$schoolSet, 'terms' => $school('School')],
-            'college' => [...$schoolSet, 'terms' => $school('College')],
+            'college' => [...$schoolSet, 'terms' => $school('College'), 'menu' => [...$schoolMenu, 'Semesters']],
             'academy' => [...$schoolSet, 'terms' => $school('Academy'), 'menu' => [...array_diff($schoolMenu, ['Timetable', 'Transport']), 'Batches']],
 
             'restaurant' => [...$kitchenSet, 'menu' => [...$foodMenu, 'Ingredients & Stock', 'Kitchen', 'Riders', 'Reservations', 'Platform Orders']],
-            'home_kitchen' => [...$kitchenSet, 'menu' => [...$foodMenu, 'Ingredients & Stock', 'Kitchen', 'Riders', 'Platform Orders']],
+            'home_kitchen' => [...$kitchenSet, 'menu' => [...$foodMenu, 'Ingredients & Stock', 'Kitchen', 'Riders', 'Platform Orders', 'Tiffin Plans']],
             'bakery' => ['has' => self::SHOP, 'categories' => ['Bakery', 'Sweets'], 'terms' => $food('Items & Ingredients'), 'tabs' => [...self::TABS, ...self::STOCK_TABS],
-                'menu' => [...$foodMenu, 'Sales', 'Promotions', 'Items & Ingredients', 'Riders', 'Production', 'Cake Orders', 'Platform Orders', 'Purchase Suggestions']],
+                'menu' => [...$foodMenu, 'Sales', 'Promotions', 'Items & Ingredients', 'Riders', 'Production', 'Cake Orders', 'Platform Orders', 'Purchase Suggestions', 'Standing Orders']],
             'catering' => [...$kitchenSet, 'terms' => [...$food('Ingredients & Stock'), ...$clients],
                 'menu' => [...array_diff($foodMenu, ['Customers']), 'Clients', 'Ingredients & Stock', 'Catering', 'Purchase Suggestions']],
 
@@ -119,7 +119,7 @@ class TypeProfileTest extends TestCase
 
             'clinic' => $clinic,
             // A hospital's owner doesn't open clinical records until they switch it on, so no Lab or Dispensary.
-            'hospital' => [...$clinic, 'menu' => [...array_diff($clinic['menu'], ['Lab', 'Dispensary']), 'Beds', 'Theatre']],
+            'hospital' => [...$clinic, 'menu' => [...array_diff($clinic['menu'], ['Lab', 'Dispensary']), 'Beds', 'CSSD', 'Emergency', 'Theatre']],
 
             'local_courier' => $courier,
             'courier_network' => ['menu' => [...$courier['menu'], 'Hubs & Bags', 'Franchises']] + $courier,

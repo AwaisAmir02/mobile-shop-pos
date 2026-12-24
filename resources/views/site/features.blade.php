@@ -61,9 +61,11 @@
         </div>
     </section>
 
-    <div class="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
-        <x-site.roadmap />
-    </div>
+    @if (\App\Support\SiteFeatures::ROADMAP !== [])
+        <div class="mx-auto max-w-7xl px-4 pt-24 sm:px-6 lg:px-8">
+            <x-site.roadmap />
+        </div>
+    @endif
 
     <div class="pt-24">
         <x-site.cta />

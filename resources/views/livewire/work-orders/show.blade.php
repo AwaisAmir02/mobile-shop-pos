@@ -9,6 +9,7 @@ use App\Enums\CompanyTool;
 use App\Enums\RecipeOwner;
 use App\Enums\RejectReason;
 use App\Enums\WorkOrderStatus;
+use App\Livewire\Concerns\RecordsByproducts;
 use App\Livewire\Concerns\RecordsFinalInspection;
 use App\Livewire\Concerns\SchedulesWorkOrders;
 use App\Livewire\Concerns\ShowsOrderCapacity;
@@ -33,7 +34,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
 {
-    use RecordsFinalInspection, SchedulesWorkOrders, ShowsOrderCapacity, Toasts;
+    use RecordsByproducts, RecordsFinalInspection, SchedulesWorkOrders, ShowsOrderCapacity, Toasts;
 
     public string $dueOn = '';
 
@@ -111,10 +112,10 @@ new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
         $this->act(
             fn () => $this->withFinalInspection(fn () => WorkOrders::complete(
                 $this->workOrder, $this->made, $this->rejected, $this->rejects, $this->madeOn, $this->expiryDate ?: null, $this->final,
-                $this->outsideCharge === '' ? 0 : $this->outsideCharge, $this->completeNote, Auth::id(),
+                $this->outsideCharge === '' ? 0 : $this->outsideCharge, $this->completeNote, Auth::id(), $this->byproducts,
             )),
             'Into stock.',
-            ['made', 'rejected', 'outsideCharge', 'completeNote', 'expiryDate'],
+            ['made', 'rejected', 'outsideCharge', 'completeNote', 'expiryDate', 'byproducts'],
         );
         $this->rejects = [['reason' => '', 'quantity' => '', 'note' => '']];
     }
@@ -172,7 +173,8 @@ new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
             'salesOrders' => $this->salesOrderOptions(),
             'seesSalesOrders' => $this->seesSalesOrders(),
             'figures' => WorkOrders::figures($this->workOrder),
-            'runs' => $this->workOrder->runs()->with(['rejects', 'batch'])->get(),
+            'runs' => $this->workOrder->runs()->with(['rejects', 'batch', 'byproducts'])->get(),
+            'byproductChoices' => $this->byproducts !== [] ? $this->byproductChoices($this->workOrder->product_id) : collect(),
             'materials' => Product::query()->where('id', '!=', $this->workOrder->product_id)->orderBy('name')->limit(500)->get(['id', 'name', 'unit', 'stock_quantity']),
             'reasons' => RejectReason::cases(),
             'finalChecks' => $this->workOrder->isOpen() ? $this->finalChecks((int) $this->workOrder->product_id) : collect(),
@@ -326,6 +328,7 @@ new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
                         @endforeach
                         <x-ui.button size="sm" variant="ghost" wire:click="addRejectRow">Another reason</x-ui.button>
                     </div>
+                    @include('livewire.production.partials.byproducts')
                     @include('livewire.quality.partials.final-checks')
                     <label class="flex items-center gap-2 text-sm text-ink"><input type="checkbox" wire:model="final" class="rounded border-line-strong text-link focus:ring-link" /> This finishes the order (it takes every material it still holds)</label>
                     <x-ui.field label="Note" name="completeNote" for="completeNote" help="Optional"><x-ui.input wire:model="completeNote" id="completeNote" maxlength="255" /></x-ui.field>
@@ -354,7 +357,8 @@ new #[Layout('layouts.app')] #[Title('Work Order')] class extends Component
             @foreach ($runs as $run)
                 <tr wire:key="run-{{ $run->id }}" @class(['opacity-60' => $run->isCancelled()])>
                     <td class="px-4 py-2.5 text-sm text-ink">{{ $run->made_on->format('d M Y') }}<span class="block text-xs text-ink-faint">Production #{{ $run->id }}{{ $run->isCancelled() ? ' · cancelled' : '' }}</span></td>
-                    <td class="px-4 py-2.5 text-sm text-ink">{{ \App\Support\Quantity::plain(\App\Support\Quantity::subtract($run->quantity, $run->rejected_quantity)) }}</td>
+                    <td class="px-4 py-2.5 text-sm text-ink">{{ \App\Support\Quantity::plain(\App\Support\Quantity::subtract($run->quantity, $run->rejected_quantity)) }}
+                        @include('livewire.production.partials.byproduct-list')</td>
                     <td class="px-4 py-2.5 text-sm text-ink-muted">{{ \App\Support\Quantity::plain($run->rejected_quantity) }}@if ($run->rejects->isNotEmpty())<span class="block text-xs text-ink-faint">{{ $run->rejects->map(fn ($r) => \App\Support\Quantity::plain($r->quantity).' '.strtolower($r->reason->label()))->implode(', ') }}</span>@endif</td>
                     <td class="px-4 py-2.5 text-sm text-ink">{{ $run->batch ? 'Rs '.number_format((float) $run->batch->cost_price, 2) : '—' }}</td>
                     <td class="px-4 py-2.5 text-right text-sm">

@@ -7,6 +7,7 @@ use App\Enums\FulfillmentStatus;
 use App\Enums\NotificationStatus;
 use App\Enums\NotificationType;
 use App\Models\Customer;
+use App\Models\OrderConfirmation;
 use App\Models\CustomerNotification;
 use App\Models\Product;
 use App\Models\Repair;
@@ -164,6 +165,26 @@ class CustomerNotifications
             $connection, $contact, NotificationType::ParcelUpdate, $parcel,
             $shop->invoiceDisplayName().', '.$parcel->tracking_number.': '.$sentence, [],
             'order_update', [$parcel->tracking_number, $shop->invoiceDisplayName(), $sentence],
+        );
+    }
+
+    /** A buyer asked to confirm an online or social order: the link to the Confirm / Cancel page. */
+    public function orderConfirmation(OrderConfirmation $confirmation, string $number, ?string $name, float $amount, ?int $userId): CustomerNotification
+    {
+        $shop = Shop::findOrFail($confirmation->shop_id);
+        $connection = $this->connectionFor($shop, NotificationType::OrderConfirmation);
+        $contact = CustomerMessenger::contactForPhone($connection, $confirmation->phone, $name)
+            ?? throw new RuntimeException('There is no valid phone number on order '.$number.'.');
+        $sentence = WhatsAppLanguage::t($contact, 'order_confirm_ask', [
+            'name' => filled($name) ? ' '.$name : '', 'shop' => $shop->invoiceDisplayName(), 'order' => $number,
+            'amount' => self::money($amount), 'link' => $confirmation->url(),
+        ]);
+
+        return $this->messenger->deliver(
+            $connection, $contact, NotificationType::OrderConfirmation, $confirmation,
+            $sentence, [],
+            'order_update', [$number, $shop->invoiceDisplayName(), $sentence],
+            $userId,
         );
     }
 

@@ -23,6 +23,14 @@ return [
                     'text' => 'The cash the rider takes from the receiver for the shipper. Leave it blank if the order is already paid.',
                 ],
                 [
+                    'label' => 'Ask the receiver for a code at the door (sent to their phone)',
+                    'text' => 'Ticked from the shipper\'s terms; change it for this parcel. The code goes on WhatsApp, or by SMS where that is switched on. The rider can\'t mark it delivered without it.',
+                ],
+                [
+                    'label' => 'Risky receiver',
+                    'text' => 'Earlier parcels to the same phone or address came back, or were refused at the door, for any of your shippers. Call before it goes out. Shippers never see this.',
+                ],
+                [
                     'label' => 'Charge',
                     'text' => 'From the shipper\'s rate card: zone, weight or size, fuel and COD fee.',
                 ],

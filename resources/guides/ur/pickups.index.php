@@ -24,5 +24,20 @@ return [
                 ],
             ],
         ],
+        [
+            'id' => 'reverse',
+            'heading' => 'Buyer ki wapsi',
+            'items' => [
+                [
+                    'label' => 'Reverse Pickup',
+                    'text' => 'Buyer koi cheez shipper ko wapas bhejta hai. Kahan se lena hai aur kahan dena hai likhein: shipper ke naam parcel book hota hai, un ke rate card par charge, aur buyer ke darwaze par pickup. Is par koi cash nahin liya jata.',
+                    'needs' => 'parcels',
+                ],
+                [
+                    'label' => 'Reverse',
+                    'text' => 'Yeh pickup ek buyer ki wapsi hai. Collected sirf wohi parcel leta hai. Parcel cancel karein to pickup bhi cancel ho jata hai.',
+                ],
+            ],
+        ],
     ],
 ];

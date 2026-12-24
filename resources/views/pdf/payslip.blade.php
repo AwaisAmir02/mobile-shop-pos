@@ -90,6 +90,22 @@
         <tr class="total"><td>Net Pay</td><td class="text-right">Rs {{ number_format($payslip->net_pay, 2) }}</td></tr>
     </table>
 
+    @if ((float) $payslip->employer_eobi > 0 || (float) $payslip->employer_social_security > 0)
+        <table class="items">
+            <thead>
+                <tr><th>Paid by the employer (not taken from pay)</th><th class="text-right">Amount</th></tr>
+            </thead>
+            <tbody>
+                @if ((float) $payslip->employer_eobi > 0)
+                    <tr><td>EOBI</td><td class="text-right">Rs {{ number_format($payslip->employer_eobi, 2) }}</td></tr>
+                @endif
+                @if ((float) $payslip->employer_social_security > 0)
+                    <tr><td>Social security</td><td class="text-right">Rs {{ number_format($payslip->employer_social_security, 2) }}</td></tr>
+                @endif
+            </tbody>
+        </table>
+    @endif
+
     <div class="footer">
         <div class="powered-by">{{ config('branding.powered_by') }}</div>
     </div>

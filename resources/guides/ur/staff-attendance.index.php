@@ -34,6 +34,10 @@ return [
                     'label' => 'Days present in',
                     'text' => 'Us mahine ki daily-wage payslip inhi dinon se shuru hoti hai. Payslip par aap badal sakte hain.',
                 ],
+                [
+                    'label' => 'Staff leave',
+                    'text' => 'Manzoor paid chhutti bhi ginti hai. Chhutti par shakhs ke saamne waqt ki jagah badge nazar aata hai.',
+                ],
             ],
         ],
     ],

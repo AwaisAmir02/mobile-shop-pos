@@ -51,5 +51,17 @@ return [
                 ],
             ],
         ],
+        [
+            'id' => 'academic',
+            'heading' => 'Academic record',
+            'intro' => 'Semesters wali class ke student ke liye: har published semester ke courses, grades aur GPA, aur CGPA.',
+            'tool' => 'semesters',
+            'items' => [
+                [
+                    'label' => 'Transcript',
+                    'text' => 'Har published semester aap ke letterhead par chhapta hai. Dobara parha gaya course CGPA mein ek hi dafa, behtar grade par ginta hai; doosri koshish "not counted" dikhti hai.',
+                ],
+            ],
+        ],
     ],
 ];

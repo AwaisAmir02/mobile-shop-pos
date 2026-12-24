@@ -19,6 +19,7 @@ use App\Models\Scopes\ExcludesCancelledScope;
 use App\Models\Shop;
 use App\Support\BranchContext;
 use App\Support\FeeShares;
+use App\Support\PayrollTax;
 use App\Support\Tips;
 use App\Support\StaffEarnings;
 use Carbon\Carbon;
@@ -51,7 +52,8 @@ class Payroll
             ->orderBy('name')
             ->get();
 
-        $defaults = DeductionType::where('shop_id', $shopId)->where('is_active', true)->whereNotNull('default_amount')->where('default_amount', '>', 0)->get();
+        $defaults = DeductionType::where('shop_id', $shopId)->where('is_active', true)->whereNotNull('default_amount')->where('default_amount', '>', 0)
+            ->whereNull('statutory')->get();
 
         foreach ($employees as $employee) {
             $created += DB::transaction(function () use ($employee, $month, $defaults, $userId) {
@@ -86,6 +88,8 @@ class Payroll
                 Tips::prefill($payslip);
                 // A daily wage starts with the days present (Services group staff attendance).
                 StaffAttendance::prefillDays($payslip);
+                // Income tax and EOBI from pay, and the employer's shares, when the shop has them on.
+                PayrollTax::apply($payslip);
 
                 $payslip->load('lines');
                 $payslip->recalculate($payslip->lines);
@@ -150,6 +154,8 @@ class Payroll
             $payslip->recalculate($lines);
 
             self::assertPayable($payslip, Employee::whereKey($payslip->employee_id)->lockForUpdate()->firstOrFail());
+            // The employer's shares follow the pay; the tax and EOBI lines are whatever the owner left on the form.
+            PayrollTax::fillEmployer($payslip, PayrollTax::suggest($payslip, $payslip->grossEarnings()));
 
             $payslip->save();
             $payslip->lines()->delete();

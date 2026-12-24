@@ -24,6 +24,8 @@ return [
                 ['label' => 'Paid', 'text' => 'Ab tak kitna mila. Badge par Paid, Partial ya Unpaid likha hota hai.'],
                 ['label' => 'Paid by', 'text' => 'Is sale ki har payment aur woh kaise aayi, agar darj ki gayi ho.'],
                 ['label' => 'Download PDF', 'text' => 'Wahi PDF invoice, kabhi bhi.'],
+                ['label' => 'Reported, Waiting to send, Not accepted', 'text' => 'Jo shop FBR, PRA, SRB ya KPRA se connected hai: is bill ki report kahan tak pohanchi, aur accept hone par authority ka number. '
+                    .'Waiting bill khud dobara bheje jaate hain. Jo accept nahi hua, us mein likhi ghalti theek karein (aksar product ka HS code), phir Send again dabayein.', 'owner' => true],
             ],
         ],
         [

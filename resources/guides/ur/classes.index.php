@@ -27,6 +27,16 @@ return [
                     'label' => 'Add Subject',
                     'text' => 'Subject aur us ka pass mark %, us ke har paper ke liye.',
                 ],
+                [
+                    'label' => 'Credit hours',
+                    'text' => 'Semester course ke liye: us ka code aur credit hours. Credit hours ke baghair students us course mein register nahin ho sakte.',
+                    'tool' => 'semesters',
+                ],
+                [
+                    'label' => 'Semesters & GPA',
+                    'text' => 'Class par yeh chunein to woh semesters mein chalti hai (BS programme): har semester students apne courses register karte hain, GPA aur CGPA milta hai, aur fees mahana ki jagah semester ki. FA/FSc classes Annual hi rehti hain.',
+                    'tool' => 'semesters',
+                ],
             ],
         ],
     ],

@@ -54,6 +54,7 @@ return [
     'order_rejected' => 'Maazrat, hum aapka order :order accept nahi kar sake.',
     'order_rejected_reason' => 'Wajah: :reason',
     'order_limit' => 'Maazrat, :shop abhi mazeed WhatsApp orders nahi le sakti. Aapka cart mehfooz hai, shop aapko yahin khud jawab degi.',
+    'order_confirm_ask' => "Assalam o Alaikum:name! :shop ke paas aapka order :order (Rs :amount) hai. Meharbani kar ke yahan confirm ya cancel karein: :link",
     'ordering_off' => ':shop abhi WhatsApp par order nahi le rahi. Shop se baat karne ke liye neeche tap karein.',
     'say_hi_again' => 'Dobara dekhne ke liye hi likhein.',
 

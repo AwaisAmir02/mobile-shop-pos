@@ -22,6 +22,8 @@ class Opd
 
     public const CONSULTATION = 'Consultation';
 
+    public const EMERGENCY = 'Emergency consultation';
+
     /** Books a time with a doctor, or (no time) gives the next walk-in token for that doctor today. */
     public static function book(Patient $patient, int $doctorEmployeeId, string $date, ?string $time, ?string $notes, ?int $userId): Appointment
     {

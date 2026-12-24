@@ -8,8 +8,13 @@ use App\Actions\Doctors;
 use App\Actions\Opd;
 use App\Models\Admission;
 use App\Models\Appointment;
+use App\Models\BirthRecord;
+use App\Models\BloodCrossmatch;
+use App\Models\BloodIssue;
 use App\Models\Customer;
+use App\Models\DeathRecord;
 use App\Models\LabOrder;
+use App\Models\MedicoLegalCase;
 use App\Models\Patient;
 use App\Models\PatientPrescription;
 use App\Models\Shop;
@@ -20,8 +25,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * A clinic's printouts: the prescription and lab report on its letterhead
- * with the doctor's registration number, the discharge summary, the OPD
- * token slip and an admission's bill. Urdu lines print in Roman Urdu, as
+ * with the doctor's registration number, the discharge summary, the birth
+ * slip and death certificate, the OPD token slip and an admission's bill. Urdu lines print in Roman Urdu, as
  * the app writes Urdu everywhere: the PDF engine can't join Urdu script.
  */
 class HealthPdfService
@@ -58,6 +63,60 @@ class HealthPdfService
             'doctor' => Doctors::forEmployee($admission->shop_id, $admission->employee_id),
             'date' => Carbon::instance($admission->discharged_at ?? now())->timezone('Asia/Karachi'),
             'amendments' => ClinicalRecords::amendments($admission),
+        ]);
+    }
+
+    /** The birth notification the family takes to the union council or NADRA, on the hospital's letterhead. */
+    public function birthSlip(BirthRecord $record): StreamedResponse
+    {
+        $record->loadMissing('mother', 'admission');
+
+        return $this->stream('pdf.health.birth-slip', $record->shop_id, $record->mother, $record->record_no, [
+            'record' => $record,
+            'doctor' => Doctors::forEmployee($record->shop_id, $record->employee_id),
+            'date' => Carbon::instance($record->born_at)->timezone('Asia/Karachi'),
+            'amendments' => ClinicalRecords::amendments($record),
+        ]);
+    }
+
+    public function deathCertificate(DeathRecord $record): StreamedResponse
+    {
+        $record->loadMissing('patient', 'admission', 'arrival');
+
+        return $this->stream('pdf.health.death-certificate', $record->shop_id, $record->patient, $record->record_no, [
+            'record' => $record,
+            'doctor' => Doctors::forEmployee($record->shop_id, $record->employee_id),
+            'date' => Carbon::instance($record->died_at)->timezone('Asia/Karachi'),
+            'amendments' => ClinicalRecords::amendments($record),
+        ]);
+    }
+
+    /** The slip that goes with a bag of blood to the bedside: what was matched, who signed it out, and the checks there. */
+    public function bloodIssue(BloodIssue $issue): StreamedResponse
+    {
+        $issue->loadMissing('unit', 'patient', 'user', 'releasedBy', 'request.admission');
+        $request = $issue->request;
+
+        return $this->stream('pdf.health.blood-issue', $issue->shop_id, $issue->patient, $issue->unit->unit_no, [
+            'issue' => $issue,
+            'unit' => $issue->unit,
+            'request' => $request,
+            'match' => BloodCrossmatch::withoutGlobalScopes()->where('blood_request_id', $request->id)->where('blood_unit_id', $issue->blood_unit_id)->latest('id')->first(),
+            'doctor' => Doctors::forEmployee($issue->shop_id, $request->employee_id),
+            'date' => Carbon::instance($issue->issued_at)->timezone('Asia/Karachi'),
+        ]);
+    }
+
+    /** The medico-legal report: the police's copy of the MLC register entry. */
+    public function mlcReport(MedicoLegalCase $record): StreamedResponse
+    {
+        $record->loadMissing('patient', 'admission', 'arrival');
+
+        return $this->stream('pdf.health.mlc-report', $record->shop_id, $record->patient, $record->mlc_no, [
+            'record' => $record,
+            'doctor' => Doctors::forEmployee($record->shop_id, $record->employee_id),
+            'date' => Carbon::instance($record->reported_at)->timezone('Asia/Karachi'),
+            'amendments' => ClinicalRecords::amendments($record),
         ]);
     }
 

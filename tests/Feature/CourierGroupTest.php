@@ -63,7 +63,8 @@ class CourierGroupTest extends TestCase
         $tools = array_values(array_filter(array_map(fn ($row) => $row->key, PlanCatalogue::listFor(BusinessGroup::Courier)), fn (string $key) => str_starts_with($key, 'tool:')));
         $this->assertSame([], array_diff(array_map(fn (CourierTool $tool) => 'tool:'.$tool->value, CourierTool::cases()), $tools));
 
-        $foreign = array_diff($tools, array_map(fn (CourierTool $tool) => 'tool:'.$tool->value, CourierTool::cases()));
+        // Staff leave is the one tool every group has (SharedTool::StaffLeave).
+        $foreign = array_diff($tools, array_map(fn (CourierTool $tool) => 'tool:'.$tool->value, CourierTool::cases()), ['tool:staff_leave']);
         $this->assertSame([], array_values($foreign), 'Only its own tools.');
         $this->assertNotContains(LimitKey::SalesPerMonth, BusinessGroup::Courier->planLimits());
 

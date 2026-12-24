@@ -4,21 +4,16 @@ namespace App\Actions;
 
 use App\Enums\FeeChargeKind;
 use App\Enums\FeeChargeStatus;
-use App\Enums\SaleLineKind;
 use App\Enums\SaleSource;
-use App\Enums\SaleStatus;
 use App\Enums\StudentStatus;
-use App\Models\ClassFee;
 use App\Models\Customer;
 use App\Models\FeeCharge;
 use App\Models\FeeHead;
 use App\Models\FeeVoucher;
 use App\Models\Sale;
-use App\Models\SaleItem;
+use App\Models\Semester;
 use App\Models\Shop;
 use App\Models\Student;
-use App\Models\StudentFee;
-use App\Models\TransportRoute;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +52,11 @@ use Illuminate\Validation\ValidationException;
  * voucher it is reissued at once (cancelled and issued again for the same
  * month and dates, with the change); once money is on it, the change waits
  * for the family's next voucher.
+ *
+ * A student of a class taught in semesters is never on a monthly voucher's
+ * fees: their fees are per semester, on a voucher of the semester's own
+ * (SemesterFees, which composes those lines). Charges waiting for the family
+ * go on whichever voucher comes first.
  *
  * Fee lines carry the head and month only ("Tuition fee · Nov 2026"), never
  * the child's name: the child is student_id on the line, so the parent's
@@ -109,13 +109,20 @@ class FeeVouchers
     }
 
     /** One family's voucher for the month, or null when nothing is due. */
-    public static function issueFor(Customer $family, CarbonImmutable $month, string $issuedOn, string $dueOn, ?int $userId, ?FeeVoucher $replaces = null): ?FeeVoucher
-    {
-        return DB::transaction(function () use ($family, $month, $issuedOn, $dueOn, $userId, $replaces) {
+    public static function issueFor(
+        Customer $family,
+        CarbonImmutable $month,
+        string $issuedOn,
+        string $dueOn,
+        ?int $userId,
+        ?FeeVoucher $replaces = null,
+        ?Semester $semester = null,
+    ): ?FeeVoucher {
+        return DB::transaction(function () use ($family, $month, $issuedOn, $dueOn, $userId, $replaces, $semester) {
             // One voucher run at a time per family, so two can't bill the same month twice.
             $family = Customer::withoutGlobalScopes()->whereKey($family->id)->lockForUpdate()->firstOrFail();
             self::fineOverdue($family, $issuedOn, $userId);
-            $plan = self::compose($family, $month, $issuedOn);
+            $plan = self::compose($family, $month, $issuedOn, $semester);
 
             if ($plan === null) {
                 return null;
@@ -137,6 +144,7 @@ class FeeVouchers
                 'sale_id' => $sale->id,
                 'customer_id' => $family->id,
                 'period' => $month->toDateString(),
+                'semester_id' => $semester?->id,
                 'issued_on' => $issuedOn,
                 'due_on' => $dueOn,
                 'replaces_voucher_id' => $replaces?->id,
@@ -145,6 +153,7 @@ class FeeVouchers
             $voucher->shop_id = $family->shop_id;
             $voucher->branch_id = $sale->branch_id;
             $voucher->save();
+            FeeChallans::numberFor($voucher);
 
             FeeCharge::withoutGlobalScopes()->whereIn('id', $plan['charge_ids'])->update(['status' => FeeChargeStatus::Billed->value, 'sale_id' => $sale->id]);
 
@@ -176,7 +185,15 @@ class FeeVouchers
 
             CancelSale::handle($voucher->sale, $userId, 'Fee voucher '.$voucher->number().' reissued');
 
-            return self::issueFor(Customer::withoutGlobalScopes()->findOrFail($voucher->customer_id), CarbonImmutable::parse($voucher->period), $voucher->issued_on->toDateString(), $voucher->due_on->toDateString(), $userId, $voucher);
+            return self::issueFor(
+                Customer::withoutGlobalScopes()->findOrFail($voucher->customer_id),
+                CarbonImmutable::parse($voucher->period),
+                $voucher->issued_on->toDateString(),
+                $voucher->due_on->toDateString(),
+                $userId,
+                $voucher,
+                $voucher->semester_id !== null ? Semester::withoutGlobalScopes()->find($voucher->semester_id) : null,
+            );
         });
     }
 
@@ -296,57 +313,23 @@ class FeeVouchers
      *
      * @return array{family: Customer, students: Collection, lines: list<array>, discount: float, total: float, charge_ids: list<int>}|null
      */
-    public static function compose(Customer $family, CarbonImmutable $month, string $issuedOn): ?array
+    public static function compose(Customer $family, CarbonImmutable $month, string $issuedOn, ?Semester $semester = null): ?array
     {
-        $students = Student::withoutGlobalScopes()->with('section')
+        $students = Student::withoutGlobalScopes()->with(['section.schoolClass'])
             ->where('customer_id', $family->id)
             ->where('status', StudentStatus::Active->value)
-            ->where('admitted_on', '<=', $month->endOfMonth()->toDateString())
+            ->where('admitted_on', '<=', ($semester?->ends_on ?? $month->endOfMonth())->toDateString())
             ->orderBy('admitted_on')->orderBy('id')
             ->get();
 
         $period = $month->toDateString();
-        $label = $month->format('M Y');
-        $heads = FeeHead::withoutGlobalScopes()->where('shop_id', $family->shop_id)->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get();
-        $classIds = $students->map(fn (Student $s) => $s->section?->school_class_id)->filter()->unique()->all();
-        $classFees = ClassFee::withoutGlobalScopes()->whereIn('school_class_id', $classIds)->get()->groupBy('school_class_id')->map(fn ($rows) => $rows->pluck('amount', 'fee_head_id'));
-        $overrides = StudentFee::withoutGlobalScopes()->whereIn('student_id', $students->pluck('id'))->get()->groupBy('student_id')->map(fn ($rows) => $rows->pluck('amount', 'fee_head_id'));
-        $billed = self::alreadyBilled($students->pluck('id')->all(), $period);
-        $hasBatches = \App\Models\Batch::withoutGlobalScopes()->where('shop_id', $family->shop_id)->exists();
-        $routes = TransportRoute::withoutGlobalScopes()->whereIn('id', $students->pluck('transport_route_id')->filter()->unique())->where('is_active', true)->get()->keyBy('id');
-        $lines = [];
+        $lines = $semester !== null
+            ? SemesterFees::lines($family, $students, $semester, $period)
+            : FeeLines::monthly($family, $students->reject(fn (Student $s) => (bool) $s->section?->schoolClass?->inSemesters())->values(), $month);
 
-        foreach ($students as $student) {
-            foreach ($heads as $head) {
-                if (! $head->dueIn($month->month) || isset($billed[$student->id.':'.$head->id])) {
-                    continue;
-                }
-
-                $own = $overrides->get($student->id)?->get($head->id);
-                $route = $head->for_transport && $student->transport_route_id !== null ? $routes->get($student->transport_route_id) : null;
-                $amount = round((float) ($own ?? $route?->monthly_fee ?? $classFees->get($student->section?->school_class_id)?->get($head->id) ?? 0), 2);
-
-                if ($amount <= 0) {
-                    continue;
-                }
-
-                $discount = $own === null && $head->concession_applies && (float) $student->concession_percent > 0
-                    ? round($amount * min(100.0, (float) $student->concession_percent) / 100, 2)
-                    : 0.0;
-
-                $lines[] = self::line($head->name.' · '.$label, $amount, $discount, $student->id, $head->id, $period);
-            }
-
-            foreach ($hasBatches ? Batches::billedIn($student, $month) : [] as $batch) {
-                $amount = round((float) $batch->monthly_fee, 2);
-
-                if ($amount <= 0 || isset($billed[$student->id.':batch:'.$batch->id])) {
-                    continue;
-                }
-
-                $discount = (float) $student->concession_percent > 0 ? round($amount * min(100.0, (float) $student->concession_percent) / 100, 2) : 0.0;
-                $lines[] = self::line(Batches::lineName($batch).' · '.$label, $amount, $discount, $student->id, null, $period, $batch->id);
-            }
+        // A semester's voucher is for its fees: charges alone wait for a voucher that bills something.
+        if ($semester !== null && $lines === []) {
+            return null;
         }
 
         $chargeIds = [];
@@ -354,7 +337,7 @@ class FeeVouchers
         $charges = FeeCharge::withoutGlobalScopes()->where('customer_id', $family->id)->where('status', FeeChargeStatus::Pending->value)->orderBy('id')->get();
 
         foreach ($charges->reject(fn (FeeCharge $c) => $c->kind->reduces()) as $charge) {
-            $lines[] = self::line($charge->description, (float) $charge->amount, 0.0, $charge->student_id, $charge->fee_head_id, $period);
+            $lines[] = FeeLines::line($charge->description, (float) $charge->amount, 0.0, $charge->student_id, $charge->fee_head_id, $period);
             $chargeIds[] = $charge->id;
         }
 
@@ -416,30 +399,6 @@ class FeeVouchers
             $charge->save();
             $voucher->forceFill(['fined_at' => now()])->save();
         }
-    }
-
-    /** @return array<string, true> "studentId:headId" and "studentId:batch:batchId" already on a standing voucher for the month */
-    protected static function alreadyBilled(array $studentIds, string $period): array
-    {
-        if ($studentIds === []) {
-            return [];
-        }
-
-        return SaleItem::withoutGlobalScopes()
-            ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
-            ->where('sales.status', '!=', SaleStatus::Cancelled->value)
-            ->where('sale_items.line_kind', SaleLineKind::Fee->value)
-            ->whereIn('sale_items.student_id', $studentIds)
-            ->whereDate('sale_items.fee_period', $period)
-            ->where(fn ($q) => $q->whereNotNull('sale_items.fee_head_id')->orWhereNotNull('sale_items.batch_id'))
-            ->get(['sale_items.student_id', 'sale_items.fee_head_id', 'sale_items.batch_id'])
-            ->mapWithKeys(fn ($row) => [$row->batch_id !== null ? $row->student_id.':batch:'.$row->batch_id : $row->student_id.':'.$row->fee_head_id => true])
-            ->all();
-    }
-
-    protected static function line(string $name, float $amount, float $discount, ?int $studentId, ?int $headId, string $period, ?int $batchId = null): array
-    {
-        return ['kind' => SaleLineKind::Fee->value, 'name' => $name, 'unit_price' => round($amount, 2), 'quantity' => 1, 'discount' => $discount, 'student_id' => $studentId, 'fee_head_id' => $headId, 'fee_period' => $period, 'batch_id' => $batchId];
     }
 
     public static function month(string $period): CarbonImmutable

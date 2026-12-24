@@ -51,6 +51,7 @@ class Appointments
             self::assertStaff($employeeId, $shopId);
             $duration = max(5, array_sum(array_column($rows, 'duration_minutes')));
             $date = Carbon::parse($fields['date'])->toDateString();
+            self::assertNotOnLeave($shopId, $employeeId, $date);
             $startsAt = null;
             $queue = null;
 
@@ -104,6 +105,7 @@ class Appointments
             }
 
             self::assertStaff($employeeId, $appointment->shop_id);
+            self::assertNotOnLeave($appointment->shop_id, $employeeId, Carbon::parse($date)->toDateString());
             $startsAt = Carbon::parse($date.' '.$time, 'Asia/Karachi');
             $rows = $appointment->services->map(fn (AppointmentService $s) => ['service_item_id' => $s->service_item_id])->all();
             self::assertFree($appointment->shop_id, $employeeId, $startsAt, $appointment->duration_minutes, $rows, $appointment->id);
@@ -221,6 +223,21 @@ class Appointments
     {
         if ($employeeId !== null && ! Employee::withoutGlobalScopes()->where('shop_id', $shopId)->where('is_active', true)->whereKey($employeeId)->exists()) {
             throw ValidationException::withMessages(['employee' => 'Choose one of your staff.']);
+        }
+    }
+
+    /** A staff member on approved leave that day (Leaves) takes no bookings. */
+    protected static function assertNotOnLeave(int $shopId, ?int $employeeId, string $date): void
+    {
+        if ($employeeId === null) {
+            return;
+        }
+
+        $leave = Leaves::onLeave($shopId, $date)->get($employeeId);
+
+        if ($leave !== null) {
+            throw ValidationException::withMessages(['employee' => Employee::withoutGlobalScopes()->whereKey($employeeId)->value('name').' is on leave'
+                .($leave->type?->name ? ' ('.$leave->type->name.')' : '').' that day. Choose someone else or another day.']);
         }
     }
 

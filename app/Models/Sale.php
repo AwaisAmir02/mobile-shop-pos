@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\SaleSource;
 use App\Enums\SaleStatus;
+use App\Enums\TaxAuthority;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\BelongsToShop;
 use App\Models\Scopes\BranchScope;
@@ -67,6 +68,8 @@ class Sale extends Model
             'tax_amount' => 'decimal:2',
             'tax_rate' => 'decimal:2',
             'tax_inclusive' => 'boolean',
+            'tax_invoice_no' => 'integer',
+            'fiscal_authority' => TaxAuthority::class,
             'currency' => \App\Enums\Currency::class,
             'exchange_rate' => 'decimal:4',
             'foreign_total' => 'decimal:2',
@@ -87,6 +90,12 @@ class Sale extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(SalePayment::class);
+    }
+
+    /** Its reports to a tax authority: the bill, and its cancellation if it was cancelled. */
+    public function fiscalSubmissions(): HasMany
+    {
+        return $this->hasMany(FiscalSubmission::class);
     }
 
     /** The instalment plan, if this sale was sold on one. See App\Support\InstallmentSchedule. */
@@ -293,6 +302,12 @@ class Sale extends Model
     public function delivery(): \Illuminate\Database\Eloquent\Relations\HasOne
     {
         return $this->hasOne(SaleDelivery::class);
+    }
+
+    /** The transporter and bilty the goods went with (WholesaleTool::Bilty), when recorded. */
+    public function transport(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(SaleDispatch::class);
     }
 
     /** The parcel holding this sale's cash on delivery, if a courier has it (O4). */

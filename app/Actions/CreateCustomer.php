@@ -2,17 +2,19 @@
 
 namespace App\Actions;
 
-use App\Models\Customer;
 use App\Enums\PriceTier;
+use App\Enums\Province;
+use App\Models\Customer;
 use Illuminate\Validation\Rule;
 
 class CreateCustomer
 {
     /** A business customer's details, price level and credit terms (wholesale businesses); all optional. */
-    public const BUSINESS_FIELDS = ['business_name', 'contact_person', 'phone_2', 'area', 'ntn', 'strn', 'cnic', 'price_tier', 'credit_limit', 'payment_terms_days'];
+    public const BUSINESS_FIELDS = ['business_name', 'contact_person', 'phone_2', 'area', 'ntn', 'strn', 'cnic', 'province', 'price_tier', 'credit_limit',
+        'payment_terms_days'];
 
     /** Who the client is and its tax numbers: the part of BUSINESS_FIELDS a company (factory, importer, agency) keeps. */
-    public const IDENTITY_FIELDS = ['business_name', 'contact_person', 'phone_2', 'area', 'ntn', 'strn', 'cnic'];
+    public const IDENTITY_FIELDS = ['business_name', 'contact_person', 'phone_2', 'area', 'ntn', 'strn', 'cnic', 'province'];
 
     public static function rules(): array
     {
@@ -33,6 +35,7 @@ class CreateCustomer
             'ntn' => ['nullable', 'string', 'max:30'],
             'strn' => ['nullable', 'string', 'max:30'],
             'cnic' => ['nullable', 'string', 'max:20'],
+            'province' => ['nullable', Rule::enum(Province::class)],
             'price_tier' => ['nullable', Rule::in([PriceTier::Normal->value])],
             'credit_limit' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'payment_terms_days' => ['nullable', 'integer', 'min:0', 'max:365'],

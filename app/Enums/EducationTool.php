@@ -34,4 +34,6 @@ enum EducationTool: string
     case Homework = 'homework';
     /** Books and copies, issue and return to students, late fines on the next fee voucher. */
     case Library = 'library';
+    /** College only: classes run in semesters, with course registration, GPA, CGPA, transcripts and semester fees. */
+    case Semesters = 'semesters';
 }

@@ -23,7 +23,8 @@ use Illuminate\Support\Collection;
  *
  * A day is present when it has any punch; its first punch is the time in and
  * its last the time out. Payroll: a daily-wage payslip starts with the days
- * present in its month (prefillDays); the owner can still change them.
+ * present in its month plus its paid leave (prefillDays); the owner can
+ * still change them. A day on approved leave shows as such (Leaves).
  */
 class StaffAttendance
 {
@@ -70,14 +71,16 @@ class StaffAttendance
     /**
      * One row per staff member for a day: time in, time out and hours.
      *
-     * @return Collection<int, array{employee: Employee, in: ?CarbonInterface, out: ?CarbonInterface, minutes: int, punches: int, sources: list<string>}>
+     * @return Collection<int, array{employee: Employee, in: ?CarbonInterface, out: ?CarbonInterface, minutes: int, punches: int, sources: list<string>,
+     *     leave: ?string}>
      */
     public static function day(int $shopId, string $date): Collection
     {
         $start = CarbonImmutable::parse($date, 'Asia/Karachi')->startOfDay()->utc();
+        $away = Leaves::onLeave($shopId, $date);
         $punches = StaffPunch::withoutGlobalScopes()->where('shop_id', $shopId)->whereBetween('punched_at', [$start, $start->addDay()->subSecond()])->orderBy('punched_at')->get()->groupBy('employee_id');
 
-        return Employee::withoutGlobalScopes()->where('shop_id', $shopId)->where('is_active', true)->orderBy('name')->get()->map(function (Employee $employee) use ($punches) {
+        return Employee::withoutGlobalScopes()->where('shop_id', $shopId)->where('is_active', true)->orderBy('name')->get()->map(function (Employee $employee) use ($punches, $away) {
             $rows = $punches->get($employee->id, collect());
             $in = $rows->first()?->punched_at?->copy()->timezone('Asia/Karachi');
             $out = $rows->count() > 1 ? $rows->last()->punched_at->copy()->timezone('Asia/Karachi') : null;
@@ -89,6 +92,8 @@ class StaffAttendance
                 'minutes' => $in && $out ? (int) $in->diffInMinutes($out) : 0,
                 'punches' => $rows->count(),
                 'sources' => $rows->map(fn (StaffPunch $p) => $p->source->label())->unique()->values()->all(),
+                // Approved leave that day (Leaves): its type's name, and whether it was half a day.
+                'leave' => $away->has($employee->id) ? ($away[$employee->id]->type?->name ?? 'Leave').($away[$employee->id]->half_day ? ' (half day)' : '') : null,
             ];
         });
     }
@@ -118,7 +123,9 @@ class StaffAttendance
             return;
         }
 
-        $month = $payslip->period->copy();
-        $payslip->days = self::daysPresent($employee, $month->startOfMonth()->toDateString(), $month->copy()->endOfMonth()->toDateString());
+        $from = $payslip->period->copy()->startOfMonth()->toDateString();
+        $to = $payslip->period->copy()->endOfMonth()->toDateString();
+        // Paid leave counts as days worked, never past the month's own days.
+        $payslip->days = min((int) $payslip->period->daysInMonth, self::daysPresent($employee, $from, $to) + Leaves::daysBetween($employee, $from, $to, true));
     }
 }

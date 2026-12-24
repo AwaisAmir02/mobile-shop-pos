@@ -23,5 +23,14 @@ return [
                 ['label' => 'Sign', 'text' => 'Discharge summary sign, print ke liye tayyar.'],
             ],
         ],
+        [
+            'id' => 'chart',
+            'heading' => 'Ward par',
+            'tool' => 'inpatient_charts',
+            'needs' => 'health-clinical',
+            'items' => [
+                ['label' => 'Chart', 'text' => 'Is qayam ke dawa ke order aur di gayi doses, vitals aur notes.'],
+            ],
+        ],
     ],
 ];

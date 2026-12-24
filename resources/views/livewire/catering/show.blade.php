@@ -226,6 +226,8 @@ new #[Layout('layouts.app')] #[Title('Catering Event')] class extends Component
                 <a href="{{ $whatsapp }}" target="_blank" rel="noopener" class="ui-btn inline-flex items-center rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-soft" data-quote-whatsapp>Send on WhatsApp</a>
             @endif
         @endif
+        <a href="{{ route('catering.beo', $event) }}"
+            class="ui-btn inline-flex items-center rounded-full border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-soft" data-beo-pdf>Event sheet</a>
         @if ($quotable)
             <x-ui.button variant="secondary" wire:click="markQuoted">Mark as quoted</x-ui.button>
             <x-ui.button x-on:click="$dispatch('open-modal', { name: 'catering-confirm' })" data-confirm-event>Confirm</x-ui.button>
@@ -299,6 +301,8 @@ new #[Layout('layouts.app')] #[Title('Catering Event')] class extends Component
             @endif
         </div>
     </div>
+
+    <livewire:catering.crew :event="$event" :key="'crew-'.$event->id" />
 
     <x-ui.modal name="catering-option" max-width="2xl">
         <form wire:submit="saveOption" class="space-y-4 p-6">

@@ -41,4 +41,6 @@ enum FoodTool: string
     case QrOrdering = 'qr_ordering';
     /** P2: delivery platforms' orders straight into the kitchen (store connections with kitchen on). */
     case Platforms = 'platforms';
+    /** Tiffin plans (home kitchen) and standing orders (bakery): the same delivery on set weekdays, billed each week or month. */
+    case MealPlans = 'meal_plans';
 }

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Casts\QuantityCast;
+use App\Enums\PtaStatus;
 use App\Enums\QuantityUnit;
 use App\Enums\WarrantyType;
 use App\Models\Concerns\BelongsToShop;
@@ -38,6 +39,7 @@ class SaleItem extends Model
         'food_order_item_id',
         'line_cost',
         'serial_number',
+        'pta_status',
         'warranty_months',
         'warranty_type',
         'unit_price',
@@ -140,6 +142,8 @@ class SaleItem extends Model
     {
         return [
             'unit_price' => 'decimal:2',
+            'taxable_value' => 'decimal:2',
+            'tax_amount' => 'decimal:2',
             'list_price' => 'decimal:2',
             'cost_price' => 'decimal:2',
             'line_cost' => 'decimal:2',
@@ -150,6 +154,7 @@ class SaleItem extends Model
             'line_total' => 'decimal:2',
             'warranty_months' => 'integer',
             'warranty_type' => WarrantyType::class,
+            'pta_status' => PtaStatus::class,
             // Trade when sold at a wholesale customer's trade price (PriceTiers), else null.
             'price_tier' => \App\Enums\PriceTier::class,
             // Product unless App\Actions\ServiceLines put it on the sale.
@@ -163,20 +168,36 @@ class SaleItem extends Model
      * keeps what the line already had, so changing the product's default later
      * never changes a warranty already given.
      *
-     * @return array{serial_number: ?string, warranty_months: ?int, warranty_type: ?WarrantyType}
+     * @return array{serial_number: ?string, pta_status: ?PtaStatus, warranty_months: ?int, warranty_type: ?WarrantyType}
      */
     public static function warrantyAttributesFor(Product $product, ?self $previous = null): array
     {
         if ($previous !== null) {
-            return ['serial_number' => $previous->serial_number, 'warranty_months' => $previous->warranty_months, 'warranty_type' => $previous->warranty_type];
+            return self::frozenFrom($previous);
         }
 
         $serial = trim((string) ($product->details['imei'] ?? ''));
 
         return [
             'serial_number' => $serial !== '' ? mb_substr($serial, 0, 50) : null,
+            'pta_status' => $product->ptaStatus(),
             'warranty_months' => $product->warranty_months ?: null,
             'warranty_type' => $product->warranty_months ? ($product->warranty_type ?? WarrantyType::Brand) : null,
+        ];
+    }
+
+    /**
+     * What a line already froze (warrantyAttributesFor), for its replacement on an edit.
+     *
+     * @return array{serial_number: ?string, pta_status: ?PtaStatus, warranty_months: ?int, warranty_type: ?WarrantyType}
+     */
+    public static function frozenFrom(self $line): array
+    {
+        return [
+            'serial_number' => $line->serial_number,
+            'pta_status' => $line->pta_status,
+            'warranty_months' => $line->warranty_months,
+            'warranty_type' => $line->warranty_type,
         ];
     }
 

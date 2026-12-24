@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\HealthTool;
 use App\Enums\RetailTool;
+use App\Enums\SharedTool;
 use App\Enums\ShopScreen;
 use App\Models\Payslip;
 use App\Models\User;
@@ -78,8 +79,22 @@ class ModuleNav
                 ['label' => 'Lab', 'route' => 'lab.index', 'show' => $shop?->usesTool(HealthTool::LabOrders) && $user->hasAccessTo(ShopScreen::HealthClinical)],
                 ['label' => 'Dispensary', 'route' => 'dispensary.index', 'show' => $shop?->usesTool(HealthTool::Dispensary) && $user->hasAccessTo(ShopScreen::HealthClinical)],
                 ['label' => 'Beds', 'route' => 'wards.index', 'show' => $shop?->usesTool(HealthTool::Wards) && $user->hasAccessTo(ShopScreen::HealthDesk)],
+                ['label' => 'Nursing', 'route' => 'nursing.index', 'show' => $shop?->usesTool(HealthTool::InpatientCharts) && $user->hasAccessTo(ShopScreen::HealthClinical)],
+                ['label' => 'Emergency', 'route' => 'emergency.index', 'show' => (bool) $shop?->usesTool(HealthTool::Emergency)],
                 ['label' => 'Theatre', 'route' => 'theatre.index', 'show' => $shop?->usesTool(HealthTool::Theatre) && $user->hasAccessTo(ShopScreen::HealthDesk)],
                 ['label' => 'Panel Claims', 'route' => 'claims.index', 'show' => $shop?->usesTool(HealthTool::PanelBilling) && $user->hasAccessTo(ShopScreen::HealthDesk)],
+            ],
+            // The emergency room's register and the medico-legal register beside it (clinical only).
+            'emergency' => [
+                ['label' => 'ER Register', 'route' => 'emergency.index', 'show' => true],
+                ['label' => 'MLC Register', 'route' => 'emergency.mlc', 'show' => $user->hasAccessTo(ShopScreen::HealthClinical)],
+            ],
+            // The blood bank (clinical only, like its route).
+            'blood-bank' => [
+                ['label' => 'Stock', 'route' => 'blood-bank.index', 'show' => true],
+                ['label' => 'Requests', 'route' => 'blood-bank.requests', 'show' => true],
+                ['label' => 'Donations', 'route' => 'blood-bank.donations', 'show' => true],
+                ['label' => 'Donors', 'route' => 'blood-bank.donors', 'show' => true],
             ],
             'online-booking' => [
                 ['label' => 'Waitlist', 'route' => 'online-booking.index', 'show' => $user->hasAccessTo('sales')],
@@ -101,6 +116,7 @@ class ModuleNav
                 ['label' => 'Advances', 'route' => 'payroll.advances', 'show' => $user->hasAccessTo('payroll')],
                 ['label' => 'History', 'route' => 'payroll.history', 'show' => $user->hasAccessTo('payroll')],
                 ['label' => 'Deduction Types', 'route' => 'payroll.deduction-types', 'show' => $user->hasAccessTo('payroll')],
+                ['label' => 'Leave', 'route' => 'leave.index', 'show' => $user->hasAccessTo('payroll') && (bool) $shop?->usesTool(SharedTool::StaffLeave)],
             ],
             'accounts' => [
                 ['label' => 'Trial Balance', 'route' => 'ledger.trial-balance', 'show' => true],

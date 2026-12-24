@@ -3,6 +3,7 @@
 use App\Enums\Integration;
 use App\Enums\WhatsAppOrderStatus;
 use App\Models\WhatsAppOrder;
+use App\Support\ParcelRefusals;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -40,13 +41,17 @@ new #[Layout('layouts.app')] #[Title('WhatsApp Orders')] class extends Component
             'rejected' => WhatsAppOrderStatus::Rejected,
         ][$this->tab];
 
+        $orders = WhatsAppOrder::query()
+            ->with(['contact.customer', 'customer'])
+            ->withCount('items')
+            ->where('status', $statusForTab->value)
+            ->orderByDesc($statusForTab === WhatsAppOrderStatus::Pending ? 'submitted_at' : 'decided_at')
+            ->paginate(20);
+
         return [
-            'orders' => WhatsAppOrder::query()
-                ->with(['contact.customer', 'customer'])
-                ->withCount('items')
-                ->where('status', $statusForTab->value)
-                ->orderByDesc($statusForTab === WhatsAppOrderStatus::Pending ? 'submitted_at' : 'decided_at')
-                ->paginate(20),
+            'orders' => $orders,
+            // The parcel goes to the delivery number; the chat's own number counts too.
+            'riskFlags' => ParcelRefusals::forPhones(Auth::user()->shop_id, $orders->flatMap(fn (WhatsAppOrder $order) => [$order->delivery_phone, $order->contact?->wa_id])->all()),
             'pendingCount' => WhatsAppOrder::where('status', WhatsAppOrderStatus::Pending->value)->count(),
             'connected' => Integration::WhatsApp->isConnected(Auth::user()->shop),
             'hasHistory' => WhatsAppOrder::query()->exists(),
@@ -115,6 +120,8 @@ new #[Layout('layouts.app')] #[Title('WhatsApp Orders')] class extends Component
                     <x-ui.table-cell label="Customer">
                         <span class="font-medium text-ink">{{ $order->customer?->name ?? $order->contact?->displayName() }}</span>
                         <span class="ui-sub">+{{ $order->contact?->wa_id }}</span>
+                        <x-shipments.risk-flag class="mt-1"
+                            :flag="ParcelRefusals::flagFor($riskFlags, $order->delivery_phone) ?? ParcelRefusals::flagFor($riskFlags, $order->contact?->wa_id)" />
                     </x-ui.table-cell>
                     <x-ui.table-cell label="Items">{{ $order->items_count }}</x-ui.table-cell>
                     <x-ui.table-cell label="Quoted Total" class="font-semibold text-ink">Rs {{ number_format($order->quoted_total, 2) }}</x-ui.table-cell>

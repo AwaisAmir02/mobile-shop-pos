@@ -1,6 +1,9 @@
 <?php
 
+use App\Enums\SharedTool;
 use App\Livewire\Actions\Logout;
+use App\Models\Employee;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\On;
 use Livewire\Volt\Component;
 
@@ -20,6 +23,15 @@ new class extends Component
         $logout();
 
         $this->redirect(route('login', absolute: false), navigate: true);
+    }
+
+    public function with(): array
+    {
+        $user = Auth::user();
+
+        // A login linked to a staff record asks for its own leave (leave.mine).
+        return ['myLeave' => $user?->shop_id !== null && ! $user->is_super_admin && (bool) $user->shop?->usesTool(SharedTool::StaffLeave)
+            && Employee::withoutGlobalScopes()->where('shop_id', $user->shop_id)->where('user_id', $user->id)->where('is_active', true)->exists()];
     }
 }; ?>
 
@@ -89,6 +101,11 @@ new class extends Component
             <a href="{{ route('profile') }}" wire:navigate class="block rounded-lg px-3 py-2 text-sm text-ink-muted hover:bg-surface-sunken hover:text-ink">
                 {{ __('Profile') }}
             </a>
+            @if ($myLeave)
+                <a href="{{ route('leave.mine') }}" wire:navigate class="block rounded-lg px-3 py-2 text-sm text-ink-muted hover:bg-surface-sunken hover:text-ink" data-my-leave-link>
+                    My leave
+                </a>
+            @endif
 
             <button wire:click="logout" class="block w-full rounded-lg px-3 py-2 text-left text-sm text-ink-muted hover:bg-surface-sunken hover:text-ink">
                 {{ __('Log Out') }}

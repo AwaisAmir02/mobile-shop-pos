@@ -262,8 +262,9 @@ class SiteFeaturePagesTest extends TestCase
             }
         }
 
-        // The distributor page states the gap plainly instead.
-        $this->get('/industries/distributor')->assertSee('There’s no order-booker mobile app or van stock count yet');
+        // The distributor page states what's left plainly instead.
+        $this->get('/industries/distributor')->assertSee('Order booker’s phone')->assertSee('Van stock count')
+            ->assertSee('a van’s load is a count, not a stock move')->assertDontSee('There’s no order-booker mobile app');
     }
 
     /**
@@ -282,7 +283,7 @@ class SiteFeaturePagesTest extends TestCase
         }
 
         $claims = [
-            // Tax: own rates only; no PRA / SRB / KPRA / FBR link, e-invoicing or fiscal receipts.
+            // Tax: bills are sent once the shop connects, but nothing is certified, compliant or integrator-run by us.
             'compliant', 'compliance', 'certified', 'certification', 'approved by', 'fiscal', 'e-invoicing', 'e-invoice',
             'fbr integrat', 'pra integrat', 'srb integrat', 'kpra integrat', 'fbr-integrated', 'pra-integrated', 'tax-ready', 'pos id',
             // Food safety: allergen notes are the shop's own words.
@@ -290,7 +291,7 @@ class SiteFeaturePagesTest extends TestCase
             // Delivery apps: the connection exists, no app has connected yet.
             'foodpanda integration', 'connected to foodpanda', 'foodpanda partner', 'official foodpanda', 'live on foodpanda', 'syncs with foodpanda', 'cheetay integration', 'bykea integration',
             // Not built yet.
-            'equal split', 'split equally', 'pay online on the order page', 'offline mode', '1bill', 'menu sync', 'self-booking',
+            'pay online on the order page', 'offline mode', '1bill', 'menu sync', 'self-booking',
             'import students', 'student import',
             // The Terms and Privacy pages are general and not lawyer-reviewed: nothing claims more.
             'gdpr', 'dpa ', 'hipaa', 'lawyer-approved', 'legally reviewed',
@@ -309,13 +310,15 @@ class SiteFeaturePagesTest extends TestCase
 
         // Where a gap matters, the page says so plainly instead.
         $this->get('/industries/food-restaurants')
-            ->assertSee('doesn’t connect to or file anything with a tax department')
+            ->assertSee('Connect PRA, SRB or KPRA with the credentials they give you')
             ->assertSee('Delivery apps such as foodpanda aren’t connected to us yet');
-        $this->get('/')->assertSee('HisabOKitab doesn’t file anything with a tax department');
+        $this->get('/')->assertSee('Does it send my bills to FBR, PRA, SRB or KPRA?')
+            ->assertSee('PRAL or another licensed integrator you appoint')->assertSee('don’t let a software company like us request or hold one')
+            ->assertDontSee('doesn’t file anything with');
         $this->get('/industries/home-kitchens')->assertSee('Customers pay cash on delivery or at pickup for now');
         // Companies: tax at the shop's own rates. P2 is built (2026-12-07): what's still by hand is named,
         // the plan gates are said, and importers aren't promised the Wholesale group's trade prices.
-        $this->get('/industries/companies-agencies')->assertSee('doesn’t connect to or file anything with FBR or a provincial tax department')
+        $this->get('/industries/companies-agencies')->assertSee('FBR’s rules don’t let us request one for you')
             ->assertSee('come with plans that include purchase orders')->assertSee('come with plans that include payroll');
         $this->get('/industries/importers-trading')
             ->assertSee('Import shipments')->assertSee('Landed cost')->assertSee('Foreign-currency purchases')
@@ -328,7 +331,7 @@ class SiteFeaturePagesTest extends TestCase
 
         // Sales tax for every business but food and schools, at its own rates.
         $this->get('/industries/wholesale-distribution')->assertSee('Sales tax on the invoice');
-        $this->get('/features/pos')->assertSee('Sales tax at your rates')->assertSee('Nothing is sent to or filed with a tax department');
+        $this->get('/features/pos')->assertSee('Sales tax at your rates')->assertSee('each taxed bill is sent to them with their invoice number and QR code');
         foreach (['/industries', '/features', ...array_map(fn ($slug) => '/industries/'.$slug, SiteIndustries::slugs())] as $path) {
             $this->get($path)->assertDontSee('comes next')->assertDontSee('come next');
         }
@@ -567,8 +570,8 @@ class SiteFeaturePagesTest extends TestCase
 
     public function test_stale_copy_is_gone_and_new_capabilities_are_described(): void
     {
-        // CRM left the roadmap on 2026-12-08: Enquiries is built (industry and pricing pages).
-        $this->assertSame(['ERP'], array_column(SiteFeatures::ROADMAP, 0));
+        // CRM and ERP are built for the sub-types that have them: nothing is left on the roadmap.
+        $this->assertSame([], SiteFeatures::ROADMAP);
         foreach (['/', '/pricing', '/features'] as $path) {
             $this->get($path)->assertDontSee('HR management');
         }
@@ -617,16 +620,59 @@ class SiteFeaturePagesTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/(enquir|purchase suggestion)[^<]{0,80}add-on/i', $html);
     }
 
-    public function test_crm_is_no_longer_on_the_roadmap_and_one_planned_module_takes_the_full_width(): void
+    public function test_crm_and_erp_are_off_the_roadmap_and_the_empty_box_is_gone(): void
     {
         foreach (['/', '/features', '/pricing'] as $path) {
             $html = $this->get($path)->assertOk()->getContent();
-            $this->assertDoesNotMatchRegularExpression('/CRM\s*<span[^>]*>Coming soon/', $html, $path);
+            $this->assertDoesNotMatchRegularExpression('/(CRM|ERP)\s*<span[^>]*>Coming soon/', $html, $path);
             $this->assertStringNotContainsString('Customer relationship management', $html, $path);
-            $this->assertMatchesRegularExpression('/ERP\s*<span[^>]*>Coming soon/', $html, $path);
-            // One planned module: a single column, not one card in a three-column grid.
-            $this->assertMatchesRegularExpression('/<ul class="mt-5 grid grid-cols-1 gap-4">\s*<li[^>]*>\s*<p[^>]*>ERP/', $html, $path);
+            $this->assertStringNotContainsString('On the roadmap', $html, $path);
         }
+
+        // Manufacturing ERP is described where it's built.
+        $this->get('/industries/manufacturers')->assertSee('Bill of materials')->assertSee('Capacity load')->assertSee('By-products');
+    }
+
+    public function test_the_latest_tools_are_described_on_their_own_pages(): void
+    {
+        $pages = [
+            'retail-shops' => ['Cashier shifts', 'Loyalty points'],
+            'mobile-shop' => ['PTA status'],
+            'kiryana-store' => ['Weighing-scale labels'],
+            'clothing-shoes' => ['Alterations', 'Layaway'],
+            'wholesaler' => ['Bilty &amp; transporter'],
+            'trader' => ['Bilty &amp; transporter'],
+            'importers-trading' => ['Bilty &amp; transporter'],
+            'online-sellers' => ['Order confirmation', 'Leopards, PostEx, TCS, Trax or M&amp;P'],
+            'salon' => ['Online booking &amp; waitlist', 'Automatic renewals', 'come off stock by themselves'],
+            'spa' => ['Products used', 'Automatic renewals'],
+            'gym' => ['Progress &amp; workout plans', 'Automatic renewals'],
+            'personal-training' => ['Progress &amp; workout plans', 'Online booking &amp; waitlist'],
+            'repair-workshop' => ['Maintenance contracts (AMC)', 'Photos &amp; checklist', 'Unit history'],
+            'schools-academies' => ['Homework diary', 'Library', 'Bank challan', 'online admission form'],
+            'college' => ['Semesters, GPA &amp; transcripts', 'per semester by credit hour'],
+            'restaurants' => ['Floor plan', 'Equally, by item'],
+            'home-kitchens' => ['Tiffin plans'],
+            'bakeries-sweets' => ['Standing orders'],
+            'catering-events' => ['Crew &amp; event sheet'],
+            'companies-agencies' => ['in rupees or a foreign currency'],
+            'agencies' => ['Staff utilisation'],
+            'courier-logistics' => ['or by SMS'],
+            'local-courier' => ['Reverse pickups', 'Risky receivers'],
+            'hospital' => ['Ward charts', 'Emergency &amp; MLC', 'Births &amp; deaths', 'Blood bank', 'Sterile supply (CSSD)'],
+        ];
+        foreach ($pages as $slug => $texts) {
+            $html = $this->get('/industries/'.$slug)->assertOk()->getContent();
+            foreach ($texts as $text) {
+                $this->assertStringContainsString($text, $html, "/industries/$slug lacks “{$text}”");
+            }
+        }
+        $this->get('/industries/hospital')->assertDontSee('Nursing notes and medicine charts on the ward aren’t part of it yet');
+
+        $this->get('/features/payroll')->assertSee('Staff leave')->assertSee('Income tax &amp; EOBI', false)->assertSee('Check the slabs with your accountant');
+        $this->get('/features/pos')->assertSee('sales tax register');
+        $this->get('/features/courier-booking')->assertSee('Leopards, PostEx, TCS, Trax or M&amp;P', false)
+            ->assertSee('M&amp;P labels print from your M&amp;P portal', false)->assertDontSee('on the roadmap');
     }
 
     public function test_the_pricing_faq_says_which_plans_include_purchase_orders_and_payroll_from_plan_data(): void

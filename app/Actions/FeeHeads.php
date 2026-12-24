@@ -2,10 +2,12 @@
 
 namespace App\Actions;
 
+use App\Enums\EducationTool;
 use App\Enums\FeeFrequency;
 use App\Models\ClassFee;
 use App\Models\FeeHead;
 use App\Models\SchoolClass;
+use App\Models\Shop;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -34,12 +36,17 @@ class FeeHeads
             'months' => ['nullable', 'array'],
             'months.*' => ['integer', 'between:1,12'],
             'concession_applies' => ['boolean'],
+            'per_credit_hour' => ['boolean'],
             'teacher_share' => ['boolean'],
             'is_active' => ['boolean'],
         ], [], ['name' => 'fee name'])->validate();
 
         $frequency = FeeFrequency::from($data['frequency']);
         $months = $frequency === FeeFrequency::SetMonths ? array_values(array_unique(array_map('intval', $data['months'] ?? []))) : null;
+
+        if ($frequency === FeeFrequency::PerSemester && ! Shop::findOrFail($shopId)->usesTool(EducationTool::Semesters)) {
+            throw ValidationException::withMessages(['frequency' => 'Semester fees are for a college with semesters.']);
+        }
 
         if ($frequency === FeeFrequency::SetMonths && $months === []) {
             throw ValidationException::withMessages(['months' => 'Tick the months it is charged in.']);
@@ -53,6 +60,7 @@ class FeeHeads
             'name' => trim($data['name']),
             'frequency' => $frequency,
             'months' => $frequency === FeeFrequency::SetMonths ? $months : null,
+            'per_credit_hour' => $frequency === FeeFrequency::PerSemester && (bool) ($data['per_credit_hour'] ?? false),
             'concession_applies' => (bool) ($data['concession_applies'] ?? false),
             'is_active' => (bool) ($data['is_active'] ?? true),
             'teacher_share' => array_key_exists('teacher_share', $data) ? (bool) $data['teacher_share'] : (bool) $head->teacher_share,

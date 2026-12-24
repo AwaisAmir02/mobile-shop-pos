@@ -36,7 +36,7 @@ class MarketingSiteTest extends TestCase
             'feature: reports' => ['/features/reports', 'Business Reports, Profit & Expense Tracking | HisabOKitab'],
             'feature: double-entry-ledger' => ['/features/double-entry-ledger', 'Double-Entry Accounting Ledger for Small Businesses | HisabOKitab'],
             'feature: online-store' => ['/features/online-store', 'Connect Your Online Store: Live Stock & Orders API | HisabOKitab'],
-            'feature: courier-booking' => ['/features/courier-booking', 'Courier Booking for Online Sellers: Leopards & PostEx | HisabOKitab'],
+            'feature: courier-booking' => ['/features/courier-booking', 'Courier Booking: Leopards, PostEx, TCS, Trax & M&P | HisabOKitab'],
             'feature: payroll' => ['/features/payroll', 'Payroll & Salary Software for Small Businesses | HisabOKitab'],
             'feature: multi-branch' => ['/features/multi-branch', 'Multi-Branch Business Software | HisabOKitab'],
             'feature: whatsapp-ordering' => ['/features/whatsapp-ordering', 'WhatsApp Ordering Chatbot for Your Business | HisabOKitab'],
@@ -202,7 +202,12 @@ class MarketingSiteTest extends TestCase
     {
         foreach (['/', '/pricing', '/features'] as $path) {
             $html = $this->get($path)->assertOk()->getContent();
-            $this->assertStringContainsString('Planned, not available yet', $html, $path);
+            // The roadmap box shows only while something is planned.
+            if (\App\Support\SiteFeatures::ROADMAP === []) {
+                $this->assertStringNotContainsString('Planned, not available yet', $html, $path);
+            } else {
+                $this->assertStringContainsString('Planned, not available yet', $html, $path);
+            }
             foreach (array_column(\App\Support\SiteFeatures::ROADMAP, 0) as $module) {
                 $this->assertMatchesRegularExpression('/'.preg_quote($module, '/').'\s*<span[^>]*>Coming soon/', $html, "$path: $module");
             }

@@ -1,3 +1,5 @@
+@use('Illuminate\Support\Str')
+
 @props([
     // SellsOnline::onlineChannels(), CourierKey::cases(), ParcelRefusals::forPhone() or null
     'channels',
@@ -35,8 +37,19 @@
 
             @if ($refusals !== null && $refusals['count'] > 0)
                 <div class="rounded-lg bg-danger-soft px-3 py-2 text-danger" data-refusal-warning>
-                    <p class="font-semibold">Refused {{ $refusals['count'] }} {{ \Illuminate\Support\Str::plural('time', $refusals['count']) }} before</p>
-                    <p class="mt-0.5 text-xs">{{ $refusals['count'] === 1 ? 'A parcel' : 'Parcels' }} to this number came back undelivered{{ $refusals['last'] ? ', last on '.$refusals['last']->format('d M Y') : '' }}. Confirm the order first, or ask for an advance.</p>
+                    <p class="font-semibold">Refused {{ $refusals['count'] }} {{ Str::plural('time', $refusals['count']) }} before</p>
+                    <p class="mt-0.5 text-xs">
+                        {{ $refusals['count'] === 1 ? 'A parcel' : 'Parcels' }} to this number came back undelivered{{ $refusals['last'] ? ', last on '.$refusals['last']->format('d M Y') : '' }}.
+                        @if (($refusals['returns'] ?? 0) > 0)
+                            {{ $refusals['returns'] }} delivered {{ Str::plural('order', $refusals['returns']) }} also came back as returns.
+                        @endif
+                        Confirm the order first, or ask for an advance.
+                    </p>
+                </div>
+            @elseif ($refusals !== null && ($refusals['returns'] ?? 0) > 0)
+                <div class="rounded-lg bg-warning-soft px-3 py-2 text-warning" data-return-warning>
+                    <p class="font-semibold">Returned {{ $refusals['returns'] }} {{ Str::plural('order', $refusals['returns']) }} before</p>
+                    <p class="mt-0.5 text-xs">Delivered orders to this number came back as returns. Confirm the order first.</p>
                 </div>
             @endif
 

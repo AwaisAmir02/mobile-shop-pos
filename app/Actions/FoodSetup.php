@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\FoodItemStatus;
 use App\Enums\FoodOrderStatus;
 use App\Enums\FoodOrderType;
+use App\Enums\Province;
 use App\Models\DiningTable;
 use App\Models\FoodOrder;
 use App\Models\FoodOrderItem;
@@ -63,6 +64,12 @@ class FoodSetup
             throw ValidationException::withMessages(['serviceChargeTypes' => 'Tick the orders the service charge is for (usually dine-in).']);
         }
 
+        $province = $settings['province'] ?? $shop->province?->value;
+
+        if (filled($province) && Province::tryFrom((string) $province) === null) {
+            throw ValidationException::withMessages(['province' => 'Choose the province from the list.']);
+        }
+
         $dineIn = (bool) ($settings['food_dine_in'] ?? $shop->food_dine_in);
 
         if (! $dineIn && $shop->food_dine_in && FoodOrder::withoutGlobalScopes()->where('shop_id', $shop->id)->where('order_type', FoodOrderType::DineIn->value)->where('status', FoodOrderStatus::Open->value)->exists()) {
@@ -71,6 +78,7 @@ class FoodSetup
 
         $shop->update($tax + [
             'food_dine_in' => $dineIn,
+            'province' => filled($province) ? $province : null,
             'food_service_charge_percent' => $settings['food_service_charge_percent'],
             'food_service_charge_types' => $types === [] ? null : $types,
             'food_tips_enabled' => (bool) ($settings['food_tips_enabled'] ?? true),

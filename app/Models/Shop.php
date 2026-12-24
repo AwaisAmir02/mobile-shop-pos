@@ -6,18 +6,21 @@ use App\Enums\BusinessCategory;
 use App\Enums\BusinessGroup;
 use App\Enums\FeatureKey;
 use App\Enums\PlanType;
+use App\Enums\Province;
 use App\Enums\RetailTool;
+use App\Enums\ScaleBarcodeKind;
 use App\Enums\ShopModule;
 use App\Enums\ShopScreen;
 use App\Enums\ShopStatus;
 use App\Enums\SubscriptionStatus;
+use App\Enums\TaxAuthority;
 use App\Enums\TypeModule;
 use App\Enums\WholesaleTool;
+use App\Ledger\LedgerGate;
 use App\Support\BranchContext;
 use App\Support\StoreEvents;
 use App\Support\TypeProfile;
 use Carbon\Carbon;
-use App\Ledger\LedgerGate;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -59,6 +62,8 @@ class Shop extends Model
         'cash_shifts_required' => false,
         'loyalty_enabled' => false,
         'loyalty_min_redeem' => 0,
+        // A weighing scale's labels: off (no prefix) until the owner sets one.
+        'scale_barcode_kind' => 'weight',
     ];
 
     protected $fillable = [
@@ -90,10 +95,17 @@ class Shop extends Model
         'school_alerts_enabled',
         'health_alerts_enabled',
         'owner_clinical_access',
+        'er_fee',
+        'blood_fees',
         'fee_due_day',
         'fee_late_fine',
         'fee_share_basis',
         'fee_share_scope',
+        'fee_bank_name',
+        'fee_bank_account_title',
+        'fee_bank_account_no',
+        'fee_challan_prefix',
+        'gpa_bands',
         'friday_timetable',
         'student_late_after',
         'id_card_show_phone',
@@ -106,6 +118,8 @@ class Shop extends Model
         'sales_tax_inclusive',
         'ntn',
         'strn',
+        'province',
+        'fiscal_authority',
         'food_service_charge_percent',
         'food_service_charge_types',
         'food_tips_enabled',
@@ -134,7 +148,17 @@ class Shop extends Model
         'loyalty_point_value',
         'loyalty_min_redeem',
         'loyalty_expiry_days',
+        'scale_barcode_prefix',
+        'scale_barcode_kind',
         'payroll_enabled',
+        'payroll_tax_enabled',
+        'eobi_enabled',
+        'eobi_wage_base',
+        'eobi_employee_percent',
+        'eobi_employer_percent',
+        'social_security_enabled',
+        'social_security_percent',
+        'social_security_ceiling',
         'online_store_enabled',
         'couriers_enabled',
         'result_alerts_enabled',
@@ -163,6 +187,8 @@ class Shop extends Model
     {
         return [
             'plan_type' => PlanType::class,
+            'province' => Province::class,
+            'fiscal_authority' => TaxAuthority::class,
             'subscription_status' => SubscriptionStatus::class,
             'subscription_start_date' => 'date',
             'auto_billing' => 'boolean',
@@ -182,8 +208,11 @@ class Shop extends Model
             'school_alerts_enabled' => 'boolean',
             'health_alerts_enabled' => 'boolean',
             'owner_clinical_access' => 'boolean',
+            'er_fee' => 'decimal:2',
+            'blood_fees' => 'array',
             'fee_due_day' => 'integer',
             'fee_late_fine' => 'decimal:2',
+            'gpa_bands' => 'array',
             'fee_share_basis' => \App\Enums\FeeShareBasis::class,
             'fee_share_scope' => \App\Enums\FeeShareScope::class,
             'friday_timetable' => 'boolean',
@@ -206,7 +235,17 @@ class Shop extends Model
             'loyalty_point_value' => 'decimal:2',
             'loyalty_min_redeem' => 'integer',
             'loyalty_expiry_days' => 'integer',
+            'scale_barcode_prefix' => 'integer',
+            'scale_barcode_kind' => ScaleBarcodeKind::class,
             'payroll_enabled' => 'boolean',
+            'payroll_tax_enabled' => 'boolean',
+            'eobi_enabled' => 'boolean',
+            'eobi_wage_base' => 'decimal:2',
+            'eobi_employee_percent' => 'decimal:2',
+            'eobi_employer_percent' => 'decimal:2',
+            'social_security_enabled' => 'boolean',
+            'social_security_percent' => 'decimal:2',
+            'social_security_ceiling' => 'decimal:2',
             'online_store_enabled' => 'boolean',
             'couriers_enabled' => 'boolean',
             'result_alerts_enabled' => 'boolean',
@@ -670,6 +709,21 @@ class Shop extends Model
         $group = $this->businessGroup();
 
         return $group === null || ! $feature->planControlled() || in_array($feature, $group->planFeatures(), true);
+    }
+
+    /** A weighing scale's labels can be read at the register: it scans barcodes and sells by weight. */
+    public function canReadScaleLabels(): bool
+    {
+        return (bool) $this->barcode_enabled && (bool) $this->measured_units_enabled;
+    }
+
+    /**
+     * Whether the Super Admin's switches list this feature for the shop: its
+     * group uses it (groupUses), or it is on anyway, so it can be turned off.
+     */
+    public function listsFeature(FeatureKey $feature): bool
+    {
+        return $this->groupUses($feature) || (bool) $this->{$feature->column()};
     }
 
     /**

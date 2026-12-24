@@ -63,6 +63,10 @@ return [
                     'text' => 'Ikhtiyari wajah, rejects ke barabar. Production costs par nazar aati hain.',
                 ],
                 [
+                    'label' => 'Add a by-product',
+                    'text' => 'Aur kya nikla, jaise scrap: us qeemat par stock mein jis par woh bikta hai, banaye gaye maal ki cost se kam ho kar.',
+                ],
+                [
                     'label' => 'Checks when made',
                     'text' => 'Quality inspection ke saath, product ke banane wale checks, stock mein jate waqt jawab diye jate hain. Fail check kuch nahi rokta; fail units rejects mein likhein.',
                     'needs' => 'quality',

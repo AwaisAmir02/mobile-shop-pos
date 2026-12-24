@@ -14,6 +14,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\ShopAccount;
 use App\Models\WhatsAppOrder;
+use App\Support\ParcelRefusals;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -323,6 +324,7 @@ new #[Layout('layouts.app')] #[Title('WhatsApp Order')] class extends Component
                     <div class="flex justify-between gap-3"><dt class="text-ink-faint">WhatsApp name</dt><dd class="text-ink">{{ $order->contact?->profile_name ?? '—' }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-ink-faint">Order name</dt><dd class="text-right text-ink">{{ $order->delivery_name ?? '—' }}</dd></div>
                     <div class="flex justify-between gap-3"><dt class="text-ink-faint">Phone</dt><dd class="text-right text-ink">{{ $order->delivery_phone ?? '—' }}</dd></div>
+                    <x-shipments.risk-flag :flag="ParcelRefusals::forPhone($order->shop_id, $order->delivery_phone ?? $order->contact?->wa_id, $order->sale_id)" />
                     <div class="flex justify-between gap-3"><dt class="text-ink-faint">{{ $order->isPickup() ? 'Collection' : 'Delivery' }}</dt><dd class="text-right text-ink">{{ $order->delivery_address ?? '—' }}</dd></div>
                     @if (! $order->isPickup() && filled($order->delivery_area))
                         <div class="flex justify-between gap-3"><dt class="text-ink-faint">Area / zip</dt><dd class="text-right text-ink">{{ $order->delivery_area }}</dd></div>

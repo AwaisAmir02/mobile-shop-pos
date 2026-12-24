@@ -46,6 +46,10 @@ enum StockMovementKind: string
     case MaintenanceUse = 'maintenance_use';
     /** A spare part's use undone, or its job cancelled. */
     case MaintenanceReturned = 'maintenance_returned';
+    /** A product a service used up when it was billed (hair colour, AC gas). */
+    case ServiceUse = 'service_use';
+    /** A service's products back, its bill cancelled. */
+    case ServiceUseReturned = 'service_use_returned';
 
     public function label(): string
     {
@@ -76,6 +80,8 @@ enum StockMovementKind: string
             self::TransferCancelled => 'Transfer cancelled',
             self::MaintenanceUse => 'Used on a machine',
             self::MaintenanceReturned => 'Back from a machine job',
+            self::ServiceUse => 'Used on a service',
+            self::ServiceUseReturned => 'Service use undone',
         };
     }
 }

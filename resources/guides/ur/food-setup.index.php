@@ -13,7 +13,7 @@ return [
             'items' => [
                 [
                     'label' => 'Add sales tax to bills',
-                    'text' => 'Aap ki apni cash aur card / wallet rates, upar se ya qeemat ke andar. Yeh kisi tax idare se connect ya file nahin karta.',
+                    'text' => 'Aap ki apni cash aur card / wallet rates, upar se ya qeemat ke andar. Jab tak aap Settings › Integrations › Tax authorities mein connect na karein, kisi tax idare ko kuch nahin bheja jata.',
                 ],
                 [
                     'label' => 'Service charge %',

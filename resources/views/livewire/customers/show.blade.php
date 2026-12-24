@@ -2,6 +2,7 @@
 
 use App\Enums\ShopTerm;
 use App\Actions\StoreCredit;
+use App\Enums\ServiceTradeTool;
 use App\Enums\WholesaleTool;
 use App\Livewire\Concerns\ChoosesPaymentSource;
 use App\Livewire\Concerns\Toasts;
@@ -237,6 +238,9 @@ new #[Layout('layouts.app')] #[Title('Customer Profile')] class extends Componen
     @endif
 @if (auth()->user()->shop?->isServiceTrade())
     <livewire:customers.service-panel :customer-id="$customer->id" />
+@endif
+@if (auth()->user()->shop?->usesTool(ServiceTradeTool::Progress))
+    <livewire:customers.progress :customer-id="$customer->id" />
 @endif
 @if (auth()->user()->shop && \App\Actions\ClientAccess::offered(auth()->user()->shop))
     <livewire:customers.client-access :customer-id="$customer->id" />

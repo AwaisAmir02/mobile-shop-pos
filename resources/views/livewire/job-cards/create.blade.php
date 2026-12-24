@@ -1,7 +1,10 @@
 <?php
 
+use App\Actions\AmcContracts;
 use App\Actions\JobCards;
 use App\Enums\JobItemKind;
+use App\Enums\ServiceTradeTool;
+use App\Models\AmcContract;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Customer;
 use App\Models\Employee;
@@ -24,6 +27,7 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
 
     public ?int $jobId = null;
     public string $customerId = '';
+    public string $amcContractId = '';
     public string $technicianId = '';
     public string $promisedOn = '';
     public bool $siteVisit = false;
@@ -43,6 +47,7 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
             abort_unless($job->status->isOpen(), 404);
             $this->jobId = $job->id;
             $this->customerId = (string) $job->customer_id;
+            $this->amcContractId = (string) ($job->amc_contract_id ?? '');
             $this->technicianId = (string) ($job->technician_id ?? '');
             $this->promisedOn = $job->promised_on?->toDateString() ?? '';
             $this->siteVisit = $job->site_visit;
@@ -52,6 +57,11 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
             $this->nextServiceDays = (string) ($job->next_service_days ?? '');
             $this->notes = $job->notes ?? '';
             $this->items = $job->items->map(fn ($item) => ['id' => $item->id, 'kind' => $item->kind->value, 'label' => $item->label, 'details' => $item->details ?? [], 'problem' => $item->problem ?? '', 'findings' => $item->findings ?? ''])->all();
+        } elseif ($this->usesContracts() && ($amc = request()->query('amc')) && ($contract = AmcContract::find((int) $amc))) {
+            // Raised from a maintenance contract: its customer and unit come with it.
+            $this->customerId = (string) $contract->customer_id;
+            $this->amcContractId = (string) $contract->id;
+            $this->items[] = ['id' => null, 'kind' => $contract->unit_kind->value, 'label' => $contract->unit_label, 'details' => $contract->unit_details ?? [], 'problem' => '', 'findings' => ''];
         } else {
             $this->addItem();
         }
@@ -69,8 +79,15 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
         $this->items = array_values($this->items);
     }
 
+    protected function usesContracts(): bool
+    {
+        return (bool) Auth::user()->shop?->usesTool(ServiceTradeTool::Contracts);
+    }
+
     public function updatedCustomerId(): void
     {
+        $this->amcContractId = '';
+
         if ($this->customerId === '__create__') {
             $this->customerId = '';
             $this->dispatch('open-modal', name: 'quick-create-customer');
@@ -87,7 +104,12 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
     {
         $this->validate(['customerId' => ['required', Rule::exists('customers', 'id')->where('shop_id', Auth::user()->shop_id)], 'promisedOn' => ['nullable', 'date'], 'visitCharge' => ['nullable', 'numeric', 'min:0'], 'warrantyDays' => ['nullable', 'integer', 'min:0', 'max:3650'], 'nextServiceDays' => ['nullable', 'integer', 'min:1', 'max:3650']], ['customerId.required' => 'Choose the customer.']);
 
-        $fields = ['customer_id' => (int) $this->customerId, 'technician_id' => $this->technicianId !== '' ? (int) $this->technicianId : null, 'promised_on' => $this->promisedOn ?: null, 'site_visit' => $this->siteVisit, 'site_address' => $this->siteAddress, 'visit_charge' => $this->visitCharge, 'warranty_days' => $this->warrantyDays, 'next_service_days' => $this->nextServiceDays, 'notes' => $this->notes];
+        $fields = [
+            'customer_id' => (int) $this->customerId, 'technician_id' => $this->technicianId !== '' ? (int) $this->technicianId : null,
+            'promised_on' => $this->promisedOn ?: null, 'site_visit' => $this->siteVisit, 'site_address' => $this->siteAddress,
+            'visit_charge' => $this->visitCharge, 'warranty_days' => $this->warrantyDays, 'next_service_days' => $this->nextServiceDays, 'notes' => $this->notes,
+            'amc_contract_id' => $this->usesContracts() && $this->amcContractId !== '' ? (int) $this->amcContractId : null,
+        ];
         $job = $this->jobId
             ? JobCards::update(JobCard::findOrFail($this->jobId), $fields, $this->items)
             : JobCards::open($fields, $this->items, Auth::user()->shop_id, Auth::id());
@@ -101,6 +123,7 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
         return [
             'customers' => Customer::query()->orderBy('name')->get(['id', 'name', 'phone']),
             'staff' => Employee::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'contracts' => $this->usesContracts() && ctype_digit($this->customerId) ? AmcContracts::forCustomer((int) $this->customerId) : collect(),
         ];
     }
 }; ?>
@@ -130,6 +153,18 @@ new #[Layout('layouts.app')] #[Title('Job Card')] class extends Component
                         @endforeach
                     </x-ui.select>
                 </x-ui.field>
+                @if ($contracts->isNotEmpty() || $amcContractId !== '')
+                    <x-ui.field label="Maintenance contract" name="amcContractId" for="jobAmc" help="What it covers is billed at nothing" data-job-amc>
+                        <div wire:key="job-amc-{{ $customerId }}-{{ $amcContractId }}">
+                            <x-ui.select wire:model="amcContractId" id="jobAmc">
+                                <option value="">None</option>
+                                @foreach ($contracts as $contract)
+                                    <option value="{{ $contract->id }}">{{ $contract->number() }} · {{ $contract->unitLine() }} · {{ $contract->standing()->label() }}</option>
+                                @endforeach
+                            </x-ui.select>
+                        </div>
+                    </x-ui.field>
+                @endif
                 <x-ui.field label="Promised for" name="promisedOn" for="jobPromised"><x-ui.input wire:model="promisedOn" id="jobPromised" type="date" /></x-ui.field>
                 <x-ui.field label="Warranty on the work (days)" name="warrantyDays" for="jobWarranty" help="Starts when it's delivered"><x-ui.input wire:model="warrantyDays" id="jobWarranty" type="number" min="0" /></x-ui.field>
                 <x-ui.field label="Next service in (days)" name="nextServiceDays" for="jobNextService" help="We remind the customer when it's due"><x-ui.input wire:model="nextServiceDays" id="jobNextService" type="number" min="1" placeholder="e.g. 90" /></x-ui.field>

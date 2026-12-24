@@ -4,6 +4,7 @@ use App\Actions\ProductionRuns;
 use App\Actions\Recipes;
 use App\Enums\CompanyTool;
 use App\Enums\RecipeOwner;
+use App\Livewire\Concerns\RecordsByproducts;
 use App\Livewire\Concerns\RecordsFinalInspection;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Product;
@@ -28,7 +29,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] #[Title('Production')] class extends Component
 {
-    use RecordsFinalInspection, Toasts;
+    use RecordsByproducts, RecordsFinalInspection, Toasts;
 
     public string $productId = '';
     public string $quantity = '';
@@ -61,7 +62,7 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
             $rejects = $this->manufacturing && $this->rejectReason !== '' ? [['reason' => $this->rejectReason, 'quantity' => $this->rejectedQuantity]] : [];
             $run = $this->withFinalInspection(fn () => ProductionRuns::record(
                 Auth::user()->shop_id, (int) $this->productId, $this->quantity, $this->madeOn, $this->expiryDate ?: null, $this->note, Auth::id(),
-                $this->manufacturing ? $this->rejectedQuantity : 0, $rejects,
+                $this->manufacturing ? $this->rejectedQuantity : 0, $rejects, $this->manufacturing ? $this->byproducts : [],
             ));
         } catch (ValidationException $e) {
             $this->setErrorBag($e->errors());
@@ -69,8 +70,8 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
             return;
         }
 
-        $this->reset('quantity', 'expiryDate', 'note', 'rejectedQuantity', 'rejectReason');
-        $this->toastSuccess('Recorded. Cost Rs '.number_format((float) $run->total_cost + (float) $run->conversion_cost, 2).((float) $run->shortfall_cost > 0 ? '; some ingredients weren\'t in stock (see Food Reports)' : '').'.');
+        $this->reset('quantity', 'expiryDate', 'note', 'rejectedQuantity', 'rejectReason', 'byproducts');
+        $this->toastSuccess('Recorded. Cost Rs '.number_format($run->mainCost(), 2).((float) $run->shortfall_cost > 0 ? '; some ingredients weren\'t in stock (see Food Reports)' : '').'.');
     }
 
     public function cancelRun(int $id): void
@@ -130,7 +131,8 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
         return [
             'products' => Product::query()->orderBy('name')->get(['id', 'name', 'unit']),
             'withRecipe' => $withRecipe,
-            'runs' => ProductionRun::query()->with(['product', 'batch'])->latest('made_on')->latest('id')->limit(50)->get(),
+            'runs' => ProductionRun::query()->with(['product', 'batch', 'byproducts'])->latest('made_on')->latest('id')->limit(50)->get(),
+            'byproductChoices' => $this->manufacturing && $this->byproducts !== [] ? $this->byproductChoices(is_numeric($this->productId) ? (int) $this->productId : null) : collect(),
             'recipeProduct' => $this->recipeFor ? Product::find($this->recipeFor) : null,
             'finalChecks' => $this->finalChecks(is_numeric($this->productId) ? (int) $this->productId : null),
         ];
@@ -171,6 +173,9 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
                         </x-ui.field>
                     </div>
                 @endif
+                @if ($manufacturing)
+                    @include('livewire.production.partials.byproducts')
+                @endif
                 @include('livewire.quality.partials.final-checks')
                 <x-ui.field label="Expires on" name="expiryDate" for="productionExpiry" help="Sold soonest-expiry first; can't be sold after it."><x-ui.input wire:model="expiryDate" id="productionExpiry" type="date" /></x-ui.field>
                 <x-ui.field label="Note" name="note" for="productionNote" help="Optional"><x-ui.input wire:model="note" id="productionNote" /></x-ui.field>
@@ -178,7 +183,7 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
             </form>
         </x-ui.card>
 
-        <div class="space-y-4 lg:col-span-2">
+        <div class="min-w-0 space-y-4 lg:col-span-2">
             <x-ui.card :padding="false">
                 <div class="flex items-center justify-between px-5 py-3"><h2 class="text-base font-bold text-ink">{{ $manufacturing ? 'Bills of materials' : 'Recipes' }}</h2></div>
                 <ul class="divide-y divide-line text-sm" data-recipes>
@@ -197,8 +202,12 @@ new #[Layout('layouts.app')] #[Title('Production')] class extends Component
                         <tr wire:key="run-{{ $run->id }}">
                             <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $run->made_on->format('d M') }}</td>
                             <td class="px-4 py-2.5 text-sm {{ $run->isCancelled() ? 'text-ink-faint line-through' : 'text-ink' }}">{{ $run->product?->name }}</td>
-                            <td class="px-4 py-2.5 text-sm text-ink">{{ \App\Support\Quantity::plain($run->quantity) }}@if ((float) $run->rejected_quantity > 0)<span class="block text-xs text-ink-faint">{{ \App\Support\Quantity::plain($run->rejected_quantity) }} rejected</span>@endif</td>
-                            <td class="px-4 py-2.5 text-sm text-ink">Rs {{ number_format((float) $run->total_cost + (float) $run->conversion_cost, 2) }}{{ (float) $run->shortfall_cost > 0 ? ' (+ Rs '.number_format((float) $run->shortfall_cost, 2).' not in stock)' : '' }}</td>
+                            <td class="px-4 py-2.5 text-sm text-ink">{{ \App\Support\Quantity::plain($run->quantity) }}@if ((float) $run->rejected_quantity > 0)<span
+                                class="block text-xs text-ink-faint">{{ \App\Support\Quantity::plain($run->rejected_quantity) }} rejected</span>@endif
+                                @include('livewire.production.partials.byproduct-list')</td>
+                            <td
+                                class="px-4 py-2.5 text-sm text-ink">Rs {{ number_format($run->mainCost(), 2) }}{{ (float) $run->shortfall_cost > 0
+                                    ? ' (+ Rs '.number_format((float) $run->shortfall_cost, 2).' not in stock)' : '' }}</td>
                             <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $run->expiry_date?->format('d M Y') ?? '—' }}</td>
                             <td class="px-4 py-2.5 text-right text-sm">
                                 @unless ($run->isCancelled())

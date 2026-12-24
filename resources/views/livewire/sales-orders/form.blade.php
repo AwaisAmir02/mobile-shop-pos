@@ -4,6 +4,7 @@ use App\Actions\SalesOrders;
 use App\Actions\Schemes;
 use App\Enums\StockHoldKind;
 use App\Livewire\Concerns\BooksOrderLines;
+use App\Livewire\Concerns\CapturesBookingLocation;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Customer;
 use App\Models\Product;
@@ -28,7 +29,7 @@ use Livewire\Volt\Component;
  */
 new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
 {
-    use BooksOrderLines, Toasts;
+    use BooksOrderLines, CapturesBookingLocation, Toasts;
 
     public ?SalesOrder $order = null;
 
@@ -95,6 +96,10 @@ new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
             Auth::id(),
         );
 
+        if ($this->order === null) {
+            SalesOrders::recordLocation($order, $this->bookingLocation());
+        }
+
         $this->toastSuccess($order->number().' booked.');
         $this->redirectRoute('sales-orders.show', $order, navigate: true);
     }
@@ -127,6 +132,9 @@ new #[Layout('layouts.app')] #[Title('Book Order')] class extends Component
 }; ?>
 
 <div>
+    @unless ($order)
+        <x-sales-orders.location />
+    @endunless
     <x-slot name="header">
         <x-ui.page-header back="{{ route('sales-orders.index') }}" back-label="Orders" :subtitle="$order ? 'Changing '.$order->number() : 'Stock is held for the order until it is delivered'">{{ $order ? 'Change Order' : 'Book Order' }}</x-ui.page-header>
     </x-slot>

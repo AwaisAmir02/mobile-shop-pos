@@ -249,6 +249,7 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
             'limited' => ClassScope::limited(Auth::user()),
             'transportOn' => $shop->usesTool(EducationTool::Transport),
             'batchesOn' => $shop->usesTool(EducationTool::Batches),
+            'semestersOn' => $shop->usesTool(EducationTool::Semesters) && (bool) $this->student->section?->schoolClass?->inSemesters(),
             'devicesOn' => $shop->usesTool(ServiceTradeTool::Biometric),
             'routes' => $shop->usesTool(EducationTool::Transport) ? TransportRoute::query()->where('is_active', true)->orderBy('name')->get() : collect(),
             'openBatches' => $shop->usesTool(EducationTool::Batches) ? Batch::query()->where('is_active', true)->whereNotIn('id', $this->student->batches->pluck('id'))->orderBy('name')->get() : collect(),
@@ -416,6 +417,10 @@ new #[Layout('layouts.app')] #[Title('Student')] class extends Component
                     @endforeach
                 </ul>
             </x-ui.card>
+        @endif
+
+        @if ($semestersOn)
+            <div class="lg:col-span-2"><livewire:students.academic-record :student="$student" /></div>
         @endif
 
         @if ($library)

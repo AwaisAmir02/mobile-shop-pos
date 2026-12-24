@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Province;
 use App\Models\Concerns\BelongsToShop;
 use App\Models\Scopes\BranchScope;
 use App\Models\Scopes\ExcludesCancelledSalesScope;
@@ -42,6 +43,7 @@ class Customer extends Model
         'area',
         'ntn',
         'strn',
+        'province',
         'cnic',
         'price_tier',
         'credit_limit',
@@ -56,6 +58,7 @@ class Customer extends Model
     {
         return [
             'credit_limit' => 'decimal:2',
+            'province' => Province::class,
             'payment_terms_days' => 'integer',
             // Null is the default level, the trade price (PriceTiers::forCustomer).
             'price_tier' => \App\Enums\PriceTier::class,

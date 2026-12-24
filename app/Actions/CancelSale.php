@@ -109,6 +109,9 @@ class CancelSale
             // Points it used go back; points it earned are taken back.
             LoyaltyPoints::cancelledWith($sale, $userId);
 
+            // Reported to a tax authority: its reversal goes too.
+            FiscalReporting::reverse($sale, $reason !== '' ? $reason : null);
+
             SaleRevision::create([
                 'sale_id' => $sale->id,
                 'action' => SaleRevisionAction::Cancelled,

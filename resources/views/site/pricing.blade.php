@@ -185,9 +185,11 @@
         </div>
     </section>
 
-    <section class="mx-auto max-w-5xl px-4 pb-24 sm:px-6 lg:px-8">
-        <x-site.roadmap />
-    </section>
+    @if (\App\Support\SiteFeatures::ROADMAP !== [])
+        <section class="mx-auto max-w-5xl px-4 pb-24 sm:px-6 lg:px-8">
+            <x-site.roadmap />
+        </section>
+    @endif
 
     <x-site.cta title="Not sure which plan fits?" lead="Tell us about your business and we’ll recommend the right setup." :pricing-url="route('site.pricing.group', $selected->slug())" />
 </x-site.layout>

@@ -19,6 +19,10 @@ return [
                     'label' => 'Places',
                     'text' => '1 se zyada ho to class ban jati hai: itne log ek hi waqt book kar sakte hain.',
                 ],
+                [
+                    'label' => 'Products used',
+                    'text' => 'Ikhtiyari: ek dafa mein lagne wala stock (hair colour, wax, gas). Har bill par stock se nikalta hai, aur us ki laagat service ke munafe se kat-ti hai. Stock kam ho to bhi bill nahin rukta.',
+                ],
             ],
         ],
         [

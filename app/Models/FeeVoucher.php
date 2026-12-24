@@ -23,7 +23,10 @@ class FeeVoucher extends Model
 {
     use BelongsToShop;
 
-    protected $fillable = ['shop_id', 'branch_id', 'sale_id', 'customer_id', 'period', 'issued_on', 'due_on', 'replaces_voucher_id', 'notified_at', 'due_reminded_at', 'fined_at', 'user_id'];
+    protected $fillable = [
+        'shop_id', 'branch_id', 'sale_id', 'challan_no', 'customer_id', 'period', 'semester_id',
+        'issued_on', 'due_on', 'replaces_voucher_id', 'notified_at', 'due_reminded_at', 'fined_at', 'user_id',
+    ];
 
     protected function casts(): array
     {
@@ -47,6 +50,12 @@ class FeeVoucher extends Model
         return $this->belongsTo(Customer::class, 'customer_id');
     }
 
+    /** The semester it bills, for a college class in semesters; null for a monthly voucher. */
+    public function semester(): BelongsTo
+    {
+        return $this->belongsTo(Semester::class);
+    }
+
     public function replaces(): BelongsTo
     {
         return $this->belongsTo(self::class, 'replaces_voucher_id');
@@ -62,9 +71,13 @@ class FeeVoucher extends Model
         return 'FV-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
     }
 
-    /** "November 2026". */
+    /** "November 2026", or the semester's name ("Fall 2026"). */
     public function periodLabel(): string
     {
+        if ($this->semester_id !== null) {
+            return $this->semester?->name ?? $this->period->format('F Y');
+        }
+
         return $this->period->format('F Y');
     }
 

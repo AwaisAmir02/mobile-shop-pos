@@ -155,8 +155,9 @@ enum BusinessCategory: string
     public function wholesaleTools(): array
     {
         return match ($this) {
-            self::Wholesaler => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity],
-            self::Trader => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::Contra],
+            // Goods to other cities go by transporter (adda), against a bilty.
+            self::Wholesaler => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::Bilty],
+            self::Trader => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::Contra, WholesaleTool::Bilty],
             self::Distributor => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::SalesOrders, WholesaleTool::Routes, WholesaleTool::Schemes],
             // A factory sells to dealers on credit, against orders it makes up and delivers.
             self::Manufacturer => [WholesaleTool::Cheques, WholesaleTool::PurchaseReturns, WholesaleTool::BonusQuantity, WholesaleTool::SalesOrders],
@@ -170,15 +171,18 @@ enum BusinessCategory: string
 
     /**
      * The Retail group's own tools (RetailTool): every retail sub-type has
-     * them. A shop decides whether to use them (loyalty is off until the
-     * owner sets its rates). Every other trade gets none.
+     * shifts and loyalty, clothing also alterations and layaway. A shop
+     * decides whether to use them (loyalty is off until the owner sets its
+     * rates). Every other trade gets none.
      *
      * @return list<RetailTool>
      */
     public function retailTools(): array
     {
         return match ($this) {
-            self::MobileElectronics, self::Kiryana, self::Pharmacy, self::Clothing, self::Other => RetailTool::cases(),
+            self::MobileElectronics, self::Kiryana, self::Pharmacy, self::Other => [RetailTool::CashShifts, RetailTool::Loyalty],
+            // Tailoring alterations and lay-by are how clothing is sold; widen here if another trade asks.
+            self::Clothing => [RetailTool::CashShifts, RetailTool::Loyalty, RetailTool::Alterations, RetailTool::Layaway],
             default => [],
         };
     }
@@ -212,10 +216,12 @@ enum BusinessCategory: string
             ServiceTradeTool::Memberships, ServiceTradeTool::GiftVouchers, ServiceTradeTool::Deposits, ServiceTradeTool::ClientNotes, ServiceTradeTool::Broadcasts,
             ServiceTradeTool::StaffAttendance, ServiceTradeTool::OnlineBooking, ServiceTradeTool::AutoRenewal];
         $fitness = [ServiceTradeTool::ServiceMenu, ServiceTradeTool::Appointments, ServiceTradeTool::StaffEarnings, ServiceTradeTool::Memberships, ServiceTradeTool::CheckIns,
-            ServiceTradeTool::ClientNotes, ServiceTradeTool::Broadcasts, ServiceTradeTool::StaffAttendance, ServiceTradeTool::OnlineBooking, ServiceTradeTool::AutoRenewal];
+            ServiceTradeTool::ClientNotes, ServiceTradeTool::Broadcasts, ServiceTradeTool::StaffAttendance, ServiceTradeTool::OnlineBooking, ServiceTradeTool::AutoRenewal,
+            ServiceTradeTool::Progress];
 
         return match ($this) {
-            self::RepairWorkshop => [ServiceTradeTool::JobCards, ServiceTradeTool::ServiceMenu, ServiceTradeTool::Deposits, ServiceTradeTool::StaffEarnings, ServiceTradeTool::ClientNotes, ServiceTradeTool::StaffAttendance],
+            self::RepairWorkshop => [ServiceTradeTool::JobCards, ServiceTradeTool::ServiceMenu, ServiceTradeTool::Deposits, ServiceTradeTool::StaffEarnings,
+                ServiceTradeTool::ClientNotes, ServiceTradeTool::StaffAttendance, ServiceTradeTool::Contracts],
             self::Salon, self::Spa => $beauty,
             self::Gym => [...$fitness, ServiceTradeTool::Biometric],
             self::PersonalTraining => $fitness,
@@ -250,7 +256,8 @@ enum BusinessCategory: string
         $shared = [EducationTool::Students, EducationTool::Fees, EducationTool::StudentAttendance, EducationTool::Exams, EducationTool::Homework, EducationTool::Library];
 
         return match ($this) {
-            self::School, self::College => [...$shared, EducationTool::Timetable, EducationTool::Transport],
+            self::School => [...$shared, EducationTool::Timetable, EducationTool::Transport],
+            self::College => [...$shared, EducationTool::Timetable, EducationTool::Transport, EducationTool::Semesters],
             self::Academy => [...$shared, EducationTool::Batches],
             default => [],
         };
@@ -273,8 +280,8 @@ enum BusinessCategory: string
         // orders to any kitchen that delivers; a caterer quotes events per head.
         return match ($this) {
             self::Restaurant => [...$kitchen, FoodTool::Tables, FoodTool::Reservations, FoodTool::QrOrdering, FoodTool::Platforms],
-            self::HomeKitchen => [...$kitchen, FoodTool::Platforms],
-            self::Bakery => [FoodTool::Orders, FoodTool::Menu, FoodTool::Riders, FoodTool::Production, FoodTool::CakeOrders, FoodTool::Platforms],
+            self::HomeKitchen => [...$kitchen, FoodTool::Platforms, FoodTool::MealPlans],
+            self::Bakery => [FoodTool::Orders, FoodTool::Menu, FoodTool::Riders, FoodTool::Production, FoodTool::CakeOrders, FoodTool::Platforms, FoodTool::MealPlans],
             self::Catering => [FoodTool::Orders, FoodTool::Menu, FoodTool::Catering],
             default => [],
         };
@@ -350,12 +357,20 @@ enum BusinessCategory: string
      * importer, an agency, a restaurant or a retail shop, by the owner's
      * scope (2026-12-07).
      *
+     * Staff leave is for every sub-type: each has staff.
+     *
      * A shop that also runs a related trade (business_addons) gets both
-     * lists. Every other trade gets none.
+     * lists.
      *
      * @return list<SharedTool>
      */
     public function sharedTools(): array
+    {
+        return [...$this->chosenSharedTools(), SharedTool::StaffLeave];
+    }
+
+    /** @return list<SharedTool> the shared tools only some sub-types have */
+    protected function chosenSharedTools(): array
     {
         return match ($this) {
             self::Manufacturer => [SharedTool::Enquiries, SharedTool::PurchaseSuggestions],

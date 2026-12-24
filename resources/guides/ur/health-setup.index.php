@@ -23,6 +23,14 @@ return [
             ],
         ],
         [
+            'id' => 'charges',
+            'heading' => 'Charges',
+            'items' => [
+                ['label' => 'ER consultation fee', 'text' => 'Har ER visit par doctor ki fee ki jagah. Khaali chhorein to doctor ki fee lagti hai.', 'tool' => 'emergency'],
+                ['label' => 'Blood bank processing', 'text' => 'Har issue hone wale unit par. Khaali chhorein to bill nahin hota.', 'tool' => 'blood_bank'],
+            ],
+        ],
+        [
             'id' => 'privacy',
             'heading' => 'Privacy aur alerts',
             'owner' => true,

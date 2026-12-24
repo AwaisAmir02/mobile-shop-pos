@@ -1,12 +1,15 @@
 <?php
 
 use App\Actions\Consignments;
+use App\Actions\ShipperAccounts;
 use App\Livewire\Concerns\PicksPaymentMethod;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Consignment;
 use App\Models\CourierCity;
 use App\Models\Customer;
 use App\Models\RateCard;
+use App\Models\ShipperAccount;
+use App\Support\ReceiverRisk;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -28,6 +31,8 @@ new #[Layout('layouts.app')] #[Title('Book Parcel')] class extends Component
     /** @var array<string, string> */
     public array $form = self::EMPTY;
     public ?int $lastBookedId = null;
+    /** New bookings only: the receiver gives the rider a code. Starts from the shipper's terms. */
+    public bool $askCode = false;
 
     public function mount(?Consignment $parcel = null): void
     {
@@ -52,12 +57,19 @@ new #[Layout('layouts.app')] #[Title('Book Parcel')] class extends Component
     public function updatedWalkIn(): void
     {
         $this->form = array_merge($this->form, ['customer_id' => '', 'sender_name' => '', 'sender_phone' => '', 'cod_amount' => '']);
+        $this->askCode = false;
         $this->resetErrorBag();
+    }
+
+    public function updatedFormCustomerId(): void
+    {
+        $this->askCode = $this->form['customer_id'] !== ''
+            && (bool) ShipperAccount::query()->where('customer_id', (int) $this->form['customer_id'])->value('otp_required');
     }
 
     protected function data(): array
     {
-        return array_merge($this->form, ['customer_id' => $this->walkIn ? null : ($this->form['customer_id'] ?: null)]);
+        return array_merge($this->form, ['customer_id' => $this->walkIn ? null : ($this->form['customer_id'] ?: null)], $this->parcelId ? [] : ['otp_required' => $this->askCode]);
     }
 
     public function save(): void
@@ -77,7 +89,7 @@ new #[Layout('layouts.app')] #[Title('Book Parcel')] class extends Component
                 : Consignments::book($user->shop, $this->data(), $user->id, $this->chosenPaymentMethod());
         } catch (ValidationException $e) {
             foreach ($e->errors() as $key => $messages) {
-                $this->addError($key === 'paymentMethod' ? $key : 'form.'.$key, $messages[0]);
+                $this->addError(match ($key) { 'paymentMethod' => $key, 'otp_required' => 'askCode', default => 'form.'.$key }, $messages[0]);
             }
 
             return;
@@ -93,6 +105,7 @@ new #[Layout('layouts.app')] #[Title('Book Parcel')] class extends Component
         // Ready for the same shipper's next parcel.
         $this->lastBookedId = $parcel->id;
         $this->form = array_merge(self::EMPTY, ['customer_id' => $this->walkIn ? '' : $this->form['customer_id']]);
+        $this->updatedFormCustomerId();
         $this->toastSuccess('Booked: '.$parcel->tracking_number.'.');
     }
 
@@ -112,9 +125,15 @@ new #[Layout('layouts.app')] #[Title('Book Parcel')] class extends Component
             }
         }
 
+        $cities = CourierCity::query()->where(fn ($q) => $q->where('is_active', true)->when($this->parcelId, fn ($q) => $q->orWhere('id', (int) $this->form['city_id'])))
+            ->orderBy('name')->get(['id', 'name']);
+        $cityName = $cities->firstWhere('id', (int) $this->form['city_id'])?->name;
+
         return [
             'shippers' => Customer::query()->orderBy('name')->get(['id', 'name', 'business_name', 'phone']),
-            'cities' => CourierCity::query()->where(fn ($q) => $q->where('is_active', true)->when($this->parcelId, fn ($q) => $q->orWhere('id', (int) $this->form['city_id'])))->orderBy('name')->get(['id', 'name']),
+            'cities' => $cities,
+            'risk' => ReceiverRisk::check($shop->id, $this->form['receiver_phone'], $this->form['receiver_address'], $cityName, $this->parcelId),
+            'canSendCodes' => ! $this->parcelId && ShipperAccounts::canSendCodes($shop->id),
             'quote' => $quote,
             'walkInTotal' => $walkInTotal,
             'accounts' => $this->paymentAccounts(),
@@ -174,7 +193,8 @@ new #[Layout('layouts.app')] #[Title('Book Parcel')] class extends Component
             <x-ui.card title="To">
                 <div class="grid gap-3 sm:grid-cols-2">
                     <x-ui.field label="Receiver" name="form.receiver_name" for="receiverName"><x-ui.input wire:model="form.receiver_name" id="receiverName" /></x-ui.field>
-                    <x-ui.field label="Phone" name="form.receiver_phone" for="receiverPhone"><x-ui.input wire:model="form.receiver_phone" id="receiverPhone" type="tel" placeholder="03xx xxxxxxx" /></x-ui.field>
+                    <x-ui.field label="Phone" name="form.receiver_phone" for="receiverPhone"><x-ui.input wire:model.blur="form.receiver_phone" id="receiverPhone"
+                        type="tel" placeholder="03xx xxxxxxx" /></x-ui.field>
                     <div wire:key="to-city-{{ $form['city_id'] }}">
                         <x-ui.field label="City or area" name="form.city_id" for="cityId">
                             <x-ui.select wire:model.live="form.city_id" id="cityId">
@@ -183,8 +203,15 @@ new #[Layout('layouts.app')] #[Title('Book Parcel')] class extends Component
                             </x-ui.select>
                         </x-ui.field>
                     </div>
-                    <x-ui.field label="Address" name="form.receiver_address" for="receiverAddress"><x-ui.input wire:model="form.receiver_address" id="receiverAddress" /></x-ui.field>
+                    <x-ui.field label="Address" name="form.receiver_address" for="receiverAddress"><x-ui.input wire:model.blur="form.receiver_address" id="receiverAddress" /></x-ui.field>
                 </div>
+                <x-parcels.receiver-risk :risk="$risk" full class="mt-3 mb-0" />
+                @if ($canSendCodes || $askCode)
+                    <div class="mt-3">
+                        <x-ui.checkbox wire:model="askCode" value="1" label="Ask the receiver for a code at the door (sent to their phone)" />
+                        <x-ui.error :messages="$errors->get('askCode')" />
+                    </div>
+                @endif
             </x-ui.card>
 
             <x-ui.card title="Parcel">

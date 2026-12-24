@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use App\Models\Shop;
+
 /**
  * What the Super Admin turns on or off for a shop: one switch per module.
  * A module is its main screen plus the permissions and settings tabs that
@@ -146,11 +148,53 @@ enum ShopModule: string
         };
     }
 
-    /** Whether this kind of business can have it at all (TypeProfile), whatever its switch says. */
-    public function offeredTo(\App\Models\Shop $shop): bool
+    /**
+     * The tools of which the shop's own type must have one for this module to
+     * mean anything there: a school has no batches, a restaurant no production.
+     * Asked of the trade, not the plan, so a tool its plan leaves out still lists.
+     *
+     * @return list<EducationTool|FoodTool|CompanyTool|CourierTool|HealthTool>
+     */
+    public function tools(): array
+    {
+        return match ($this) {
+            self::Students => [EducationTool::Students],
+            self::Exams => [EducationTool::Exams, EducationTool::Semesters],
+            self::Timetable => [EducationTool::Timetable],
+            self::Transport => [EducationTool::Transport],
+            self::Batches => [EducationTool::Batches],
+            self::Homework => [EducationTool::Homework],
+            self::Library => [EducationTool::Library],
+            self::FoodOrders => [FoodTool::Orders],
+            self::Menu => [FoodTool::Menu],
+            self::Production => [FoodTool::Production, CompanyTool::Manufacturing],
+            self::Catering => [FoodTool::Catering],
+            self::Parcels => [CourierTool::Parcels],
+            self::Health => [HealthTool::Patients],
+            default => [],
+        };
+    }
+
+    /**
+     * Whether this kind of business can have it at all, whatever its switch
+     * says: its type's modules (TypeProfile), its type's tools, and for a
+     * module a feature switches, a feature its group's plans can include.
+     * A feature already on stays listed, so it can still be turned off.
+     */
+    public function offeredTo(Shop $shop): bool
     {
         if ($this === self::SettingsPercentage) {
             return collect(TypeModule::COMMISSION)->contains(fn (TypeModule $module) => $shop->offersModule($module));
+        }
+
+        $tools = $this->tools();
+
+        if ($tools !== [] && ! collect($tools)->contains(fn ($tool) => $shop->tradeUsesTool($tool))) {
+            return false;
+        }
+
+        if ($this->feature() !== null && ! $shop->listsFeature($this->feature())) {
+            return false;
         }
 
         $module = TypeModule::forScreen($this->mainScreen());
@@ -195,7 +239,7 @@ enum ShopModule: string
     }
 
     /** What the switch also covers at this shop, in words, for modules with more than one screen. */
-    public function includesLabel(\App\Models\Shop $shop): ?string
+    public function includesLabel(Shop $shop): ?string
     {
         $extra = array_filter(array_slice($this->screens(), 1), fn (ShopScreen $screen) => $screen->usedBy($shop));
         $prefix = str($this->mainScreen()->label())->before(':')->toString().': ';
@@ -226,7 +270,7 @@ enum ShopModule: string
      *
      * @return array<string, array<int, self>>
      */
-    public static function grouped(?\App\Models\Shop $shop = null): array
+    public static function grouped(?Shop $shop = null): array
     {
         $groups = [
             'Core' => [self::Dashboard, self::Products, self::Customers, self::Reports, self::PartyLedger],
@@ -258,7 +302,7 @@ enum ShopModule: string
         }
 
         // A factory's Production screen is the bakery's, listed under its own group (Company group P1).
-        if ($shop !== null && $shop->usesTool(\App\Enums\CompanyTool::Manufacturing)) {
+        if ($shop !== null && $shop->usesTool(CompanyTool::Manufacturing)) {
             $groups['Company'] = [self::Production];
         }
 

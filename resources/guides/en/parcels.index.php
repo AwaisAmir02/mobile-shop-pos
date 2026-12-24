@@ -44,6 +44,14 @@ return [
                     'label' => 'Collected Here',
                     'text' => 'The receiver came to your office for it. Take the cash, type who took it, and choose where the cash goes.',
                 ],
+                [
+                    'label' => 'Risky',
+                    'text' => 'Earlier parcels to this receiver\'s phone or address came back or were refused at the door, for any of your shippers. Hover for the details. Only parcels still to go out are flagged.',
+                ],
+                [
+                    'label' => 'Reverse',
+                    'text' => 'A buyer\'s return going back to the shipper, booked from Pickups. It never counts against anyone as a risky receiver.',
+                ],
             ],
         ],
     ],

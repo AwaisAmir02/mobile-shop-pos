@@ -38,8 +38,9 @@ use Illuminate\Validation\ValidationException;
  * membership_id (package), name, unit_price, quantity, discount, performed_by;
  * a fee also student_id, fee_head_id, fee_period (App\Actions\FeeVouchers);
  * a menu line (Food group, App\Actions\FoodOrders and CakeOrders) also
- * menu_item_id and food_order_item_id. A menu line is the one kind that does
- * take stock: its recipe, by App\Actions\Recipes after the bill is saved.
+ * menu_item_id and food_order_item_id. Two kinds can take stock, after the
+ * bill is saved, by App\Actions\Recipes: a menu line its recipe, and a service
+ * line the products its service is set to use up (none unless set).
  */
 class ServiceLines
 {
@@ -116,10 +117,10 @@ class ServiceLines
         return ['items' => $items, 'subtotal' => round($subtotal, 2)];
     }
 
-    /** After the sale and its lines are saved: memberships bought on it start, and menu lines take their recipes. */
+    /** After the sale and its lines are saved: memberships bought on it start, and menu and service lines take their stock. */
     public static function record(Sale $sale, string $saleDate): void
     {
-        if (SaleItem::withoutGlobalScopes()->where('sale_id', $sale->id)->where('line_kind', SaleLineKind::Menu->value)->exists()) {
+        if (Recipes::takesStock($sale)) {
             Recipes::takeForSale($sale);
         }
 
@@ -140,6 +141,9 @@ class ServiceLines
      */
     public static function cancelWith(Sale $sale): void
     {
+        // A maintenance contract sold on it: refused if jobs were billed under it.
+        AmcContracts::billCancelled($sale);
+
         foreach (Membership::withoutGlobalScopes()->where('sale_id', $sale->id)->where('status', RecordStatus::Active->value)->get() as $membership) {
             $usedElsewhere = $membership->kind === MembershipKind::Sessions && SaleItem::withoutGlobalScopes()
                 ->join('sales', 'sales.id', '=', 'sale_items.sale_id')
@@ -164,6 +168,9 @@ class ServiceLines
         FoodOrders::billCancelled($sale);
         CakeOrders::billCancelled($sale);
         CateringEvents::billCancelled($sale);
+        // Clothing: an alteration is ready again, a layaway held again.
+        Alterations::billCancelled($sale);
+        Layaways::billCancelled($sale);
         // Courier group: a parcel's receipt is cancelled with the parcel.
         Consignments::billCancelled($sale);
         // Health group: the visit, tests and operation can be billed again, the prescription given out again.

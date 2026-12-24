@@ -2,10 +2,14 @@
 
 namespace App\Actions;
 
+use App\Enums\AcademicMode;
+use App\Enums\EducationTool;
 use App\Enums\StudentStatus;
 use App\Models\ClassSection;
+use App\Models\CourseRegistration;
 use App\Models\Employee;
 use App\Models\SchoolClass;
+use App\Models\Shop;
 use App\Models\Student;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -61,6 +65,30 @@ class SchoolClasses
         }
 
         $class->update(['name' => mb_substr($name, 0, 60)]);
+    }
+
+    /**
+     * Annual or semesters, for a college with semesters. A class going to
+     * semesters stops getting monthly fees from its next voucher; one with
+     * courses registered can't go back, as its students' records are semesters.
+     */
+    public static function setMode(SchoolClass $class, AcademicMode $mode): void
+    {
+        if ($mode === AcademicMode::Semester && ! Shop::findOrFail($class->shop_id)->usesTool(EducationTool::Semesters)) {
+            throw ValidationException::withMessages(['academicMode' => 'Only a college with semesters can run a class in semesters.']);
+        }
+
+        if ($mode === AcademicMode::Annual && $class->inSemesters()) {
+            $registered = CourseRegistration::withoutGlobalScopes()
+                ->whereIn('student_id', Student::withoutGlobalScopes()->whereIn('class_section_id', $class->sections()->pluck('id'))->select('id'))
+                ->exists();
+
+            if ($registered) {
+                throw ValidationException::withMessages(['academicMode' => $class->name.' has courses registered, so it stays in semesters.']);
+            }
+        }
+
+        $class->forceFill(['academic_mode' => $mode])->save();
     }
 
     public static function addSection(SchoolClass $class, string $name): ClassSection

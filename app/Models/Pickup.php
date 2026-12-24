@@ -8,13 +8,17 @@ use App\Models\Scopes\CourierBranchScope;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** A courier's rider calling on a shipper to collect parcels (App\Actions\Pickups). */
+/**
+ * A courier's rider calling on a shipper to collect parcels (App\Actions\Pickups),
+ * or, with a parcel of its own (consignment_id), on a shipper's buyer to
+ * collect a reverse pickup.
+ */
 class Pickup extends Model
 {
     use BelongsToShop;
 
     protected $fillable = [
-        'shop_id', 'branch_id', 'customer_id', 'courier_rider_id', 'pickup_date', 'time_window', 'address', 'phone', 'expected_parcels', 'collected_parcels',
+        'shop_id', 'branch_id', 'customer_id', 'consignment_id', 'courier_rider_id', 'pickup_date', 'time_window', 'address', 'phone', 'expected_parcels', 'collected_parcels',
         'status', 'note', 'user_id', 'collected_at', 'cancelled_at',
     ];
 
@@ -33,6 +37,12 @@ class Pickup extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** A reverse pickup's one parcel, collected from the shipper's buyer rather than the shipper. */
+    public function parcel(): BelongsTo
+    {
+        return $this->belongsTo(Consignment::class, 'consignment_id')->withoutGlobalScopes();
     }
 
     public function rider(): BelongsTo

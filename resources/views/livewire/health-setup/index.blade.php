@@ -9,8 +9,9 @@ use Livewire\Volt\Component;
 
 /**
  * Health Setup: doctors and departments, the tests on offer, panels and
- * insurers, wards and theatres (hospitals), and who may see records. Each
- * tab is its own component (health-setup.*), shown only with its tool.
+ * insurers, wards and theatres, flat charges (hospitals), and who may see
+ * records. Each tab is its own component (health-setup.*), shown only with
+ * its tool.
  */
 new #[Layout('layouts.app')] #[Title('Health Setup')] class extends Component
 {
@@ -25,6 +26,7 @@ new #[Layout('layouts.app')] #[Title('Health Setup')] class extends Component
             'tests' => $shop->usesTool(HealthTool::LabOrders) ? 'Tests' : null,
             'payers' => $shop->usesTool(HealthTool::PanelBilling) ? 'Panels & insurers' : null,
             'wards' => $shop->usesTool(HealthTool::Wards) || $shop->usesTool(HealthTool::Theatre) ? 'Wards & theatres' : null,
+            'charges' => $shop->usesTool(HealthTool::Emergency) || $shop->usesTool(HealthTool::BloodBank) ? 'Charges' : null,
             'privacy' => Auth::user()->is_owner ? 'Privacy & alerts' : null,
         ]);
 
@@ -49,6 +51,7 @@ new #[Layout('layouts.app')] #[Title('Health Setup')] class extends Component
         @case('tests') <livewire:health-setup.tests key="tests" /> @break
         @case('payers') <livewire:health-setup.payers key="payers" /> @break
         @case('wards') <livewire:health-setup.wards key="wards" /> @break
+        @case('charges') <livewire:health-setup.charges key="charges" /> @break
         @case('privacy') <livewire:health-setup.privacy key="privacy" /> @break
         @default <livewire:health-setup.doctors key="doctors" />
     @endswitch

@@ -75,7 +75,7 @@ class ReportsHubTest extends TestCase
             // Companies bill businesses on credit, so they age their dues too.
             'manufacturer' => ['manufacturer', [...$noPromotions($retail), 'cheques.index', 'dues-aging.index', 'staff-attendance.index', 'reports.production', 'reports.manufacturing']],
             'importer / trading house' => ['trading_company', [...$noPromotions($retail), 'cheques.index', 'dues-aging.index', 'staff-attendance.index']],
-            'agency' => ['agency', ['dues-aging.index', 'staff-attendance.index', 'reports.client-visits', 'reports.project-profit']],
+            'agency' => ['agency', ['dues-aging.index', 'staff-attendance.index', 'reports.client-visits', 'reports.project-profit', 'reports.staff-utilisation']],
             // Clinics and hospitals: their own report, doctors' shares and attendance, and the dispensary's register of controlled medicines.
             'clinic' => ['clinic', ['health-report.index', 'staff-earnings.index', 'staff-attendance.index', 'prescriptions.index']],
             'hospital' => ['hospital', ['health-report.index', 'staff-earnings.index', 'staff-attendance.index', 'prescriptions.index']],

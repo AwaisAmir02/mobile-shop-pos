@@ -45,4 +45,8 @@ enum ServiceTradeTool: string
     case OnlineBooking = 'online_booking';
     /** Memberships that renew themselves through the shop's own Safepay account. */
     case AutoRenewal = 'auto_renewal';
+    /** A member's body measurements over time and the workout plan their trainer gave them. */
+    case Progress = 'progress';
+    /** Annual maintenance contracts: a unit's covered visits, paid for upfront. */
+    case Contracts = 'amc';
 }

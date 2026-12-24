@@ -23,6 +23,14 @@ return [
                     'text' => 'Woh cash jo rider receiver se shipper ke liye leta hai. Order pehle se paid ho to khali chorein.',
                 ],
                 [
+                    'label' => 'Ask the receiver for a code at the door (sent to their phone)',
+                    'text' => 'Shipper ki terms se tick hota hai; is parcel ke liye badal sakte hain. Code WhatsApp par jata hai, ya SMS se jahan woh on ho. Code ke baghair rider delivered nahin likh sakta.',
+                ],
+                [
+                    'label' => 'Risky receiver',
+                    'text' => 'Isi phone ya address par pehle parcel wapas aaye, ya darwaze par inkaar hua, kisi bhi shipper ke. Bhejne se pehle call karein. Shipper yeh nahin dekhte.',
+                ],
+                [
                     'label' => 'Charge',
                     'text' => 'Shipper ke rate card se: zone, wazan ya size, fuel aur COD fee.',
                 ],

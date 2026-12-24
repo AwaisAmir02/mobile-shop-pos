@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Actions\FeeChallans;
 use App\Models\FeeVoucher;
 use App\Models\Shop;
 use App\Models\Student;
@@ -16,7 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * school's, the way schools hand them out. Each shows the month's fee lines
  * child by child, what is still owed from before (arrears are not billed
  * twice: they are earlier vouchers, shown here as previous dues), the total
- * payable now, and a QR to the family's own link to see and pay online.
+ * payable now, a QR to the family's own link to see and pay online, and the
+ * school's bank account with the voucher's challan number when it has one.
  */
 class FeeVoucherPdfService
 {
@@ -93,6 +95,7 @@ class FeeVoucherPdfService
             'payable' => max(0.0, $owesNow),
             'fine' => round((float) $shop->fee_late_fine, 2),
             'qr' => $this->qr->dataUri($voucher->family->ledgerUrl(), 4),
+            'challan' => FeeChallans::numberFor($voucher, $shop),
         ];
     }
 }

@@ -31,6 +31,12 @@
         @if ($shop->phone)<div>{{ $shop->phone }}</div>@endif
     </div>
     <div class="rule"></div>
+    @if ($taxInvoiceNo = \App\Actions\TaxInvoices::number($sale))
+        <div class="row" data-tax-invoice-no><span>Tax invoice {{ $taxInvoiceNo }}</span></div>
+    @endif
+    @if (! empty($fiscal))
+        <div class="row" data-fiscal-no><span>{{ $fiscal['authority'] }} invoice {{ $fiscal['number'] }}</span></div>
+    @endif
     <div class="row"><span>{{ $sale->invoiceNumber() }}</span><span>{{ $sale->created_at->timezone(\App\Services\Billing\Entitlements::TIMEZONE)->format('d M Y g:i a') }}</span></div>
     @if ($order)
         <div class="row"><span>{{ $order->label() }}</span><span>{{ $order->waiter?->name }}</span></div>
@@ -51,6 +57,14 @@
     <div class="row total"><span>Total</span><span>Rs {{ number_format((float) $sale->total, 2) }}</span></div>
     <div class="row"><span>Paid</span><span>{{ number_format($sale->amountPaid(), 2) }}</span></div>
     @if ($sale->amountDue() > 0)<div class="row"><span>Due</span><span>{{ number_format($sale->amountDue(), 2) }}</span></div>@endif
+    @if (! empty($fiscal))
+        <div class="rule"></div>
+        <div class="center" data-fiscal-qr>
+            @if ($fiscal['logo'])<img src="{{ $fiscal['logo'] }}" alt="FBR Digital Invoicing System" style="width: 25.4mm; height: 25.4mm;">@endif
+            <img src="{{ $fiscal['qr'] }}" alt="Verify {{ $fiscal['number'] }}" style="width: {{ $fiscal['qr_mm'] }}mm; height: {{ $fiscal['qr_mm'] }}mm;">
+            @if ($fiscal['test'])<div class="small">Sandbox test: not a fiscal invoice</div>@endif
+        </div>
+    @endif
     <div class="rule"></div>
     <div class="center small">Thank you!</div>
     <div class="center small">{{ config('branding.powered_by') }}</div>

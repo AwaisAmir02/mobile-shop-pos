@@ -36,6 +36,13 @@
         @if ($job->site_visit)
             <tr><td class="muted">Site visit</td><td>{{ $job->site_address }}</td></tr>
         @endif
+        @if ($job->amcContract)
+            <tr>
+                <td class="muted">Contract</td>
+                <td>{{ $job->amcContract->number() }}, covers {{ strtolower(collect($job->amcContract->coverList())->map->label()->implode(', ')) }}
+                    until {{ $job->amcContract->ends_on->format('d M Y') }}</td>
+            </tr>
+        @endif
     </table>
 
     <h3>Brought in</h3>
@@ -76,6 +83,16 @@
                 <tr><td>Site visit</td><td class="num">1</td><td class="num">{{ number_format((float) $job->visit_charge, 2) }}</td><td class="num">{{ number_format((float) $job->visit_charge, 2) }}</td></tr>
             @endif
             <tr class="total"><td colspan="3">{{ $estimate ? 'Estimated total' : 'Total' }}</td><td class="num">Rs {{ number_format($job->total(), 2) }}</td></tr>
+        </table>
+    @endif
+
+    @if (! $estimate && $job->checks->isNotEmpty())
+        <h3>Inspection checklist</h3>
+        <table>
+            @foreach ($job->checks as $check)
+                <tr><td>{{ $check->label }}@if ($check->note)<span class="muted"> &middot; {{ $check->note }}</span>@endif</td>
+                    <td class="num">{{ $check->result?->label() ?? '—' }}</td></tr>
+            @endforeach
         </table>
     @endif
 

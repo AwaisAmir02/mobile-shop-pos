@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\FeatureKey;
 use App\Enums\ShopScreen;
 use App\Enums\ShopTerm;
+use App\Http\Middleware\EnsureShopUsesTool;
 use App\Models\User;
 
 /**
@@ -33,6 +34,7 @@ use App\Models\User;
  * A section or an item can be limited to the people it applies to:
  *   'needs'   => 'sales-edit-cancel' (or a list; every one is required),
  *   'feature' => 'barcode'           (a FeatureKey value the shop must have on),
+ *   'tool'    => 'progress'          (a trade tool the shop must use, as in shop.tool),
  *   'owner'   => true                (the shop owner only).
  */
 final class Guide
@@ -57,6 +59,8 @@ final class Guide
         'services.history' => ['services.index', 'history'],
         'sales-orders.edit' => ['sales-orders.create', 'items'],
         'my-route.index' => ['sales-orders.index', 'phone'],
+        'layaways.show' => ['layaways.index', 'pickup'],
+        'amc-contracts.show' => ['amc-contracts.index', 'contract'],
         'stock-transfers.edit' => ['stock-transfers.create', 'items'],
         // The reports the hub opens share its guide, each at its own section.
         'reports.sales' => ['reports.index', 'sales'],
@@ -70,6 +74,7 @@ final class Guide
         'reports.job-cards' => ['reports.index', 'services'],
         'reports.production' => ['reports.index', 'production'],
         'reports.catering' => ['reports.index', 'catering'],
+        'reports.staff-utilisation' => ['reports.index', 'staff-utilisation'],
         // Health group: a patient's records and access log open at their part of the patient's page.
         'patients.records' => ['patients.show', 'records'],
         'patients.access-log' => ['patients.show', 'access-log'],
@@ -219,6 +224,10 @@ final class Guide
             if (! $user->hasAccessTo($screen)) {
                 return false;
             }
+        }
+
+        if (isset($node['tool']) && ! $user->shop?->usesTool(EnsureShopUsesTool::tool($node['tool']))) {
+            return false;
         }
 
         if (isset($node['feature'])) {

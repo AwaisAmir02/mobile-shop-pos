@@ -7,11 +7,12 @@ namespace App\Support;
  * dropdown, the mobile menu, the /features overview, the sitemap and the
  * /features/{slug} routes.
  *
- * Copy here must only describe what shops can use today. Not built, so never
- * listed as a feature: an ERP module (it appears only in ROADMAP, marked
- * coming soon). CRM left the roadmap on 2026-12-08: Enquiries is built for the
- * sub-types that have it and is described on their industry and pricing pages,
- * not as a feature page of its own. Stock per branch and transfers (Round B) are built but
+ * Copy here must only describe what shops can use today. A module that isn't
+ * built goes in ROADMAP, marked coming soon, never listed as a feature; it is
+ * empty now, and the roadmap box shows only while it has something. ERP for
+ * manufacturers and Enquiries (CRM) are built for the sub-types that have them
+ * and are described on their industry and pricing pages, not as feature pages
+ * of their own. Stock per branch and transfers (Round B) are built but
  * off until an owner switches them on, so multi-branch carries a notice. Staff attendance exists
  * for service businesses (SiteIndustries), so it left the roadmap. A page with a 'notice'
  * is built but not on for everyone: the ledger is off until switched on per
@@ -30,10 +31,12 @@ class SiteFeatures
      */
     public const NEW_COPY = ['pos', 'returns-exchange', 'stock', 'udhaar', 'reports', 'multi-branch', 'purchase-orders', 'payroll', 'cash-balances', 'double-entry-ledger', 'online-store', 'courier-booking'];
 
-    /** Planned modules. Not built: shown only with a Coming soon label, never as a feature. */
-    public const ROADMAP = [
-        ['ERP', 'Wider business planning across purchasing, stock, production and finance.'],
-    ];
+    /**
+     * Planned modules. Not built: shown only with a Coming soon label, never as a feature.
+     *
+     * @var list<array{0: string, 1: string}>
+     */
+    public const ROADMAP = [];
 
     /**
      * @return array<string, array{
@@ -68,7 +71,10 @@ class SiteFeatures
                     ['sparkles', 'Promotions applied for you', 'Running a sale? Your active promotions take their discount off at the counter automatically.'],
                     ['layers', 'Returns & exchanges', 'Take an item back against its invoice, refund it or give store credit, or swap it in one step.'],
                     ['qr', 'Barcode labels', 'Generate barcodes for products that don’t have one and print the labels yourself.'],
-                    ['calculator', 'Sales tax at your rates', 'Any business except food businesses and schools (they set tax on their own bills) can switch on sales tax in Settings: your rate, a card rate if you need one, added on top or included, with your NTN and STRN on the invoice. Nothing is sent to or filed with a tax department.'],
+                    ['calculator', 'Sales tax at your rates', 'Any business except food businesses and schools (they set tax on their own bills) can switch on sales tax '
+                        .'in Settings: your rate, a card rate if you need one, added on top or included, with your NTN and STRN on the invoice. Each taxed bill gets its '
+                        .'own sales tax invoice number, and Reports has the sales tax register to file from. Connect FBR, PRA, SRB or KPRA with the credentials they give you, and each taxed bill is '
+                        .'sent to them with their invoice number and QR code on it; you still file your returns yourself.'],
                 ],
                 'mockup' => ['component' => 'pos', 'frame' => 'browser', 'url' => 'hisabokitab.com/sales', 'label' => 'Sale screen with cart, batch costs, FIFO profit and payment options'],
                 'related' => ['returns-exchange', 'stock', 'udhaar'],
@@ -270,6 +276,10 @@ class SiteFeatures
                     ['wallet', 'Advances', 'Record advances given, repaid in cash, deducted from salary or written off.'],
                     ['calculator', 'Deductions', 'Your own deduction types, applied when the month’s payslips are made.'],
                     ['receipt', 'Payslips & PDFs', 'Generate the month’s draft payslips, check them, mark them paid and print each one as a PDF.'],
+                    ['calendar', 'Staff leave', 'Leave types and yearly allowances, requests you approve, each person’s balance, and paid leave counted on attendance. '
+                        .'Unpaid leave isn’t taken off pay by itself.'],
+                    ['calculator', 'Income tax & EOBI', 'Income tax on salary from the year’s slabs, and EOBI and social security at the rates you enter, on each payslip. '
+                        .'Check the slabs with your accountant.'],
                     ['chart', 'Salaries in your expenses', 'Paid salaries appear in Expenses and in your profit, without entering them twice.'],
                     ['shield', 'Private by permission', 'Only staff you allow can see salaries, and running payroll is a separate permission.'],
                 ],
@@ -341,31 +351,31 @@ class SiteFeatures
             ],
             'courier-booking' => [
                 'name' => 'Courier Booking',
-                'seo_title' => 'Courier Booking for Online Sellers: Leopards & PostEx',
-                'summary' => 'Book Leopards and PostEx parcels from a sale with your own account, track any courier, and reconcile COD payouts and returns.',
+                'seo_title' => 'Courier Booking: Leopards, PostEx, TCS, Trax & M&P',
+                'summary' => 'Book Leopards, PostEx, TCS, Trax and M&P parcels from a sale with your own account, track any courier, and reconcile COD payouts and returns.',
                 'badge' => 'New',
-                'notice' => 'Booking with Leopards or PostEx comes with selected plans — see Pricing for which — through your own merchant account; HisabOKitab never holds your parcels’ cash. Online sellers also get typed-in parcels, courier payouts and returns on every plan.',
+                'notice' => 'Booking with Leopards, PostEx, TCS, Trax or M&P comes with selected plans — see Pricing for which — through your own merchant account; '
+                    .'HisabOKitab never holds your parcels’ cash. Online sellers also get typed-in parcels, courier payouts and returns on every plan.',
                 'icon' => 'map',
                 'anchor' => 'couriers',
                 'eyebrow' => 'Couriers & delivery',
                 'title' => 'Book the parcel from the sale, not from another website',
-                'lead' => 'Connect your own Leopards or PostEx account once. Then every sale — at the counter, on WhatsApp or from your online store — can be booked, labelled and tracked without copying an address twice.',
-                'description' => 'Courier booking software for Pakistani online sellers: book Leopards and PostEx parcels, track any courier, reconcile COD payouts net of fees and handle RTO returns.',
+                'lead' => 'Connect your own Leopards, PostEx, TCS, Trax or M&P account once. Then every sale — at the counter, on WhatsApp or from your online store — can '
+                    .'be booked, labelled and tracked without copying an address twice.',
+                'description' => 'Courier booking for Pakistani online sellers: book Leopards, PostEx, TCS, Trax and M&P parcels, track any courier, reconcile COD payouts and handle RTO returns.',
                 'items' => [
-                    ['lock', 'Your own courier account', 'Connect your own Leopards or PostEx merchant account. Rates and cash on delivery stay between you and your courier.'],
+                    ['lock', 'Your own courier account', 'Connect your own Leopards, PostEx, TCS, Trax or M&P merchant account. Rates and cash on delivery stay between you and your courier.'],
                     ['cart', 'Book from the sale', 'Open a sale and book it: name, address, a city from the courier’s own list, weight and pieces.'],
                     ['wallet', 'Cash on delivery', 'What’s still owed on the sale is filled in as the COD amount, or 0 if it’s already paid.'],
-                    ['receipt', 'Labels to print', 'Print each parcel’s courier label straight from HisabOKitab.'],
+                    ['receipt', 'Labels to print', 'Print each parcel’s courier label straight from HisabOKitab. M&P labels print from your M&P portal, as M&P doesn’t send them to other software.'],
                     ['map', 'Live parcel status', 'Every parcel’s status on one Shipments screen, checked with the courier every 30 minutes or when you refresh.'],
                     ['box', 'Returned parcels (RTO)', 'When a parcel comes back, mark it received back to put the stock back, write off damaged pieces and note the courier’s return charge.'],
                     ['close', 'Cancel a booking', 'Booked by mistake? Cancel the parcel with the courier from the same screen.'],
                     ['chat', 'Any sale, any channel', 'Counter sales, accepted WhatsApp orders and online store orders can all be booked the same way.'],
                     ['banknotes', 'COD payouts', 'Record one courier payout covering many parcels, net of fees and tax. COD the courier holds never shows as customer udhaar.'],
-                    ['truck', 'Any courier, typed in', 'Booked on TCS, Trax, M&P or another portal? Online sellers type in the tracking number and follow the parcel and its COD here too.'],
+                    ['truck', 'Any courier, typed in', 'Booked on another courier’s portal? Online sellers type in the tracking number and follow the parcel and its COD here too.'],
                 ],
                 'mockup' => null,
-                'roadmap_title' => 'Direct booking with more couriers on the roadmap',
-                'roadmap' => ['TCS', 'Trax', 'M&P'],
                 'spotlights' => [
                     ['Built for Pakistani online sellers', 'Selling on Facebook, Instagram, WhatsApp or your own website? Keep the order, the stock, the parcel and the cash collected in one place, instead of a courier portal and a notebook.'],
                 ],

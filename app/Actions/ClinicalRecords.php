@@ -124,8 +124,9 @@ class ClinicalRecords
 
     protected static function asText(mixed $value): ?string
     {
+        // A date stays a date; a time of day (a death, a birth) keeps its time, so a corrected time counts as a change.
         if ($value instanceof CarbonInterface) {
-            return $value->toDateString();
+            return $value->format('H:i:s') === '00:00:00' ? $value->toDateString() : $value->copy()->utc()->format('Y-m-d H:i');
         }
 
         if ($value instanceof BackedEnum) {

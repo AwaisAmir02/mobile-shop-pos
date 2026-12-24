@@ -32,9 +32,21 @@ class SalesOrder extends Model
     }
 
 
+    /** A map of where it was booked from, when the booker's phone gave a position. */
+    public function bookedMapUrl(): ?string
+    {
+        return $this->booked_lat !== null && $this->booked_lng !== null
+            ? 'https://www.google.com/maps?q='.$this->booked_lat.','.$this->booked_lng
+            : null;
+    }
+
     protected function casts(): array
     {
-        return ['order_date' => 'date', 'delivery_date' => 'date', 'estimated_total' => 'decimal:2', 'delivered_at' => 'datetime', 'cancelled_at' => 'datetime', 'status' => SalesOrderStatus::class];
+        return [
+            'order_date' => 'date', 'delivery_date' => 'date', 'estimated_total' => 'decimal:2', 'delivered_at' => 'datetime', 'cancelled_at' => 'datetime',
+            'status' => SalesOrderStatus::class,
+            'booked_lat' => 'float', 'booked_lng' => 'float', 'booked_accuracy_m' => 'integer', 'booked_located_at' => 'datetime',
+        ];
     }
 
     public function lines(): HasMany

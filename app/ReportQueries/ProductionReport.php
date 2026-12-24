@@ -44,7 +44,7 @@ class ProductionReport
     public function rows(): array
     {
         $runs = $this->runs();
-        $batches = StockIn::query()->whereIn('production_run_id', $runs->pluck('id'))->get(['id', 'production_run_id', 'quantity_remaining']);
+        $batches = StockIn::query()->whereIn('production_run_id', $runs->pluck('id'))->where('is_byproduct', false)->get(['id', 'production_run_id', 'quantity_remaining']);
         $writtenOff = StockWriteOffItem::query()
             ->whereIn('stock_in_id', $batches->pluck('id'))
             ->whereHas('writeOff')
@@ -59,7 +59,8 @@ class ProductionReport
             $made = Quantity::sum($productRuns->map(fn (ProductionRun $run) => Quantity::subtract($run->quantity, $run->rejected_quantity ?? 0)));
             $onShelf = Quantity::sum($productBatches->pluck('quantity_remaining'));
             $off = Quantity::sum($productBatches->map(fn (StockIn $batch) => $writtenOff[$batch->id] ?? 0));
-            $cost = round((float) $productRuns->sum('total_cost') + (float) $productRuns->sum('conversion_cost'), 2);
+            // By-products' value came off what the main product carries.
+            $cost = round((float) $productRuns->sum('total_cost') + (float) $productRuns->sum('conversion_cost') - (float) $productRuns->sum('byproduct_value'), 2);
 
             return [
                 'name' => $first->product?->name ?? 'Deleted product',

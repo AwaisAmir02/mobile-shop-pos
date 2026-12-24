@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\FeatureKey;
 use App\Enums\ShopScreen;
+use App\Http\Middleware\EnsureShopUsesTool;
 use App\Models\Role;
 use App\Models\Shop;
 use App\Models\User;
@@ -97,7 +98,7 @@ class GuideTest extends TestCase
     {
         $screens = array_column(ShopScreen::cases(), 'value');
         $features = array_column(FeatureKey::cases(), 'value');
-        $condition = fn (array $node) => array_intersect_key($node, array_flip(['needs', 'feature', 'owner']));
+        $condition = fn (array $node) => array_intersect_key($node, array_flip(['needs', 'feature', 'owner', 'tool']));
 
         foreach (Guide::keys() as $key) {
             $english = Guide::load($key, 'en');
@@ -141,6 +142,9 @@ class GuideTest extends TestCase
                         }
                         if (isset($node['feature'])) {
                             $this->assertContains($node['feature'], $features, "{$here}: unknown feature {$node['feature']}");
+                        }
+                        if (isset($node['tool'])) {
+                            EnsureShopUsesTool::tool($node['tool']);
                         }
                     }
                 }

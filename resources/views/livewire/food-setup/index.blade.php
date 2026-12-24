@@ -2,6 +2,7 @@
 
 use App\Actions\FoodSetup;
 use App\Enums\FoodOrderType;
+use App\Enums\Province;
 use App\Livewire\Concerns\Toasts;
 use App\Models\DiningTable;
 use App\Models\Employee;
@@ -26,6 +27,7 @@ new #[Layout('layouts.app')] #[Title('Food Setup')] class extends Component
     public bool $dineIn = true;
     public bool $taxEnabled = false;
     public string $taxAuthority = '';
+    public string $province = '';
     public string $taxCashRate = '';
     public string $taxCardRate = '';
     public bool $taxInclusive = false;
@@ -58,6 +60,7 @@ new #[Layout('layouts.app')] #[Title('Food Setup')] class extends Component
         $this->dineIn = (bool) $shop->food_dine_in;
         $this->taxEnabled = (bool) $shop->sales_tax_enabled;
         $this->taxAuthority = (string) $shop->sales_tax_authority;
+        $this->province = (string) $shop->province?->value;
         $this->taxCashRate = (float) $shop->sales_tax_rate > 0 ? (string) (0 + $shop->sales_tax_rate) : '';
         $this->taxCardRate = (float) $shop->sales_tax_card_rate > 0 ? (string) (0 + $shop->sales_tax_card_rate) : '';
         $this->taxInclusive = (bool) $shop->sales_tax_inclusive;
@@ -76,6 +79,7 @@ new #[Layout('layouts.app')] #[Title('Food Setup')] class extends Component
         try {
             FoodSetup::saveSettings(Auth::user()->shop, [
                 'food_dine_in' => $this->dineIn, 'sales_tax_enabled' => $this->taxEnabled, 'sales_tax_authority' => $this->taxAuthority,
+                'province' => $this->province,
                 'sales_tax_rate' => $this->taxCashRate, 'sales_tax_card_rate' => $this->taxCardRate, 'sales_tax_inclusive' => $this->taxInclusive,
                 'food_service_charge_percent' => $this->serviceChargePercent, 'food_service_charge_types' => $this->serviceChargeTypes, 'food_tips_enabled' => $this->tipsEnabled,
                 'catering_forfeit_days' => $this->forfeitDays, 'reservation_deposits' => $this->reservationDeposits, 'reservation_minutes' => $this->reservationMinutes,
@@ -198,12 +202,22 @@ new #[Layout('layouts.app')] #[Title('Food Setup')] class extends Component
 
                 <div class="space-y-2 rounded-xl border border-line p-3">
                     <x-ui.checkbox wire:model.live="taxEnabled" value="1" label="Add sales tax to bills" />
-                    <p class="text-xs text-ink-faint">Your own rates, worked out on each bill. This doesn't connect to or file anything with PRA, SRB, KPRA or FBR: check your rates and returns with your tax adviser.</p>
+                    <p class="text-xs text-ink-faint">Your own rates, worked out on each bill: check them and your returns with your tax adviser. Nothing is sent to PRA, SRB, KPRA or FBR unless you connect one in Settings &rsaquo; Integrations &rsaquo; Tax authorities.</p>
                     @if ($taxEnabled)
                         <div class="grid gap-3 sm:grid-cols-3">
                             <x-ui.field label="Cash rate %" name="taxCashRate" for="taxCashRate"><x-ui.input wire:model="taxCashRate" id="taxCashRate" type="number" min="0" max="50" step="0.01" /></x-ui.field>
                             <x-ui.field label="Card / wallet rate %" name="taxCardRate" for="taxCardRate"><x-ui.input wire:model="taxCardRate" id="taxCardRate" type="number" min="0" max="50" step="0.01" /></x-ui.field>
                             <x-ui.field label="Label on the bill" name="taxAuthority" for="taxAuthority" help="Optional, e.g. your tax office"><x-ui.input wire:model="taxAuthority" id="taxAuthority" /></x-ui.field>
+                            <x-ui.field label="Province" name="province" for="foodProvince" help="Where the business is registered">
+                                <div wire:key="sel-province-{{ $province }}">
+                                    <x-ui.select wire:model="province" id="foodProvince">
+                                        <option value="">Not set</option>
+                                        @foreach (Province::cases() as $p)
+                                            <option value="{{ $p->value }}">{{ $p->label() }}</option>
+                                        @endforeach
+                                    </x-ui.select>
+                                </div>
+                            </x-ui.field>
                         </div>
                         <x-ui.checkbox wire:model="taxInclusive" value="1" label="My menu prices already include the tax" />
                     @endif

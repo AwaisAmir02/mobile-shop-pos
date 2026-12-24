@@ -13,6 +13,7 @@ use App\Livewire\Concerns\Toasts;
 use App\Models\SalesOrder;
 use App\Models\WorkOrder;
 use App\Services\DeliveryChallanPdfService;
+use App\Support\BookingSettings;
 use App\Support\BranchContext;
 use App\Support\CustomerDuesStatement;
 use App\Support\Quantity;
@@ -169,6 +170,18 @@ new #[Layout('layouts.app')] #[Title('Order')] class extends Component
             <dl class="space-y-2 text-sm">
                 <div class="flex justify-between gap-3"><dt class="text-ink-faint">Status</dt><dd class="font-semibold text-ink">{{ $order->statusLabel() }}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-faint">Booked</dt><dd class="text-ink">{{ $order->order_date->format('d M Y') }}{{ $order->booker ? ' by '.$order->booker->name : '' }}</dd></div>
+                @if ($map = $order->bookedMapUrl())
+                    <div class="flex justify-between gap-3" data-booked-location>
+                        <dt class="text-ink-faint">Booked at</dt>
+                        <dd class="text-right text-ink">
+                            <a href="{{ $map }}" target="_blank" rel="noopener" class="text-link hover:underline">See on map</a>
+                            <span class="block text-xs text-ink-faint">
+                                {{ $order->booked_located_at?->timezone(BookingSettings::TIMEZONE)->format('d M, g:i a') }}
+                                {{ $order->booked_accuracy_m !== null ? ' · within '.$order->booked_accuracy_m.' m' : '' }}
+                            </span>
+                        </dd>
+                    </div>
+                @endif
                 <div class="flex justify-between gap-3"><dt class="text-ink-faint">Deliver on</dt><dd class="text-ink">{{ $order->delivery_date?->format('d M Y') ?? '—' }}</dd></div>
                 <div class="flex justify-between gap-3"><dt class="text-ink-faint">Route</dt><dd class="text-ink">{{ $order->deliveryRoute?->name ?? '—' }}</dd></div>
                 @if ($order->loadSheet)

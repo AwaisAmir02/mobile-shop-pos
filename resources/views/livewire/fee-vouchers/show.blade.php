@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\FeeChallans;
 use App\Actions\FeeVouchers;
 use App\Enums\FeeChargeKind;
 use App\Livewire\Concerns\Toasts;
@@ -143,6 +144,7 @@ new #[Layout('layouts.app')] #[Title('Fee Voucher')] class extends Component
         $students = Student::query()->with('section.schoolClass')->whereIn('id', $items->pluck('student_id')->filter()->unique())->get()->keyBy('id');
 
         return [
+            'challan' => $this->voucher->isCancelled() ? $this->voucher->challan_no : FeeChallans::numberFor($this->voucher),
             'groups' => $items->groupBy(fn ($item) => $item->student_id ?? 0)->map(fn ($lines, $id) => ['student' => $students->get($id), 'lines' => $lines]),
             'payments' => SalePayment::query()->where('sale_id', $this->voucher->sale_id)->where('amount', '!=', 0)->orderBy('id')->get(),
             'replacedBy' => FeeVoucher::query()->where('replaces_voucher_id', $this->voucher->id)->first(),
@@ -181,7 +183,8 @@ new #[Layout('layouts.app')] #[Title('Fee Voucher')] class extends Component
     <div class="grid gap-4 lg:grid-cols-3">
         <x-ui.card :padding="false" class="lg:col-span-2">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-3">
-                <span class="text-sm text-ink-muted">Issued {{ $voucher->issued_on->format('d M Y') }} · due <strong class="text-ink">{{ $voucher->due_on->format('d M Y') }}</strong></span>
+                <span class="text-sm text-ink-muted">Issued {{ $voucher->issued_on->format('d M Y') }} · due <strong class="text-ink">{{ $voucher->due_on->format('d M Y') }}</strong>
+                    @if ($challan)<span class="block" data-challan-no>Challan no. <strong class="text-ink tabular-nums">{{ $challan }}</strong></span>@endif</span>
                 <x-ui.badge :variant="$voucher->statusVariant()">{{ $voucher->statusLabel() }}</x-ui.badge>
             </div>
             <table class="w-full text-sm" data-voucher-lines>

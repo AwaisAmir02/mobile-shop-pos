@@ -2,7 +2,10 @@
 
 namespace App\Printing;
 
+use App\Actions\TaxInvoices;
 use App\Enums\FoodItemStatus;
+use App\Enums\TaxAuthority;
+use App\Fiscal\FiscalPrint;
 use App\Models\FoodOrder;
 use App\Models\FoodOrderItem;
 use App\Models\Printer;
@@ -63,7 +66,17 @@ final class TicketRenderer
             $p->wrapped((string) $line);
         }
 
-        $p->left()->rule()->pair($sale->invoiceNumber(), $sale->created_at->timezone(Entitlements::TIMEZONE)->format('d M Y g:i a'))->rule();
+        $p->left()->rule()->pair($sale->invoiceNumber(), $sale->created_at->timezone(Entitlements::TIMEZONE)->format('d M Y g:i a'));
+
+        if ($taxInvoiceNo = TaxInvoices::number($sale)) {
+            $p->line('Tax invoice '.$taxInvoiceNo);
+        }
+
+        if ($sale->fiscal_invoice_no && $sale->fiscal_authority) {
+            $p->line($sale->fiscal_authority->label().' invoice '.$sale->fiscal_invoice_no);
+        }
+
+        $p->rule();
 
         foreach ($sale->items as $item) {
             $p->pair(Quantity::plain($item->quantity).' x '.$item->product_name, number_format((float) $item->line_total, 2));
@@ -92,6 +105,20 @@ final class TicketRenderer
 
         if ($sale->amountDue() > 0) {
             $p->pair('Due', number_format($sale->amountDue(), 2));
+        }
+
+        if ($sale->fiscal_invoice_no && $sale->fiscal_authority) {
+            $p->rule()->center();
+
+            if ($sale->fiscal_authority === TaxAuthority::Fbr) {
+                $p->image(resource_path(FiscalPrint::FBR_LOGO), 160);
+            }
+
+            $p->qr((string) ($sale->fiscal_qr ?: $sale->fiscal_invoice_no))->line()->left();
+
+            if (FiscalPrint::isTest($sale)) {
+                $p->center()->line('Sandbox test: not a fiscal invoice')->left();
+            }
         }
 
         return $p->rule()->center()->line('Thank you!')->wrapped(config('branding.powered_by'))->left()->feed(3)->cut()->bytes();

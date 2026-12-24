@@ -24,5 +24,20 @@ return [
                 ],
             ],
         ],
+        [
+            'id' => 'reverse',
+            'heading' => 'Returns from buyers',
+            'items' => [
+                [
+                    'label' => 'Reverse Pickup',
+                    'text' => 'A buyer sends something back to a shipper. Enter where to collect it and where it goes: it is booked as a parcel to the shipper, charged on their rate card, with a pickup at the buyer\'s door. No cash is collected on it.',
+                    'needs' => 'parcels',
+                ],
+                [
+                    'label' => 'Reverse',
+                    'text' => 'Marks a pickup that is one buyer\'s return. Collected takes only that parcel. Cancelling the parcel cancels its pickup too.',
+                ],
+            ],
+        ],
     ],
 ];

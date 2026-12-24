@@ -147,7 +147,7 @@ class FoodScreensTest extends TestCase
     public function test_food_setup_saves_the_bill_settings_and_says_it_files_nothing(): void
     {
         Livewire::test('food-setup.index')
-            ->assertSee('This doesn\'t connect to or file anything with PRA, SRB, KPRA or FBR', false)
+            ->assertSee('Nothing is sent to PRA, SRB, KPRA or FBR unless you connect one', false)
             ->set('taxEnabled', true)
             ->set('taxCashRate', '16')
             ->set('taxCardRate', '8')

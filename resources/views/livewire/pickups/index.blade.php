@@ -90,7 +90,7 @@ new #[Layout('layouts.app')] #[Title('Pickups')] class extends Component
     {
         $pickup = Pickup::findOrFail($id);
         $this->pickupId = $pickup->id;
-        $this->collected = Consignment::query()->where('customer_id', $pickup->customer_id)->where('status', ConsignmentStatus::Booked->value)->orderBy('id')->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $this->collected = Pickups::ready($pickup)->pluck('id')->map(fn ($id) => (string) $id)->all();
         $this->count = $this->collected === [] ? '' : (string) count($this->collected);
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'pickup-collect');
@@ -134,7 +134,7 @@ new #[Layout('layouts.app')] #[Title('Pickups')] class extends Component
                 ->orderBy('id')->paginate(50),
             'shippers' => Customer::query()->orderBy('name')->get(['id', 'name', 'business_name', 'phone']),
             'riders' => CourierRider::query()->where('is_active', true)->with('employee')->get()->sortBy(fn ($rider) => mb_strtolower($rider->name())),
-            'booked' => $pickup ? Consignment::query()->where('customer_id', $pickup->customer_id)->where('status', ConsignmentStatus::Booked->value)->orderBy('id')->get() : collect(),
+            'booked' => $pickup ? Pickups::ready($pickup)->get() : collect(),
             'today' => $today,
         ];
     }
@@ -150,7 +150,10 @@ new #[Layout('layouts.app')] #[Title('Pickups')] class extends Component
         <select wire:model.live="show" aria-label="Show" class="rounded-lg border-line-strong bg-surface text-sm text-ink focus:border-link focus:ring-link">
             <option value="due">Today and overdue</option><option value="later">Coming up</option><option value="past">Collected and cancelled</option>
         </select>
-        <x-ui.button wire:click="edit" data-add-pickup>Add Pickup</x-ui.button>
+        <div class="flex flex-wrap gap-2">
+            <livewire:pickups.reverse />
+            <x-ui.button wire:click="edit" data-add-pickup>Add Pickup</x-ui.button>
+        </div>
     </div>
 
     @if ($pickups->isEmpty())
@@ -159,7 +162,10 @@ new #[Layout('layouts.app')] #[Title('Pickups')] class extends Component
         <x-ui.table :headers="['Shipper', 'When', 'Rider', 'Parcels', '']" data-pickups>
             @foreach ($pickups as $pickup)
                 <tr wire:key="pickup-{{ $pickup->id }}">
-                    <td class="px-4 py-3 text-sm"><span class="font-semibold text-ink">{{ $pickup->customer?->business_name ?: $pickup->customer?->name }}</span><span class="block text-xs text-ink-faint">{{ $pickup->address }}{{ $pickup->phone ? ' · '.$pickup->phone : '' }}</span>@if ($pickup->note)<span class="block text-xs text-ink-muted">{{ $pickup->note }}</span>@endif</td>
+                    <td class="px-4 py-3 text-sm"><span class="font-semibold text-ink">{{ $pickup->customer?->business_name ?: $pickup->customer?->name }}</span><span
+                        class="block text-xs text-ink-faint">{{ $pickup->address }}{{ $pickup->phone ? ' · '.$pickup->phone : '' }}</span>@if ($pickup->note)<span
+                        class="block text-xs text-ink-muted">{{ $pickup->note }}</span>@endif
+                        @if ($pickup->consignment_id)<x-ui.badge variant="info" class="mt-1">Reverse</x-ui.badge>@endif</td>
                     <td class="px-4 py-3 text-sm text-ink">{{ $pickup->pickup_date->toDateString() === $today ? 'Today' : $pickup->pickup_date->format('d M Y') }}@if ($pickup->status === PickupStatus::Scheduled && $pickup->pickup_date->toDateString() < $today) <x-ui.badge variant="warning">Overdue</x-ui.badge>@endif<span class="block text-xs text-ink-faint">{{ $pickup->time_window }}</span></td>
                     <td class="px-4 py-3 text-sm text-ink-muted">{{ $pickup->rider?->name() ?? 'Nobody yet' }}</td>
                     <td class="px-4 py-3 text-sm tabular-nums text-ink">@if ($pickup->status === PickupStatus::Scheduled){{ $pickup->expected_parcels ? 'About '.$pickup->expected_parcels : '—' }}@else<x-ui.badge :variant="$pickup->status->badge()">{{ $pickup->status->label() }}</x-ui.badge>{{ $pickup->collected_parcels ? ' '.$pickup->collected_parcels : '' }}@endif</td>

@@ -34,6 +34,10 @@ return [
                     'label' => 'Days present in',
                     'text' => 'A daily-wage payslip for that month starts with these days. You can still change them on the payslip.',
                 ],
+                [
+                    'label' => 'Staff leave',
+                    'text' => 'Paid leave that was approved counts too. Someone on leave shows a badge here instead of a time.',
+                ],
             ],
         ],
     ],

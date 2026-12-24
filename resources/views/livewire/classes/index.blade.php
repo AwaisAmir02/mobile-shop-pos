@@ -3,6 +3,8 @@
 use App\Actions\GradingScales;
 use App\Actions\SchoolClasses;
 use App\Actions\Subjects;
+use App\Enums\AcademicMode;
+use App\Enums\EducationTool;
 use App\Livewire\Concerns\Toasts;
 use App\Models\ClassSection;
 use App\Models\Employee;
@@ -10,6 +12,7 @@ use App\Models\GradingScale;
 use App\Models\SchoolClass;
 use App\Models\SectionSubject;
 use App\Models\Subject;
+use App\Support\BranchContext;
 use App\Support\ClassScope;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +29,9 @@ use Livewire\Volt\Component;
  * section studies and who teaches each there (App\Actions\Subjects: the
  * timetable, marks entry and the tuition fee share all read it), and the
  * grading scale a class uses when it isn't the school's default.
+ *
+ * A college with semesters also sets which classes run in semesters (a BS
+ * programme) and each subject's course code and credit hours.
  */
 new #[Layout('layouts.app')] #[Title('Classes')] class extends Component
 {
@@ -49,10 +55,12 @@ new #[Layout('layouts.app')] #[Title('Classes')] class extends Component
     public ?int $subjectId = null;
     public string $subjectName = '';
     public string $subjectPass = '';
+    public string $subjectCode = '';
+    public string $subjectCredits = '';
 
     public function boot(): void
     {
-        \App\Support\BranchContext::current()->shopWideForRequest();
+        BranchContext::current()->shopWideForRequest();
     }
 
     public function openCreate(): void
@@ -198,6 +206,8 @@ new #[Layout('layouts.app')] #[Title('Classes')] class extends Component
         $this->subjectId = $subject?->id;
         $this->subjectName = $subject?->name ?? '';
         $this->subjectPass = $subject ? rtrim(rtrim((string) $subject->pass_percent, '0'), '.') : (string) Subject::DEFAULT_PASS_PERCENT;
+        $this->subjectCode = (string) ($subject?->code ?? '');
+        $this->subjectCredits = $subject?->credit_hours !== null ? rtrim(rtrim((string) $subject->credit_hours, '0'), '.') : '';
         $this->resetErrorBag();
         $this->dispatch('open-modal', name: 'subject-form');
     }
@@ -207,9 +217,12 @@ new #[Layout('layouts.app')] #[Title('Classes')] class extends Component
         $this->guardManage();
 
         try {
-            Subjects::save(Auth::user()->shop_id, ['name' => $this->subjectName, 'pass_percent' => $this->subjectPass], $this->subjectId ? Subject::findOrFail($this->subjectId) : null);
+            $fields = ['name' => $this->subjectName, 'pass_percent' => $this->subjectPass]
+                + ($this->semestersOn() ? ['code' => $this->subjectCode, 'credit_hours' => $this->subjectCredits] : []);
+            Subjects::save(Auth::user()->shop_id, $fields, $this->subjectId ? Subject::findOrFail($this->subjectId) : null);
         } catch (ValidationException $e) {
-            $this->setErrorBag(collect($e->errors())->mapWithKeys(fn ($m, $k) => [$k === 'name' ? 'subjectName' : ($k === 'pass_percent' ? 'subjectPass' : $k) => $m])->all());
+            $keys = ['name' => 'subjectName', 'pass_percent' => 'subjectPass', 'code' => 'subjectCode', 'credit_hours' => 'subjectCredits'];
+            $this->setErrorBag(collect($e->errors())->mapWithKeys(fn ($m, $k) => [$keys[$k] ?? $k => $m])->all());
 
             return;
         }
@@ -242,6 +255,25 @@ new #[Layout('layouts.app')] #[Title('Classes')] class extends Component
         }
     }
 
+    public function setMode(int $classId, string $mode): void
+    {
+        $this->guardManage();
+
+        try {
+            SchoolClasses::setMode(SchoolClass::findOrFail($classId), AcademicMode::from($mode));
+            $this->toastSuccess($mode === AcademicMode::Semester->value
+                ? 'Runs in semesters now: register its students\' courses under Semesters. Monthly fees stop for it.'
+                : 'Back to annual.');
+        } catch (ValidationException $e) {
+            $this->toastError(collect($e->errors())->flatten()->first());
+        }
+    }
+
+    protected function semestersOn(): bool
+    {
+        return Auth::user()->shop->usesTool(EducationTool::Semesters);
+    }
+
     /** Only someone who sees every class can change them. */
     protected function guardManage(): void
     {
@@ -266,7 +298,8 @@ new #[Layout('layouts.app')] #[Title('Classes')] class extends Component
             'subjectsSection' => $this->subjectsSectionId ? ClassSection::with('schoolClass')->find($this->subjectsSectionId) : null,
             'subjects' => Subject::query()->orderBy('sort_order')->orderBy('name')->get(),
             'scales' => GradingScale::query()->orderByDesc('is_default')->orderBy('name')->get(),
-            'examsOn' => Auth::user()->shop->usesTool(\App\Enums\EducationTool::Exams),
+            'examsOn' => Auth::user()->shop->usesTool(EducationTool::Exams),
+            'semestersOn' => $this->semestersOn(),
         ];
     }
 }; ?>
@@ -291,7 +324,12 @@ new #[Layout('layouts.app')] #[Title('Classes')] class extends Component
                     @foreach ($subjects as $subject)
                         <span class="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1 text-sm" wire:key="subject-{{ $subject->id }}">
                             <button type="button" wire:click="openSubject({{ $subject->id }})" class="font-semibold text-ink hover:text-link">{{ $subject->name }}</button>
-                            <span class="text-xs text-ink-faint">pass {{ rtrim(rtrim((string) $subject->pass_percent, '0'), '.') }}%</span>
+                            <span class="text-xs text-ink-faint">
+                                @if ($semestersOn && $subject->credit_hours !== null)
+                                    {{ $subject->code ? $subject->code.' · ' : '' }}{{ rtrim(rtrim((string) $subject->credit_hours, '0'), '.') }} cr ·
+                                @endif
+                                pass {{ rtrim(rtrim((string) $subject->pass_percent, '0'), '.') }}%
+                            </span>
                             <button type="button" wire:click="removeSubject({{ $subject->id }})" wire:confirm="Remove {{ $subject->name }}?" class="ml-1 text-xs text-ink-faint hover:text-danger" aria-label="Remove {{ $subject->name }}">×</button>
                         </span>
                     @endforeach
@@ -308,10 +346,23 @@ new #[Layout('layouts.app')] #[Title('Classes')] class extends Component
             @foreach ($classes as $class)
                 <x-ui.card wire:key="class-{{ $class->id }}">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="text-base font-bold text-ink">{{ $class->name }}</h2>
+                        <h2 class="text-base font-bold text-ink">
+                            {{ $class->name }}
+                            @if ($class->inSemesters())
+                                <x-ui.badge variant="info" class="ml-1 align-middle">Semesters</x-ui.badge>
+                            @endif
+                        </h2>
                         @unless ($limited)
                             <div class="flex flex-wrap items-center gap-1">
-                                @if ($examsOn && $scales->count() > 1)
+                                @if ($semestersOn)
+                                    <select wire:change="setMode({{ $class->id }}, $event.target.value)" class="rounded-lg border-line-strong bg-surface py-1 text-xs text-ink"
+                                        aria-label="How {{ $class->name }} is taught" data-class-mode="{{ $class->id }}">
+                                        @foreach (AcademicMode::cases() as $mode)
+                                            <option value="{{ $mode->value }}" @selected($class->academic_mode === $mode)>{{ $mode->label() }}</option>
+                                        @endforeach
+                                    </select>
+                                @endif
+                                @if ($examsOn && $scales->count() > 1 && ! $class->inSemesters())
                                     <select wire:change="setScale({{ $class->id }}, $event.target.value)" class="rounded-lg border-line-strong bg-surface py-1 text-xs text-ink" aria-label="Grading scale for {{ $class->name }}" data-class-scale="{{ $class->id }}">
                                         <option value="" @selected($class->grading_scale_id === null)>Default grading</option>
                                         @foreach ($scales->where('is_default', false) as $scale)
@@ -353,73 +404,5 @@ new #[Layout('layouts.app')] #[Title('Classes')] class extends Component
         </div>
     @endif
 
-    <x-ui.modal name="class-form" max-width="sm">
-        <form wire:submit="saveClass" class="space-y-4 p-6">
-            <h2 class="text-lg font-bold text-ink">{{ $classId ? 'Rename class' : 'Add a class' }}</h2>
-            <x-ui.field label="Class name" name="className" for="className"><x-ui.input wire:model="className" id="className" placeholder="Class 5, FSc Pre-Medical, MDCAT…" /></x-ui.field>
-            @unless ($classId)
-                <x-ui.field label="Sections" name="sectionNames" for="sectionNames" help="Optional, e.g. A, B, C. Leave blank for one."><x-ui.input wire:model="sectionNames" id="sectionNames" /></x-ui.field>
-            @endunless
-            <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'class-form' })">Cancel</x-ui.button><x-ui.button type="submit">Save</x-ui.button></div>
-        </form>
-    </x-ui.modal>
-
-    <x-ui.modal name="section-form" max-width="sm">
-        <form wire:submit="addSection" class="space-y-4 p-6">
-            <h2 class="text-lg font-bold text-ink">Add a section</h2>
-            <x-ui.field label="Section name" name="sectionName" for="sectionName"><x-ui.input wire:model="sectionName" id="sectionName" placeholder="B, Blue, Evening…" /></x-ui.field>
-            <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'section-form' })">Cancel</x-ui.button><x-ui.button type="submit">Add</x-ui.button></div>
-        </form>
-    </x-ui.modal>
-
-    <x-ui.modal name="subjects-form" max-width="2xl">
-        <form wire:submit="saveSubjects" class="space-y-4 p-6">
-            <h2 class="text-lg font-bold text-ink">Subjects of {{ $subjectsSection?->label() }}</h2>
-            <p class="text-sm text-ink-muted">Tick what this section studies and who teaches each. A teacher limited to their own classes enters marks only for their subjects. The share % counts only if Fee Setup shares class tuition with teachers.</p>
-            @if ($subjects->isEmpty())
-                <p class="text-sm text-ink-faint">No subjects yet. Use Add Subject first.</p>
-            @else
-                <div class="divide-y divide-line">
-                    @foreach ($subjects as $subject)
-                        <div class="grid items-center gap-2 py-2 sm:grid-cols-[1fr_14rem_7rem]" wire:key="ss-{{ $subjectsSectionId }}-{{ $subject->id }}">
-                            <x-ui.checkbox wire:model.live="sectionSubjects.{{ $subject->id }}.on" value="1" :label="$subject->name" />
-                            <x-ui.select wire:model="sectionSubjects.{{ $subject->id }}.employee_id" aria-label="Teacher of {{ $subject->name }}" :disabled="! ($sectionSubjects[$subject->id]['on'] ?? false)">
-                                <option value="">No teacher yet</option>
-                                @foreach ($employees as $employee)
-                                    <option value="{{ $employee->id }}">{{ $employee->name }}</option>
-                                @endforeach
-                            </x-ui.select>
-                            <x-ui.input wire:model="sectionSubjects.{{ $subject->id }}.share_percent" type="number" min="0" max="100" step="0.01" placeholder="Share %" aria-label="Share % for {{ $subject->name }}" :disabled="! ($sectionSubjects[$subject->id]['on'] ?? false)" />
-                            <x-ui.error :messages="$errors->get('subjects.'.$subject->id)" class="sm:col-span-3" />
-                        </div>
-                    @endforeach
-                </div>
-            @endif
-            <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'subjects-form' })">Cancel</x-ui.button><x-ui.button type="submit">Save</x-ui.button></div>
-        </form>
-    </x-ui.modal>
-
-    <x-ui.modal name="subject-form" max-width="sm">
-        <form wire:submit="saveSubject" class="space-y-4 p-6">
-            <h2 class="text-lg font-bold text-ink">{{ $subjectId ? 'Edit subject' : 'Add a subject' }}</h2>
-            <x-ui.field label="Subject" name="subjectName" for="subjectName"><x-ui.input wire:model="subjectName" id="subjectName" placeholder="English, Physics, Nazra…" /></x-ui.field>
-            <x-ui.field label="Pass mark %" name="subjectPass" for="subjectPass" help="Of each paper's total, unless a paper says otherwise."><x-ui.input wire:model="subjectPass" id="subjectPass" type="number" min="0" max="100" step="0.01" /></x-ui.field>
-            <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'subject-form' })">Cancel</x-ui.button><x-ui.button type="submit">Save</x-ui.button></div>
-        </form>
-    </x-ui.modal>
-
-    <x-ui.modal name="teachers-form" max-width="sm">
-        <form wire:submit="saveTeachers" class="space-y-4 p-6">
-            <h2 class="text-lg font-bold text-ink">Teachers of {{ $teachersSection?->label() }}</h2>
-            <p class="text-sm text-ink-muted">Staff come from Payroll. A teacher whose role is "Only their own classes" sees just the classes ticked here, once their staff record is linked to their login.</p>
-            <div class="space-y-2">
-                @forelse ($employees as $employee)
-                    <x-ui.checkbox wire:model="teacherIds" value="{{ $employee->id }}" :label="$employee->name.($employee->designation ? ' · '.$employee->designation : '').($employee->user_id ? '' : ' (no login linked)')" />
-                @empty
-                    <p class="text-sm text-ink-faint">No staff yet. Add them under Payroll → Employees.</p>
-                @endforelse
-            </div>
-            <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'teachers-form' })">Cancel</x-ui.button><x-ui.button type="submit">Save</x-ui.button></div>
-        </form>
-    </x-ui.modal>
+    @include('livewire.classes.partials.modals')
 </div>

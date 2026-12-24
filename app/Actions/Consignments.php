@@ -3,11 +3,13 @@
 namespace App\Actions;
 
 use App\Enums\ConsignmentStatus;
+use App\Enums\PickupStatus;
 use App\Enums\RecordStatus;
 use App\Enums\SaleLineKind;
 use App\Enums\SaleSource;
 use App\Models\Consignment;
 use App\Models\ConsignmentEvent;
+use App\Models\Pickup;
 use App\Models\CourierCity;
 use App\Models\Customer;
 use App\Models\RateCard;
@@ -52,9 +54,12 @@ class Consignments
     public static function book(Shop $shop, array $data, ?int $userId, array $payment = [null, null]): Consignment
     {
         $fields = self::check($shop, $data);
+        $codes = ShipperAccounts::codesFor($shop, $fields['customer_id'], $data);
 
-        return DB::transaction(function () use ($shop, $data, $fields, $userId, $payment) {
-            $parcel = self::createNumbered($shop, $fields + ['api_reference' => $data['api_reference'] ?? null] + ['otp_required' => $fields['customer_id'] !== null && (bool) ShipperAccount::withoutGlobalScopes()->where('customer_id', $fields['customer_id'])->value('otp_required'), 'user_id' => $userId] + self::branches($shop, $fields));
+        return DB::transaction(function () use ($shop, $data, $fields, $codes, $userId, $payment) {
+            $parcel = self::createNumbered($shop, $fields + $codes + self::branches($shop, $fields) + [
+                'api_reference' => $data['api_reference'] ?? null, 'is_reverse' => (bool) ($data['is_reverse'] ?? false), 'user_id' => $userId,
+            ]);
             self::log($parcel, null, $userId);
 
             if ($parcel->isWalkIn()) {
@@ -114,6 +119,9 @@ class Consignments
             }
 
             $parcel = self::move($parcel, ConsignmentStatus::Cancelled, $reason, $userId, ['cancelled_at' => now(), 'cancelled_by' => $userId, 'cancel_reason' => filled($reason) ? mb_substr($reason, 0, 255) : null, 'api_reference' => null, 'charged_amount' => null, 'charged_on' => null]);
+            // A reverse pickup's call at the buyer's door goes with it.
+            Pickup::withoutGlobalScopes()->where('consignment_id', $parcel->id)->where('status', PickupStatus::Scheduled->value)
+                ->update(['status' => PickupStatus::Cancelled->value, 'cancelled_at' => now()]);
 
             if ($parcel->sale_id !== null && ($sale = Sale::withoutGlobalScopes()->find($parcel->sale_id)) !== null && ! $sale->isCancelled()) {
                 CancelSale::handle($sale, $userId, 'Parcel '.$parcel->tracking_number.' cancelled');

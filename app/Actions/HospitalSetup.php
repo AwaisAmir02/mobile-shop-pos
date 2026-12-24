@@ -3,9 +3,11 @@
 namespace App\Actions;
 
 use App\Enums\BedStatus;
+use App\Enums\BloodComponent;
 use App\Models\Bed;
 use App\Models\BedStay;
 use App\Models\OperationTheatre;
+use App\Models\Shop;
 use App\Models\Ward;
 use App\Models\WardRoom;
 use Illuminate\Support\Facades\DB;
@@ -16,10 +18,12 @@ use Illuminate\Validation\ValidationException;
  * beds in each room, plus its operation theatres. A bed's own status is
  * free, being cleaned or out of service; occupied is worked out from the
  * open stay on it, never stored, so it can't disagree with the admissions.
+ * Also the hospital's flat charges: the ER consultation fee and the blood
+ * bank's processing fee per component (left blank, nothing is billed).
  */
 class HospitalSetup
 {
-    public static function saveWard(int $shopId, string $name, ?int $departmentId, ?Ward $ward = null): Ward
+    public static function saveWard(int $shopId, string $name, ?int $departmentId, ?Ward $ward = null, bool $isIcu = false): Ward
     {
         $name = self::name($name, 'wardName', 'ward');
 
@@ -29,7 +33,15 @@ class HospitalSetup
 
         $ward ??= new Ward;
         $ward->shop_id = $shopId;
-        $ward->fill(['name' => $name, 'department_id' => $departmentId])->save();
+        $ward->fill(['name' => $name, 'department_id' => $departmentId, 'is_icu' => $isIcu])->save();
+
+        return $ward;
+    }
+
+    /** An ICU or HDU charts its patients hourly with the ICU readings. */
+    public static function setIcu(Ward $ward, bool $isIcu): Ward
+    {
+        $ward->forceFill(['is_icu' => $isIcu])->save();
 
         return $ward;
     }
@@ -108,5 +120,23 @@ class HospitalSetup
         }
 
         return $name;
+    }
+
+    /**
+     * @param  array<string, mixed>  $bloodFees  component value => fee
+     */
+    public static function saveCharges(Shop $shop, mixed $erFee, array $bloodFees): Shop
+    {
+        $fee = ['nullable', 'numeric', 'min:0', 'max:1000000'];
+        validator(['er_fee' => $erFee, 'blood' => $bloodFees], ['er_fee' => $fee, 'blood' => ['array'], 'blood.*' => $fee],
+            ['blood.*.numeric' => 'Give the fee as a number.'])->validate();
+
+        $fees = collect(BloodComponent::cases())
+            ->mapWithKeys(fn ($c) => [$c->value => filled($bloodFees[$c->value] ?? null) ? round((float) $bloodFees[$c->value], 2) : null])
+            ->filter(fn ($v) => $v !== null && $v > 0)->all();
+
+        $shop->forceFill(['er_fee' => filled($erFee) && (float) $erFee > 0 ? round((float) $erFee, 2) : null, 'blood_fees' => $fees ?: null])->save();
+
+        return $shop;
     }
 }

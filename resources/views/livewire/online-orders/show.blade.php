@@ -356,6 +356,8 @@ new #[Layout('layouts.app')] #[Title('Online Store Order')] class extends Compon
                 </dl>
             </x-ui.card>
 
+            <livewire:online-orders.confirmation :store-order-id="$order->id" :key="'confirmation-'.$order->id" />
+
             @if ($order->isDecidable() && $canDecide && $order->to_kitchen)
                 <x-ui.card title="Accept into the kitchen" data-kitchen-accept>
                     <p class="text-sm text-ink-muted">It goes to the kitchen as a {{ $order->order_type === 'takeaway' ? 'takeaway' : 'delivery' }} order, with the customer's add-on choices, priced by your menu. It's billed when it {{ $order->order_type === 'takeaway' ? 'is collected' : 'goes out' }}.</p>

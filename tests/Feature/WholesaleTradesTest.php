@@ -40,8 +40,8 @@ class WholesaleTradesTest extends TestCase
         $this->actAsNewShop('distributor');
         $tools = fn (string $category) => array_map(fn (WholesaleTool $tool) => $tool->value, BusinessCategory::from($category)->wholesaleTools());
 
-        $this->assertSame(['cheques', 'returns', 'bonus'], $tools('wholesaler'));
-        $this->assertSame(['cheques', 'returns', 'bonus', 'contra'], $tools('trader'));
+        $this->assertSame(['cheques', 'returns', 'bonus', 'bilty'], $tools('wholesaler'));
+        $this->assertSame(['cheques', 'returns', 'bonus', 'contra', 'bilty'], $tools('trader'));
         $this->assertSame(['cheques', 'returns', 'bonus', 'orders', 'routes', 'schemes'], $tools('distributor'));
         // Retail shops send stock back to vendors too, and nothing else here.
         $this->assertSame(['returns'], $tools('kiryana'));

@@ -347,6 +347,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
     public function toggleModule(string $module): void
     {
         $module = ShopModule::from($module);
+        abort_unless($module->offeredTo($this->shop), 404);
 
         if (! $this->moduleAvailable($module)) {
             $this->toastError($module->label().': '.lcfirst((string) $this->moduleNeeds($module)).($this->planBlocks($module) ? '.' : ' first.'));
@@ -381,6 +382,7 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
     public function toggleFeature(string $feature): void
     {
         $feature = FeatureKey::from($feature);
+        abort_unless($this->shop->listsFeature($feature), 404);
         $this->setFeature($feature, ! $this->shop->{$feature->column()});
         $this->shop->refresh();
 
@@ -554,7 +556,10 @@ new #[Layout('layouts.app')] #[Title('Shop Details')] class extends Component
                 ])->values(),
             'users' => $this->shop->users()->with('role')->orderByDesc('is_owner')->orderBy('name')->get(),
             'groupedModules' => ShopModule::grouped($this->shop),
-            'otherFeatures' => collect(FeatureKey::adminSwitches())->filter(fn (FeatureKey $feature) => ShopModule::forFeature($feature) === null)->values()->all(),
+            // Only what its group's plans can include (or is on anyway, to turn off): never another group's.
+            'otherFeatures' => collect(FeatureKey::adminSwitches())
+                ->filter(fn (FeatureKey $feature) => ShopModule::forFeature($feature) === null && $this->shop->listsFeature($feature))
+                ->values()->all(),
             ...$reports->summary($this->shop, $start, $end),
         ];
     }

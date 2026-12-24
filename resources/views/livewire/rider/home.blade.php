@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\CodDeposits;
+use App\Actions\Pickups;
 use App\Enums\ConsignmentStatus;
 use App\Enums\DeliveryFailure;
 use App\Enums\PickupStatus;
@@ -56,7 +57,8 @@ new #[Layout('layouts.rider')] #[Title('My Parcels')] class extends Component
             'shop' => Auth::user()->shop,
             'out' => $out,
             'pickups' => $pickups,
-            'booked' => $pickups->isEmpty() ? collect() : Consignment::query()->where('status', ConsignmentStatus::Booked->value)->whereIn('customer_id', $pickups->pluck('customer_id'))->orderBy('id')->get()->groupBy('customer_id'),
+            // Each pickup's own: a reverse pickup's one parcel, or the shipper's booked ones. A rider has a handful a day.
+            'booked' => $pickups->mapWithKeys(fn (Pickup $pickup) => [$pickup->id => Pickups::ready($pickup)->get()]),
             'done' => $sheet ? RunSheetItem::query()->where('run_sheet_id', $sheet->id)->whereNotNull('outcome')->with('consignment')->latest('done_at')->get() : collect(),
             'reasons' => DeliveryFailure::cases(),
             'holding' => CodDeposits::heldBy($rider),
@@ -138,6 +140,7 @@ new #[Layout('layouts.rider')] #[Title('My Parcels')] class extends Component
                                     <input type="file" accept="image/*" capture="environment" class="sr-only" x-on:change="pick($event)">
                                 </label>
                                 <img x-show="preview" x-bind:src="preview" alt="The photo you took" class="mt-2 max-h-48 rounded-lg">
+                                @if ($parcel->codeStandsInForPhoto())<p class="mt-1 text-sm text-ink-muted">The code is enough here. A photo is optional.</p>@endif
                             </div>
                             @if ((float) $parcel->cod_amount > 0)<p class="rounded-lg bg-surface-sunken px-3 py-2 text-sm text-ink">Take <b class="tabular-nums">Rs {{ number_format((float) $parcel->cod_amount) }}</b> before you hand it over.</p>@endif
                         @endunless
@@ -165,9 +168,10 @@ new #[Layout('layouts.rider')] #[Title('My Parcels')] class extends Component
             @endforelse
         @elseif ($tab === 'pickups')
             @forelse ($pickups as $pickup)
-                @php($ready = $booked->get($pickup->customer_id, collect()))
+                @php($ready = $booked->get($pickup->id, collect()))
                 <article wire:key="pickup-{{ $pickup->id }}" class="rounded-2xl border border-line bg-surface p-4 shadow-soft" data-rider-pickup="{{ $pickup->id }}">
                     <h2 class="text-base font-bold text-ink">{{ $pickup->customer?->business_name ?: $pickup->customer?->name }}</h2>
+                    @if ($pickup->consignment_id)<p class="text-xs font-semibold text-warning" data-reverse-pickup>Reverse pickup: collect from their buyer, bring it back to them</p>@endif
                     <p class="mt-1 text-sm text-ink">{{ $pickup->address }}</p>
                     <p class="mt-1 text-sm text-ink-muted">{{ collect([$pickup->pickup_date->toDateString() === \App\Support\BatchExpiry::today() ? 'Today' : 'Was due '.$pickup->pickup_date->format('d M'), $pickup->time_window, $pickup->expected_parcels ? 'about '.$pickup->expected_parcels.' parcels' : null])->filter()->implode(' · ') }}</p>
                     @if ($pickup->note)<p class="mt-1 text-sm text-ink-muted">Note: {{ $pickup->note }}</p>@endif

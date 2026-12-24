@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Fiscal\FiscalPrint;
 use App\Models\FoodOrder;
 use App\Models\FoodOrderItem;
 use App\Models\Sale;
@@ -39,6 +40,7 @@ class FoodPrintService
             'sale' => $sale,
             'shop' => $sale->shop,
             'order' => $sale->food_order_id !== null ? FoodOrder::with(['diningTable', 'waiter'])->find($sale->food_order_id) : null,
+            'fiscal' => FiscalPrint::for($sale),
         ]);
     }
 }

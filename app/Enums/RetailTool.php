@@ -18,4 +18,10 @@ enum RetailTool: string
 
     /** Customers earn points on what they buy and spend them on a later sale (App\Actions\LoyaltyPoints). */
     case Loyalty = 'loyalty';
+
+    /** Clothing: a garment taken in for altering, with its charge and pickup date, billed when collected (App\Actions\Alterations). */
+    case Alterations = 'alterations';
+
+    /** Clothing: items held for a customer against deposits, billed when picked up (App\Actions\Layaways). */
+    case Layaway = 'layaway';
 }

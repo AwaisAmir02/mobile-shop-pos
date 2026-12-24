@@ -13,7 +13,7 @@ return [
             'items' => [
                 [
                     'label' => 'Add sales tax to bills',
-                    'text' => 'Your own cash and card / wallet rates, added on top or already in your prices. It doesn\'t connect to or file anything with any tax authority.',
+                    'text' => 'Your own cash and card / wallet rates, added on top or already in your prices. Nothing is sent to a tax authority unless you connect one in Settings › Integrations › Tax authorities.',
                 ],
                 [
                     'label' => 'Service charge %',

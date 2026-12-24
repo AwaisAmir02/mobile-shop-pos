@@ -12,7 +12,7 @@
         td, th { padding: 4px 0; vertical-align: top; }
         .lines th { text-align: left; border-bottom: 1px solid #cbd5e1; font-size: 11px; color: #475569; }
         .lines td { border-bottom: 1px solid #f1f5f9; }
-        .right { text-align: right; }
+        .right, .lines th.right { text-align: right; }
         .totals td { padding: 2px 0; }
         .total td { font-weight: bold; border-top: 1px solid #cbd5e1; padding-top: 4px; }
         .terms { margin-top: 16px; font-size: 11px; color: #334155; line-height: 1.6; white-space: pre-line; }
@@ -39,24 +39,27 @@
                 <tr>
                     <td>{{ $line->description }}</td>
                     <td class="right">{{ $line->unit->amount($line->quantity) }}</td>
-                    <td class="right">Rs {{ number_format((float) $line->unit_price, 2) }}</td>
-                    <td class="right">{{ (float) $line->discount > 0 ? 'Rs '.number_format((float) $line->discount, 2) : '' }}</td>
-                    <td class="right">Rs {{ number_format((float) $line->line_total, 2) }}</td>
+                    <td class="right">{{ $quotation->money($line->unit_price) }}</td>
+                    <td class="right">{{ (float) $line->discount > 0 ? $quotation->money($line->discount) : '' }}</td>
+                    <td class="right">{{ $quotation->money($line->line_total) }}</td>
                 </tr>
             @endforeach
         </tbody>
     </table>
 
     <table class="totals" style="margin-top: 10px; width: 50%; margin-left: 50%;">
-        <tr><td>Subtotal</td><td class="right">Rs {{ number_format((float) $quotation->subtotal, 2) }}</td></tr>
-        @if ((float) $quotation->discount > 0)<tr><td>Discount</td><td class="right">− Rs {{ number_format((float) $quotation->discount, 2) }}</td></tr>@endif
+        <tr><td>Subtotal</td><td class="right">{{ $quotation->money($quotation->subtotal) }}</td></tr>
+        @if ((float) $quotation->discount > 0)<tr><td>Discount</td><td class="right">- {{ $quotation->money($quotation->discount) }}</td></tr>@endif
         @if ($totals['tax_amount'] > 0)<tr data-quotation-tax><td>{{ \App\Support\SalesTax::label($shop, $totals['tax_rate'], $totals['tax_inclusive']) }}</td><td class="right">Rs {{ number_format($totals['tax_amount'], 2) }}</td></tr>@endif
-        <tr class="total"><td>Total</td><td class="right">Rs {{ number_format($totals['total'], 2) }}</td></tr>
+        <tr class="total"><td>Total</td><td class="right" data-quotation-total>{{ $quotation->money($totals['total']) }}</td></tr>
     </table>
 
     @if ($quotation->note)<div class="terms">{{ $quotation->note }}</div>@endif
     @if ($quotation->terms)<div class="terms"><strong>Terms</strong><br>{{ $quotation->terms }}</div>@endif
-    <div class="terms">This is a {{ mb_strtolower($quotation->kind->label()) }}, not a tax invoice. @if ($totals['tax_amount'] > 0)Sales tax is shown at our own rates today; the invoice charges it at the rates on the day it is issued.@endif</div>
+    <div class="terms">This is a {{ mb_strtolower($quotation->kind->label()) }}, not a tax invoice.
+        @if ($totals['tax_amount'] > 0)Sales tax is shown at our own rates today; the invoice charges it at the rates on the day it is issued.@endif
+        @if ($quotation->currency)Prices are in {{ $quotation->currency->label() }}.@endif
+    </div>
     <div class="powered-by">{{ config('branding.powered_by') }}</div>
 </body>
 </html>

@@ -4,12 +4,16 @@ use App\Enums\ShopTerm;
 use App\Enums\MembershipKind;
 use App\Enums\ServiceTradeTool;
 use App\Actions\AutoRenewals;
+use App\Livewire\Concerns\EditsServiceProducts;
 use App\Livewire\Concerns\Toasts;
 use App\Models\MembershipPlan;
+use App\Models\Product;
 use App\Models\ServiceCategory;
 use App\Models\ServiceItem;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
@@ -19,10 +23,11 @@ use Livewire\Volt\Component;
  * Services have a price and a time (the time sizes a booking); a class is a
  * service taking more than one person at once. Memberships run by time,
  * packages by sessions. Selling either is a line on the bill (ServiceLines).
+ * A service can list the products it uses up, taken from stock when billed.
  */
 new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
 {
-    use Toasts;
+    use EditsServiceProducts, Toasts;
 
     public ?int $serviceId = null;
     public string $serviceName = '';
@@ -57,6 +62,7 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
         $this->serviceDuration = (string) ($service?->duration_minutes ?? 30);
         $this->serviceCapacity = (string) ($service?->capacity ?? 1);
         $this->serviceActive = $service?->is_active ?? true;
+        $this->loadProductsUsed($service);
         $this->dispatch('open-modal', name: 'service-form');
     }
 
@@ -72,9 +78,19 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
             'serviceCapacity' => ['required', 'integer', 'min:1', 'max:200'],
         ], ['serviceCategoryId.required' => 'Choose a category or type a new one.'], ['serviceName' => 'name', 'servicePrice' => 'price', 'serviceDuration' => 'time', 'serviceCapacity' => 'places']);
 
-        $categoryId = $this->newCategory !== '' ? ServiceCategory::firstOrCreate(['name' => trim($this->newCategory)])->id : (int) $this->serviceCategoryId;
-        $attributes = ['name' => trim($this->serviceName), 'service_category_id' => $categoryId, 'price' => $this->servicePrice, 'duration_minutes' => (int) $this->serviceDuration, 'capacity' => (int) $this->serviceCapacity, 'is_active' => $this->serviceActive];
-        $this->serviceId ? ServiceItem::findOrFail($this->serviceId)->update($attributes) : ServiceItem::create($attributes);
+        try {
+            DB::transaction(function () {
+                $categoryId = $this->newCategory !== '' ? ServiceCategory::firstOrCreate(['name' => trim($this->newCategory)])->id : (int) $this->serviceCategoryId;
+                $attributes = ['name' => trim($this->serviceName), 'service_category_id' => $categoryId, 'price' => $this->servicePrice,
+                    'duration_minutes' => (int) $this->serviceDuration, 'capacity' => (int) $this->serviceCapacity, 'is_active' => $this->serviceActive];
+                $service = $this->serviceId ? tap(ServiceItem::findOrFail($this->serviceId))->update($attributes) : ServiceItem::create($attributes);
+                $this->saveProductsUsed($service);
+            });
+        } catch (ValidationException $e) {
+            $this->setErrorBag($e->errors());
+
+            return;
+        }
 
         $this->dispatch('close-modal', name: 'service-form');
         $this->toastSuccess('Service saved.');
@@ -145,7 +161,8 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
     {
         return [
             'categories' => ServiceCategory::query()->orderBy('name')->get(),
-            'services' => ServiceItem::query()->with('serviceCategory')->orderBy('name')->get(),
+            'services' => ServiceItem::query()->with('serviceCategory')->withCount('productsUsed')->orderBy('name')->get(),
+            'stockProducts' => Product::query()->orderBy('name')->get(['id', 'name', 'unit']),
             'plans' => MembershipPlan::query()->orderBy('name')->get(),
             'membershipsOn' => Auth::user()->shop->usesTool(ServiceTradeTool::Memberships),
             'autoRenewOn' => AutoRenewals::isOn(Auth::user()->shop),
@@ -164,13 +181,16 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
             @if ($services->isEmpty())
                 <p class="px-5 py-8 text-center text-sm text-ink-faint">No services yet. Add what you do, with its price and how long it takes.</p>
             @else
-                <x-ui.table :headers="['Service', 'Category', 'Price', 'Time', '']">
+                <x-ui.table :headers="['Service', 'Category', 'Price', 'Time', 'Uses', '']">
                     @foreach ($services as $service)
                         <tr wire:key="service-{{ $service->id }}">
                             <td class="px-4 py-2.5 text-sm font-semibold text-ink">{{ $service->name }}@if (! $service->is_active) <x-ui.badge>Off</x-ui.badge>@endif @if ($service->capacity > 1) <x-ui.badge variant="brand">Class · {{ $service->capacity }} places</x-ui.badge>@endif</td>
                             <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $service->serviceCategory?->name }}</td>
                             <td class="px-4 py-2.5 text-sm tabular-nums text-ink">{{ $service->price !== null ? 'Rs '.number_format((float) $service->price, 2) : '—' }}</td>
                             <td class="px-4 py-2.5 text-sm text-ink-muted">{{ $service->duration_minutes ? $service->duration_minutes.' min' : '—' }}</td>
+                            <td class="px-4 py-2.5 text-sm text-ink-muted" data-service-products>
+                                {{ $service->products_used_count ? $service->products_used_count.' '.str('product')->plural($service->products_used_count) : '—' }}
+                            </td>
                             <td class="px-4 py-2.5 text-right"><x-ui.button size="sm" variant="secondary" wire:click="openService({{ $service->id }})">Edit</x-ui.button></td>
                         </tr>
                     @endforeach
@@ -206,12 +226,14 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
             <x-ui.field label="Name" name="serviceName" for="serviceName"><x-ui.input wire:model="serviceName" id="serviceName" placeholder="e.g. Haircut, Facial, Personal training" /></x-ui.field>
             <div class="grid grid-cols-2 gap-3">
                 <x-ui.field label="Category" name="serviceCategoryId" for="serviceCategoryId">
-                    <x-ui.select wire:model="serviceCategoryId" id="serviceCategoryId">
-                        <option value="">Choose…</option>
-                        @foreach ($categories as $category)
-                            <option value="{{ $category->id }}">{{ $category->name }}</option>
-                        @endforeach
-                    </x-ui.select>
+                    <div wire:key="service-category-{{ $serviceId }}-{{ $serviceCategoryId }}">
+                        <x-ui.select wire:model="serviceCategoryId" id="serviceCategoryId">
+                            <option value="">Choose…</option>
+                            @foreach ($categories as $category)
+                                <option value="{{ $category->id }}">{{ $category->name }}</option>
+                            @endforeach
+                        </x-ui.select>
+                    </div>
                 </x-ui.field>
                 <x-ui.field label="…or a new category" name="newCategory" for="newCategory"><x-ui.input wire:model="newCategory" id="newCategory" /></x-ui.field>
                 <x-ui.field label="Price (Rs)" name="servicePrice" for="servicePrice"><x-ui.input wire:model="servicePrice" id="servicePrice" type="number" min="0" step="0.01" /></x-ui.field>
@@ -219,6 +241,7 @@ new #[Layout('layouts.app')] #[Title('Service Menu')] class extends Component
                 <x-ui.field label="Places" name="serviceCapacity" for="serviceCapacity" help="More than 1 for a class"><x-ui.input wire:model="serviceCapacity" id="serviceCapacity" type="number" min="1" /></x-ui.field>
             </div>
             <x-ui.checkbox wire:model="serviceActive" label="On the menu" />
+            @include('livewire.service-menu.partials.products-used')
             <div class="flex justify-end gap-3"><x-ui.button type="button" variant="secondary" x-on:click="$dispatch('close-modal', { name: 'service-form' })">Cancel</x-ui.button><x-ui.button type="submit">Save</x-ui.button></div>
         </form>
     </x-ui.modal>

@@ -63,6 +63,10 @@ return [
                     'text' => 'Optional reasons, adding up to the rejects. They show on Production costs.',
                 ],
                 [
+                    'label' => 'Add a by-product',
+                    'text' => 'What else came out, like scrap: into stock at what one sells for, taken off the cost of the goods made.',
+                ],
+                [
                     'label' => 'Checks when made',
                     'text' => 'With quality inspection, the product\'s checks when made, answered as it goes into stock. A failed check stops nothing; enter the failed units as rejects.',
                     'needs' => 'quality',

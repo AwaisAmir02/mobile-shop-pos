@@ -186,7 +186,10 @@ new #[Layout('layouts.app')] #[Title('Family')] class extends Component
             'attendance' => $children->filter(fn (Student $s) => $s->isActive())->mapWithKeys(fn (Student $s) => [$s->id => ClassAttendance::summary($s, $monthStart, $today)]),
             'canFees' => $canFees,
             'canSetup' => Auth::user()->hasAccessTo('fee-setup'),
-            'vouchers' => $canFees ? FeeVoucher::query()->with(['sale' => fn ($q) => $q->withoutGlobalScopes()->withSum('payments', 'amount')->withSum('returns', 'due_reduction')])->where('customer_id', $this->customer->id)->orderByDesc('period')->orderByDesc('id')->limit(36)->get() : collect(),
+            'vouchers' => $canFees ? FeeVoucher::query()->with([
+                'semester',
+                'sale' => fn ($q) => $q->withoutGlobalScopes()->withSum('payments', 'amount')->withSum('returns', 'due_reduction'),
+            ])->where('customer_id', $this->customer->id)->orderByDesc('period')->orderByDesc('id')->limit(36)->get() : collect(),
             'owes' => $canFees ? round(CustomerDuesStatement::for($this->customer)->total(), 2) : 0.0,
             'pending' => $canFees ? FeeCharge::query()->with('student')->where('customer_id', $this->customer->id)->where('status', FeeChargeStatus::Pending->value)->orderBy('id')->get() : collect(),
             'receipts' => $canFees ? CustomerReceipt::query()->where('customer_id', $this->customer->id)->latest('id')->limit(10)->get() : collect(),
@@ -248,7 +251,7 @@ new #[Layout('layouts.app')] #[Title('Family')] class extends Component
                             @foreach ($vouchers as $voucher)
                                 <tr wire:key="fv-{{ $voucher->id }}">
                                     <td class="px-4 py-2 text-sm"><a href="{{ route('fee-vouchers.show', $voucher) }}" class="font-semibold text-link hover:underline" wire:navigate>{{ $voucher->number() }}</a></td>
-                                    <td class="px-4 py-2 text-sm text-ink-muted">{{ $voucher->period->format('M Y') }}</td>
+                                    <td class="px-4 py-2 text-sm text-ink-muted">{{ $voucher->semester_id ? $voucher->periodLabel() : $voucher->period->format('M Y') }}</td>
                                     <td class="px-4 py-2 text-sm tabular-nums">Rs {{ number_format($voucher->total(), 0) }}</td>
                                     <td class="px-4 py-2 text-sm tabular-nums">{{ $voucher->amountDue() > 0 ? 'Rs '.number_format($voucher->amountDue(), 0) : '—' }}</td>
                                     <td class="px-4 py-2 text-sm"><x-ui.badge :variant="$voucher->statusVariant()">{{ $voucher->statusLabel() }}</x-ui.badge></td>

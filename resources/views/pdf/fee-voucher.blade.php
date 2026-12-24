@@ -28,6 +28,8 @@
         table.totals .amount { text-align: right; white-space: nowrap; }
         .payable td { font-size: 14px; font-weight: bold; border-top: 2px solid #0033a9; padding-top: 5px; }
         .note { font-size: 8.5px; color: #64748b; margin-top: 6px; }
+        .bank { margin-top: 6px; padding: 4px 6px; border: 1px solid #cbd5e1; font-size: 9.5px; }
+        .bank b { color: #022157; }
         .qr { float: right; text-align: center; font-size: 8px; color: #64748b; margin-left: 10px; }
     </style>
 </head>
@@ -50,6 +52,11 @@
     @endif
     <div class="meta"><b>{{ $p['voucher']->number() }}</b> · {{ $p['voucher']->periodLabel() }} · Issued {{ $p['voucher']->issued_on->format('d M Y') }} · <b>Due {{ $p['voucher']->due_on->format('d M Y') }}</b></div>
     <div class="meta">Family: <b>{{ $p['family']->name }}</b>{{ $p['family']->phone ? ' · '.$p['family']->phone : '' }}</div>
+    @if ($p['challan'])
+    <div class="bank">Challan no. <b>{{ $p['challan'] }}</b>@if ($shop->fee_bank_account_no) · Pay at {{ $shop->fee_bank_name ?: 'the bank' }} into <b>{{
+        $shop->fee_bank_account_no }}</b>{{ $shop->fee_bank_account_title ? ' ('.$shop->fee_bank_account_title.')' : '' }}@endif{{
+        $shop->fee_challan_prefix ? ' · or pay by 1Bill with the challan no.' : '' }}</div>
+    @endif
 
     <table class="lines">
         <thead><tr><th>Fee</th><th class="amount">Amount</th><th class="amount">Off</th><th class="amount">Total</th></tr></thead>

@@ -20,8 +20,9 @@ use App\Models\Shop;
  * - The authority label and the shop's NTN / STRN are only printed on the
  *   bill as the shop's own reference.
  *
- * Nothing here is a tax authority's calculation, and nothing is reported to
- * one: no FBR, PRA, SRB or KPRA integration.
+ * Nothing here is a tax authority's calculation. A shop connected to one
+ * reports the bill as charged (App\Actions\FiscalReporting); the rates
+ * it would suggest are only copied in here by the shop (App\Fiscal\TaxRules).
  */
 final class SalesTax
 {

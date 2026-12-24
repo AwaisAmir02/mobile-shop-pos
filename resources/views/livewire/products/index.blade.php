@@ -3,6 +3,10 @@
 use App\Enums\ShopTerm;
 use App\Actions\CreateProduct;
 use App\Enums\LimitKey;
+use App\Enums\FbrSaleType;
+use App\Enums\PtaStatus;
+use App\Enums\TaxAuthority;
+use App\Fiscal\TaxRules;
 use App\Enums\QuantityUnit;
 use App\Enums\WarrantyType;
 use App\Support\Quantity;
@@ -78,12 +82,19 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     public string $brand = '';
     public string $model = '';
     public string $imei = '';
+    // Phones: PtaStatus value, blank for not recorded.
+    public string $pta = '';
 
     public string $category = '';
 
     public string $barcode = '';
     public string $generic_name = '';
     public string $drap_reg_no = '';
+    // The PCT / HS heading, for a sales tax invoice (shown when the shop adds sales tax).
+    public string $hs_code = '';
+    /** FBR digital invoicing: the line's sale type ('' = standard rate) and unit, for a shop reporting to FBR. */
+    public string $fbr_sale_type = '';
+    public string $fbr_uom = '';
     /** '', 'prescription' or 'controlled': the prescription register (App\Actions\Prescriptions). */
     public string $rx_control = '';
 
@@ -126,7 +137,7 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
     public bool $withVariants = false;
 
     /** Step 1 fields: what any product has, whichever way it's sold. */
-    protected const DETAIL_FIELDS = ['type', 'name', 'image', 'brand', 'model', 'imei', 'category', 'unit', 'price', 'cost_price'];
+    protected const DETAIL_FIELDS = ['type', 'name', 'image', 'brand', 'model', 'imei', 'pta', 'category', 'unit', 'price', 'cost_price'];
     /** @var array<int, string> product id => the label it will have in the group */
     public array $attachLabels = [];
 
@@ -777,10 +788,14 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
         $this->brand = $product->details['brand'] ?? '';
         $this->model = $product->details['model'] ?? '';
         $this->imei = $product->details['imei'] ?? '';
+        $this->pta = (string) ($product->details['pta'] ?? '');
         $this->category = $product->details['category'] ?? '';
         $this->barcode = (string) ($product->barcode ?? '');
         $this->generic_name = (string) ($product->generic_name ?? '');
         $this->drap_reg_no = (string) ($product->drap_reg_no ?? '');
+        $this->hs_code = (string) ($product->hs_code ?? '');
+        $this->fbr_sale_type = (string) ($product->fbr_sale_type?->value ?? '');
+        $this->fbr_uom = (string) ($product->fbr_uom ?? '');
         $this->rx_control = (string) ($product->rx_control ?? '');
         $this->variantLabel = (string) ($product->variant_label ?? '');
         $this->editingVariantGroupName = (string) ($product->group?->name ?? '');
@@ -846,6 +861,15 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
         if (\App\Actions\PurchaseSuggestions::enabled(Auth::user()->shop)) {
             $product->reorder_level = $this->reorder_level !== '' ? $this->reorder_level : null;
             $product->usual_vendor_id = $this->usual_vendor_id !== '' ? (int) $this->usual_vendor_id : null;
+        }
+
+        if (Auth::user()->shop?->sales_tax_enabled) {
+            $product->hs_code = trim($this->hs_code) !== '' ? trim($this->hs_code) : null;
+        }
+
+        if (TaxRules::reportsTo(Auth::user()->shop) === TaxAuthority::Fbr) {
+            $product->fbr_sale_type = FbrSaleType::tryFrom($this->fbr_sale_type);
+            $product->fbr_uom = trim($this->fbr_uom) !== '' ? trim($this->fbr_uom) : null;
         }
 
         if ($this->medicineFieldsShown()) {
@@ -1208,6 +1232,9 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
         $rules['wholesale_price'] = ['nullable', 'numeric', 'min:0', 'max:99999999'];
         $rules['generic_name'] = ['nullable', 'string', 'max:150'];
         $rules['drap_reg_no'] = ['nullable', 'string', 'max:30'];
+        $rules['hs_code'] = ['nullable', 'string', 'regex:/^\d{4}(\.?\d{1,4}){0,2}$/'];
+        $rules['fbr_sale_type'] = ['nullable', Rule::enum(FbrSaleType::class)];
+        $rules['fbr_uom'] = ['nullable', 'string', 'max:60'];
         $rules['rx_control'] = ['nullable', 'in:prescription,controlled'];
         $rules['warranty_type'] = ['required', Rule::enum(WarrantyType::class)];
         $groupId = $this->editingId ? Product::whereKey($this->editingId)->value('product_group_id') : null;
@@ -1226,14 +1253,15 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
 
     protected function detailsForType(): array
     {
-        return CreateProduct::detailsForType($this->type, $this->category, $this->brand, $this->model, $this->imei);
+        return CreateProduct::detailsForType($this->type, $this->category, $this->brand, $this->model, $this->imei, PtaStatus::fromInput($this->pta));
     }
 
     protected function resetForm(): void
     {
         $this->reset([
             'editingId', 'editingHasBatches', 'unit', 'unitLocked', 'shelf_life_days', 'reorder_level', 'usual_vendor_id', 'warranty_months', 'warranty_type', 'pack_name', 'pack_size', 'pack_price', 'outer_pack_name', 'outer_pack_size', 'outer_pack_price', 'wholesale_price', 'name', 'image', 'existingImageUrl', 'price', 'cost_price',
-            'brand', 'model', 'imei', 'category', 'barcode', 'generic_name', 'drap_reg_no', 'rx_control', 'variantLabel', 'editingVariantGroupName',
+            'brand', 'model', 'imei', 'pta', 'category', 'barcode', 'generic_name', 'drap_reg_no', 'hs_code', 'fbr_sale_type', 'fbr_uom', 'rx_control',
+            'variantLabel', 'editingVariantGroupName',
         ]);
 
         $this->type = MainCategory::defaultSlug(Auth::user()->shop);
@@ -1525,6 +1553,16 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
                             <x-ui.field label="IMEI" name="imei" for="imei" help="Optional. 15 digits: dial *#06# or check the box">
                                 <x-ui.input wire:model="imei" id="imei" inputmode="numeric" maxlength="20" />
                             </x-ui.field>
+                            <x-ui.field label="PTA status" name="pta" for="pta" help="Optional. Shown on the bill when sold">
+                                <div wire:key="pta-{{ $pta }}">
+                                    <x-ui.select wire:model="pta" id="pta" data-product-pta>
+                                        <option value="">Not recorded</option>
+                                        @foreach (PtaStatus::cases() as $status)
+                                            <option value="{{ $status->value }}">{{ $status->label() }}</option>
+                                        @endforeach
+                                    </x-ui.select>
+                                </div>
+                            </x-ui.field>
                         @endif
 
                         <x-ui.field label="Sub-Category" name="category" for="category" :help="$type === 'accessory' ? null : 'Optional'">
@@ -1742,6 +1780,8 @@ new #[Layout('layouts.app')] #[Title('Products')] class extends Component
                             <x-ui.input wire:model="stock_quantity" id="stock_quantity" type="number" :step="$formUnit->inputStep()" min="0" />
                         </x-ui.field>
                     @endif
+
+                    @include('livewire.products.partials.hs-code-field')
 
                     @if ($barcodeEnabled)
                         <x-ui.field label="Barcode" name="barcode" for="barcode" help="Optional — type or scan one, or generate a unique one">

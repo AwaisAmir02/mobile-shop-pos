@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\SalesTaxSettings;
+use App\Enums\Province;
+use App\Fiscal\TaxRules;
 use App\Livewire\Concerns\Toasts;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -9,7 +11,8 @@ use Livewire\Volt\Component;
 /**
  * Settings > Sales tax (owner only): the shop's own rates, added to its
  * bills (App\Support\SalesTax), and the NTN and STRN printed on its
- * invoices. A food business sets its rates on Food Setup instead.
+ * invoices, and the province the shop is in. A food business sets its
+ * rates on Food Setup instead.
  */
 new class extends Component
 {
@@ -23,6 +26,7 @@ new class extends Component
     public string $authority = '';
     public string $ntn = '';
     public string $strn = '';
+    public string $province = '';
 
     public function mount(): void
     {
@@ -35,6 +39,7 @@ new class extends Component
         $this->authority = (string) $shop->sales_tax_authority;
         $this->ntn = (string) $shop->ntn;
         $this->strn = (string) $shop->strn;
+        $this->province = (string) $shop->province?->value;
     }
 
     public function save(): void
@@ -49,7 +54,7 @@ new class extends Component
                 'card_rate' => $this->separateCardRate ? $this->cardRate : null,
                 'inclusive' => $this->inclusive,
                 'authority' => $this->authority,
-            ], $this->ntn, $this->strn);
+            ], $this->ntn, $this->strn, $this->province);
         } catch (ValidationException $e) {
             $this->setErrorBag($e->errors());
 
@@ -80,9 +85,25 @@ new class extends Component
             <div class="grid gap-3 sm:grid-cols-2">
                 <x-ui.field label="Your NTN" name="ntn" for="shopNtn" help="Printed on your invoices"><x-ui.input wire:model="ntn" id="shopNtn" maxlength="30" /></x-ui.field>
                 <x-ui.field label="Your STRN" name="strn" for="shopStrn" help="Sales tax registration number"><x-ui.input wire:model="strn" id="shopStrn" maxlength="30" /></x-ui.field>
+                <x-ui.field label="Province" name="province" for="shopProvince" help="Where the shop is registered">
+                    <div wire:key="sel-province-{{ $province }}">
+                        <x-ui.select wire:model="province" id="shopProvince">
+                            <option value="">Not set</option>
+                            @foreach (Province::cases() as $p)
+                                <option value="{{ $p->value }}">{{ $p->label() }}</option>
+                            @endforeach
+                        </x-ui.select>
+                    </div>
+                </x-ui.field>
             </div>
 
-            <p class="text-sm text-ink-faint" data-tax-disclaimer>These are your own rates. HisabOKitab works out the tax on each bill and shows it on the invoice; it doesn't connect to or file anything with FBR or a provincial tax department, so keep filing your returns the way you do now.</p>
+            <p class="text-sm text-ink-faint" data-tax-disclaimer>These are your own rates: HisabOKitab works out the tax on each bill with them and shows it on the invoice.
+                Each taxed bill gets the next sales tax invoice number (STI-), and Reports has the sales tax register to file from. Keep filing your returns the way you do now.</p>
+            @if (Auth::user()->hasAccessTo('settings-integrations') && TaxRules::offeredTo(Auth::user()))
+                <p class="text-sm text-ink-faint" data-tax-connect-link>To send each bill to FBR, PRA, SRB or KPRA and print their number and QR code on it, connect in
+                    <a href="{{ route('settings.index', ['tab' => 'integrations', 'section' => 'tax']) }}" wire:navigate class="text-link hover:underline">Integrations &rsaquo; Tax authorities</a>.
+                    Until you do, nothing is sent anywhere.</p>
+            @endif
 
             <div class="flex justify-end"><x-ui.button type="submit">Save</x-ui.button></div>
         </form>

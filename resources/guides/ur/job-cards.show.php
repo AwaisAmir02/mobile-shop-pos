@@ -23,6 +23,14 @@ return [
                     'label' => 'Bill & deliver',
                     'text' => 'New Sale parts aur mazdoori ke saath khulta hai; warranty tab shuru hoti hai.',
                 ],
+                [
+                    'label' => 'Inspection checklist',
+                    'text' => 'Tayyar list (AC service, vehicle check) ya apni save ki hui list se shuru karein, phir har cheez ko OK, Fault ya N/A karein. Yeh job card PDF par chhapti hai.',
+                ],
+                [
+                    'label' => 'Photos',
+                    'text' => 'Pehle, baad aur nuqsan ki photos, job ke saath private. Unit aate hi lein taake us ki halat record par rahe.',
+                ],
             ],
         ],
     ],

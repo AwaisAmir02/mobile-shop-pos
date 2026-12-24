@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Casts\QuantityCast;
+use App\Enums\FbrSaleType;
+use App\Enums\PtaStatus;
 use App\Enums\PurchaseOrderStatus;
 use App\Enums\QuantityUnit;
 use App\Enums\SimForm;
@@ -47,6 +49,9 @@ class Product extends Model
         'wholesale_price',
         'stock_quantity',
         'unit',
+        'hs_code',
+        'fbr_sale_type',
+        'fbr_uom',
         'shelf_life_days',
         'warranty_months',
         'warranty_type',
@@ -70,6 +75,7 @@ class Product extends Model
     protected function casts(): array
     {
         return [
+            'fbr_sale_type' => FbrSaleType::class,
             'price' => 'decimal:2',
             'cost_price' => 'decimal:2',
             'conversion_cost' => 'decimal:2',
@@ -516,12 +522,19 @@ class Product extends Model
         return $this->mainCategory?->name ?? ucfirst($this->type);
     }
 
+    /** A phone's PTA status as recorded when it came in; null when not recorded or not a phone. */
+    public function ptaStatus(): ?PtaStatus
+    {
+        return $this->type === 'mobile' ? PtaStatus::tryFrom((string) ($this->details['pta'] ?? '')) : null;
+    }
+
     public function summaryLine(): string
     {
         return match ($this->type) {
             'mobile' => trim(
                 ($this->details['brand'] ?? '').' '.($this->details['model'] ?? '')
-            ).(($this->details['imei'] ?? null) ? ' · IMEI '.$this->details['imei'] : ''),
+            ).(($this->details['imei'] ?? null) ? ' · IMEI '.$this->details['imei'] : '')
+                .($this->ptaStatus() ? ' · '.$this->ptaStatus()->label() : ''),
 
             'sim' => collect([
                 isset($this->details['sim_type']) ? SimType::from($this->details['sim_type'])->label() : null,

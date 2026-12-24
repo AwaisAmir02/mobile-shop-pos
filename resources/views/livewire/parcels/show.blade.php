@@ -10,6 +10,7 @@ use App\Livewire\Concerns\Toasts;
 use App\Models\Consignment;
 use App\Models\ShopAccount;
 use App\Support\CourierNetwork;
+use App\Support\ReceiverRisk;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -95,7 +96,22 @@ new #[Layout('layouts.app')] #[Title('Parcel')] class extends Component
     {
         $network = CourierNetwork::usedBy(Auth::user()->shop);
 
-        return ['network' => $network, 'franchise' => $network ? Franchises::runningAt($this->parcel->shop_id, $this->parcel->branchHoldingIt()) : null, 'onTheRoad' => $network && ($this->parcel->courier_bag_id !== null || $this->parcel->courier_manifest_id !== null || $this->parcel->missing_since !== null), 'canForward' => Auth::user()->hasAccessTo('parcel-dispatch') && Auth::user()->shop->usesTool(CourierTool::Forwarding), 'accounts' => ShopAccount::query()->orderBy('name')->get(['id', 'name']), 'events' => $this->parcel->events()->with('user')->get()->reverse(), 'shipper' => $this->parcel->customer, 'status' => $this->parcel->status, 'canUndo' => Auth::user()->hasAccessTo('parcel-dispatch') && ParcelDeliveries::undoProblem($this->parcel) === null];
+        $parcel = $this->parcel;
+
+        return [
+            'network' => $network,
+            'franchise' => $network ? Franchises::runningAt($parcel->shop_id, $parcel->branchHoldingIt()) : null,
+            'onTheRoad' => $network && ($parcel->courier_bag_id !== null || $parcel->courier_manifest_id !== null || $parcel->missing_since !== null),
+            'canForward' => Auth::user()->hasAccessTo('parcel-dispatch') && Auth::user()->shop->usesTool(CourierTool::Forwarding),
+            'accounts' => ShopAccount::query()->orderBy('name')->get(['id', 'name']),
+            'events' => $parcel->events()->with('user')->get()->reverse(),
+            'shipper' => $parcel->customer,
+            'status' => $parcel->status,
+            'canUndo' => Auth::user()->hasAccessTo('parcel-dispatch') && ParcelDeliveries::undoProblem($parcel) === null,
+            // Only while it can still be stopped or called about; a reverse parcel's receiver is the shipper.
+            'risk' => $parcel->is_reverse || $parcel->status->isFinal() ? null
+                : ReceiverRisk::check($parcel->shop_id, $parcel->receiver_phone, $parcel->receiver_address, $parcel->city_name, $parcel->id),
+        ];
     }
 }; ?>
 
@@ -106,6 +122,7 @@ new #[Layout('layouts.app')] #[Title('Parcel')] class extends Component
 
     <div class="mb-4 flex flex-wrap items-center gap-2" data-page-actions>
         <x-ui.badge :variant="$status->badge()" data-parcel-status>{{ $status->label() }}</x-ui.badge>
+        @if ($parcel->is_reverse)<x-ui.badge variant="info" data-reverse-parcel>Reverse pickup: back to the shipper</x-ui.badge>@endif
         <span class="grow"></span>
         @if ($status !== ConsignmentStatus::Cancelled)
             <a href="{{ route('parcels.label', $parcel) }}" class="px-3 text-sm font-semibold text-link">Print Label</a>
@@ -137,6 +154,8 @@ new #[Layout('layouts.app')] #[Title('Parcel')] class extends Component
             <x-ui.button variant="ghost" x-on:click="$dispatch('open-modal', { name: 'parcel-lost' })">Lost or Damaged</x-ui.button>
         @endif
     </div>
+
+    <x-parcels.receiver-risk :risk="$risk" full class="mb-4" />
 
     @if (session('label_error'))<div class="mb-4 rounded-xl border border-danger/20 bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">{{ session('label_error') }}</div>@endif
 
@@ -173,7 +192,10 @@ new #[Layout('layouts.app')] #[Title('Parcel')] class extends Component
                         @if ($parcel->forwarded_to)<div><dt class="text-xs text-ink-faint">Partner courier</dt><dd class="text-ink">{{ $parcel->forwarded_to->label() }}@if ($parcel->forward)<span class="block text-xs text-ink-faint">{{ $parcel->forward->tracking_number }}{{ $parcel->forward->courier_status ? ', '.$parcel->forward->courier_status : '' }}</span>@endif</dd></div>@endif
                         @if ($parcel->attempts)<div><dt class="text-xs text-ink-faint">Tries that failed</dt><dd class="text-ink">{{ $parcel->attempts }}</dd></div>@endif
                         @if ($parcel->received_by)<div><dt class="text-xs text-ink-faint">Taken by</dt><dd class="text-ink">{{ $parcel->received_by }}</dd></div>@endif
-                        @if ($parcel->otp_required)<div><dt class="text-xs text-ink-faint">Receiver's code</dt><dd class="text-ink">{{ $parcel->delivery_code ?? ($status === ConsignmentStatus::Delivered ? 'Used' : 'Made when it goes out') }}@if ($parcel->delivery_code)<span class="block text-xs text-ink-faint">{{ $parcel->delivery_code_sent_at ? 'Sent on WhatsApp' : 'Not sent on WhatsApp: read it to the receiver on the phone' }}</span>@endif</dd></div>@endif
+                        @if ($parcel->otp_required)<div><dt class="text-xs text-ink-faint">Receiver's code</dt><dd
+                            class="text-ink">{{ $parcel->delivery_code ?? ($status === ConsignmentStatus::Delivered ? 'Used' : 'Made when it goes out') }}@if ($parcel->delivery_code)<span
+                            class="block text-xs text-ink-faint">{{ $parcel->delivery_code_sent_at ? 'Sent to their phone' : 'Not sent: read it to the receiver on the phone' }}</span>@endif
+                            @if ($parcel->code_replaces_photo)<span class="block text-xs text-ink-faint">The code is the proof: no photo needed.</span>@endif</dd></div>@endif
                     </dl>
                     @if ($parcel->delivery_photo_path)
                         <a href="{{ route('parcels.photo', $parcel) }}" target="_blank" class="mt-3 block"><img src="{{ route('parcels.photo', $parcel) }}" alt="Photo of the delivery" class="max-h-56 rounded-lg border border-line" loading="lazy"></a>

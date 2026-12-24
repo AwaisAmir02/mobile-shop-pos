@@ -12,8 +12,9 @@ use Illuminate\Database\Eloquent\Builder;
  * question every clinical screen asks. ClassScope's shape (a role flag,
  * roles.own_patients_only, read through the user's staff record), but its
  * own rule: a patient is a doctor's own when the doctor has seen them
- * (a visit), has them booked (an appointment), is attending their admission
- * or is operating on them. Not memoized, for the same reason as ClassScope.
+ * (a visit), has them booked (an appointment), is attending their admission,
+ * is operating on them or took them in the emergency room. Not memoized, for
+ * the same reason as ClassScope.
  *
  * Only clinical records are scoped. The front desk's patient list, tokens
  * and bills aren't records of care, and the clinical permission is what
@@ -40,7 +41,8 @@ class PatientScope
             ->whereIn('patients.id', fn ($s) => $s->select('patient_id')->from('visits')->whereIn('employee_id', $staff))
             ->orWhereIn('patients.id', fn ($s) => $s->select('patient_id')->from('appointments')->whereNotNull('patient_id')->whereIn('employee_id', $staff))
             ->orWhereIn('patients.id', fn ($s) => $s->select('patient_id')->from('admissions')->whereIn('employee_id', $staff))
-            ->orWhereIn('patients.id', fn ($s) => $s->select('patient_id')->from('theatre_bookings')->whereIn('employee_id', $staff)));
+            ->orWhereIn('patients.id', fn ($s) => $s->select('patient_id')->from('theatre_bookings')->whereIn('employee_id', $staff))
+            ->orWhereIn('patients.id', fn ($s) => $s->select('patient_id')->from('emergency_arrivals')->whereIn('employee_id', $staff)));
     }
 
     public static function allows(?User $user, Patient $patient): bool

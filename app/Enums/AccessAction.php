@@ -11,6 +11,8 @@ enum AccessAction: string
     /** Finalised: from now on a change is an amendment beside the original. */
     case Signed = 'signed';
     case Amended = 'amended';
+    /** A chart entry marked "entered in error" with a reason: it stays, crossed out. */
+    case StruckOut = 'struck_out';
     case Printed = 'printed';
     /** Sent or made available outside the app: a WhatsApp notice, the patient's link. */
     case Shared = 'shared';
@@ -27,6 +29,7 @@ enum AccessAction: string
             self::Updated => 'Changed',
             self::Signed => 'Signed',
             self::Amended => 'Amended',
+            self::StruckOut => 'Struck out',
             self::Printed => 'Printed',
             self::Shared => 'Shared',
             self::OpenedOnline => 'Opened online',

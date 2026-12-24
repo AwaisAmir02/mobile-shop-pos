@@ -53,5 +53,28 @@ return [
                 ],
             ],
         ],
+        [
+            'id' => 'crew',
+            'heading' => 'Running the event',
+            'intro' => 'Who works it, what goes along and when, all printed on the event sheet for the team.',
+            'items' => [
+                [
+                    'label' => 'Staff',
+                    'text' => 'Your staff or people hired for the day, their role and when they arrive. Costs are for planning only: pay them through Payroll.',
+                ],
+                [
+                    'label' => 'Equipment',
+                    'text' => 'Your own or rented, from whom and at what cost. Tick each item once it is back. Record rentals under Expenses.',
+                ],
+                [
+                    'label' => 'Timings',
+                    'text' => 'The day in order: loading, leaving, setting up, serving.',
+                ],
+                [
+                    'label' => 'Event sheet',
+                    'text' => 'A PDF for the kitchen and the floor: the menu, prep list, staff, equipment and timings. No prices.',
+                ],
+            ],
+        ],
     ],
 ];

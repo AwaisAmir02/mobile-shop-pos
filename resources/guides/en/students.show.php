@@ -51,5 +51,17 @@ return [
                 ],
             ],
         ],
+        [
+            'id' => 'academic',
+            'heading' => 'Academic record',
+            'intro' => 'For a student of a class taught in semesters: each published semester\'s courses, grades and GPA, and the CGPA.',
+            'tool' => 'semesters',
+            'items' => [
+                [
+                    'label' => 'Transcript',
+                    'text' => 'Prints every published semester on your letterhead. A repeated course counts once in CGPA, at its better grade; the other attempt is shown as not counted.',
+                ],
+            ],
+        ],
     ],
 ];

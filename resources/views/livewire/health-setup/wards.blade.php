@@ -18,6 +18,7 @@ new class extends Component
 
     public string $wardName = '';
     public string $wardDepartment = '';
+    public bool $wardIcu = false;
     public ?int $roomWardId = null;
     public string $roomName = '';
     public string $roomRate = '';
@@ -29,8 +30,15 @@ new class extends Component
 
     public function addWard(): void
     {
-        $this->attempt(fn () => HospitalSetup::saveWard(Auth::user()->shop_id, $this->wardName, $this->wardDepartment ? (int) $this->wardDepartment : null), 'Ward added.');
-        $this->reset(['wardName', 'wardDepartment']);
+        $this->attempt(fn () => HospitalSetup::saveWard(Auth::user()->shop_id, $this->wardName, $this->wardDepartment ? (int) $this->wardDepartment : null,
+            isIcu: $this->wardIcu), 'Ward added.');
+        $this->reset(['wardName', 'wardDepartment', 'wardIcu']);
+    }
+
+    public function toggleIcu(int $wardId): void
+    {
+        $ward = HospitalSetup::setIcu(Ward::findOrFail($wardId), ! Ward::findOrFail($wardId)->is_icu);
+        $this->toastSuccess($ward->is_icu ? $ward->name.' is an ICU: its patients are charted hourly.' : $ward->name.' is a normal ward.');
     }
 
     public function openRoom(int $wardId): void
@@ -101,8 +109,13 @@ new class extends Component
             <h3 class="mb-3 font-semibold text-ink">Wards</h3>
             @foreach ($wards as $ward)
                 <div class="mb-3 rounded-lg border border-line p-3" wire:key="w-{{ $ward->id }}">
-                    <div class="mb-2 flex items-center justify-between"><strong class="text-sm">{{ $ward->name }}</strong>
-                        <x-ui.button size="sm" variant="secondary" wire:click="openRoom({{ $ward->id }})">Add room</x-ui.button></div>
+                    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <strong class="text-sm">{{ $ward->name }} @if ($ward->is_icu)<x-ui.badge variant="danger">ICU</x-ui.badge>@endif</strong>
+                        <div class="flex gap-1">
+                            <x-ui.button size="sm" variant="ghost" wire:click="toggleIcu({{ $ward->id }})" data-toggle-icu>{{ $ward->is_icu ? 'Not an ICU' : 'Make it an ICU' }}</x-ui.button>
+                            <x-ui.button size="sm" variant="secondary" wire:click="openRoom({{ $ward->id }})">Add room</x-ui.button>
+                        </div>
+                    </div>
                     @foreach ($ward->rooms as $room)
                         <form wire:submit="saveRate({{ $room->id }})" class="flex flex-wrap items-center gap-2 py-1 text-sm" wire:key="r-{{ $room->id }}">
                             <span class="w-40">{{ $room->name }} · {{ $room->beds_count }} {{ str('bed')->plural($room->beds_count) }}</span>
@@ -123,6 +136,7 @@ new class extends Component
                         @endforeach
                     </x-ui.select>
                 @endif
+                <x-ui.checkbox wire:model="wardIcu" label="ICU / HDU" />
                 <x-ui.button type="submit">Add ward</x-ui.button>
             </form>
             <x-ui.error :messages="$errors->get('wardName')" />

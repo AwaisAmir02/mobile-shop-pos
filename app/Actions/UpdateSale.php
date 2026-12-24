@@ -125,7 +125,7 @@ class UpdateSale
                         'unit' => $unit,
                         'discount_amount' => $discount,
                         'line_total' => $lineTotal,
-                    ] + (($kept = $previousOrphans->get($line['product_name'])) ? ['serial_number' => $kept->serial_number, 'warranty_months' => $kept->warranty_months, 'warranty_type' => $kept->warranty_type] : [])
+                    ] + (($kept = $previousOrphans->get($line['product_name'])) ? SaleItem::frozenFrom($kept) : [])
                       // Its promotion stays recorded, as far as the discount still covers it.
                       + ($kept?->promotion_id !== null ? ['promotion_id' => $kept->promotion_id, 'promotion_name' => $kept->promotion_name, 'promotion_discount' => min((float) $kept->promotion_discount, $discount)] : []);
 

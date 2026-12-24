@@ -20,6 +20,11 @@ return [
                     'text' => 'For work at the customer\'s place, with an address and a visit charge.',
                 ],
                 [
+                    'label' => 'Maintenance contract',
+                    'text' => 'The customer\'s AMC this job is under. What it covers is billed at nothing while it is active.',
+                    'tool' => 'amc',
+                ],
+                [
                     'label' => 'Brought in',
                     'text' => 'Each unit with the details its kind asks for.',
                 ],

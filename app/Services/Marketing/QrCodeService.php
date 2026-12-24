@@ -26,22 +26,24 @@ class QrCodeService
         return PostComposer::whatsappLink($shop, (string) $qr->caption);
     }
 
-    public function png(string $data, int $scale = 12): string
+    /** $version: a fixed QR version (size), where a spec asks for one; null picks the smallest that fits. */
+    public function png(string $data, int $scale = 12, ?int $version = null): string
     {
-        $options = new QROptions([
+        $options = new QROptions(array_filter([
             'outputInterface' => QRGdImagePNG::class,
             'eccLevel' => EccLevel::M,
             'scale' => $scale,
             'outputBase64' => false,
             'quietzoneSize' => 2,
-        ]);
+            'version' => $version,
+        ], fn ($value) => $value !== null));
 
         return (new QRCode($options))->render($data);
     }
 
-    public function dataUri(string $data, int $scale = 8): string
+    public function dataUri(string $data, int $scale = 8, ?int $version = null): string
     {
-        return 'data:image/png;base64,'.base64_encode($this->png($data, $scale));
+        return 'data:image/png;base64,'.base64_encode($this->png($data, $scale, $version));
     }
 
     public function posterPdf(Shop $shop, MarketingPost $qr): string

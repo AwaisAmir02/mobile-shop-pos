@@ -6,6 +6,7 @@ use App\Models\LoadSheet;
 use App\Models\SalesOrder;
 use App\Services\LoadSheetPdfService;
 use App\Support\BranchContext;
+use App\Support\Quantity;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Volt\Component;
@@ -14,13 +15,23 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * One van run (W7): what to load (each product totalled), the stops in route
  * order with what each customer owes, and the settlement at the end of the
- * day: every order delivered or brought back.
+ * day: every order delivered or brought back. Van stock, when the load is
+ * recorded: loaded, delivered, what should be on the van, and the count of
+ * what came back at settlement (LoadSheets::vanStock).
  */
 new #[Layout('layouts.app')] #[Title('Load Sheet')] class extends Component
 {
     use Toasts;
 
     public LoadSheet $sheet;
+
+    /** @var array<int, string> product id => quantity loaded, while recording the load */
+    public array $loaded = [];
+
+    public bool $recordingLoad = false;
+
+    /** @var array<int, string> product id => quantity counted back, for settlement */
+    public array $returned = [];
 
     public function boot(): void
     {
@@ -30,6 +41,34 @@ new #[Layout('layouts.app')] #[Title('Load Sheet')] class extends Component
     public function mount(LoadSheet $sheet): void
     {
         $this->sheet = $sheet;
+        $this->prefillReturns();
+    }
+
+    public function startLoad(): void
+    {
+        $recorded = $this->sheet->items()->pluck('loaded', 'product_id');
+        $this->loaded = $recorded->isNotEmpty()
+            ? $recorded->map(fn ($quantity) => (string) Quantity::normalize($quantity))->all()
+            : collect(LoadSheets::loadingList($this->sheet))->mapWithKeys(fn (array $row) => [$row['product_id'] => (string) $row['quantity']])->all();
+        $this->resetErrorBag();
+        $this->recordingLoad = true;
+    }
+
+    public function saveLoad(): void
+    {
+        $this->resetErrorBag();
+        LoadSheets::recordLoad($this->sheet, $this->loaded);
+        $this->recordingLoad = false;
+        $this->prefillReturns();
+        $this->toastSuccess('Van load saved.');
+    }
+
+    /** What should come back, unless already counted, as the starting count. */
+    protected function prefillReturns(): void
+    {
+        $this->returned = collect(LoadSheets::vanStock($this->sheet))
+            ->mapWithKeys(fn (array $row) => [$row['product_id'] => (string) ($row['returned'] ?? max(0, $row['on_van']))])
+            ->all();
     }
 
     public function bringBack(int $orderId): void
@@ -40,7 +79,8 @@ new #[Layout('layouts.app')] #[Title('Load Sheet')] class extends Component
 
     public function settle(): void
     {
-        LoadSheets::settle($this->sheet);
+        $this->resetErrorBag();
+        LoadSheets::settle($this->sheet, $this->returned);
         $this->sheet = $this->sheet->fresh();
         $this->toastSuccess('Load sheet settled.');
     }
@@ -56,6 +96,7 @@ new #[Layout('layouts.app')] #[Title('Load Sheet')] class extends Component
 
         return [
             'loading' => LoadSheets::loadingList($this->sheet),
+            'vanStock' => LoadSheets::vanStock($this->sheet),
             'stops' => $stops,
             'collected' => round((float) $stops->filter(fn ($o) => $o->sale)->sum(fn ($o) => $o->sale->amountPaid()), 2),
             'deliveredValue' => round((float) $stops->filter(fn ($o) => $o->sale)->sum(fn ($o) => (float) $o->sale->total), 2),
@@ -129,4 +170,79 @@ new #[Layout('layouts.app')] #[Title('Load Sheet')] class extends Component
             </ul>
         </x-ui.card>
     </div>
+
+    <x-ui.card title="Van stock" description="What went out on the van, what was delivered, and what should come back" class="mt-6" data-van-stock>
+        @if ($recordingLoad)
+            <form wire:submit="saveLoad" class="space-y-3">
+                <p class="text-sm text-ink-muted">What was loaded, product by product. It starts at the loading list; change it if the van took more or less.</p>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    @foreach ($loaded as $productId => $quantity)
+                        <x-ui.field :label="collect($loading)->firstWhere('product_id', $productId)['product'] ?? $sheet->items->firstWhere('product_id', $productId)?->product_name ?? 'Product'"
+                            name="loaded.{{ $productId }}" for="loaded{{ $productId }}" wire:key="loaded-{{ $productId }}">
+                            <x-ui.input wire:model="loaded.{{ $productId }}" id="loaded{{ $productId }}" inputmode="decimal" />
+                        </x-ui.field>
+                    @endforeach
+                </div>
+                <div class="flex justify-end gap-2">
+                    <x-ui.button variant="secondary" wire:click="$set('recordingLoad', false)">Cancel</x-ui.button>
+                    <x-ui.button type="submit" data-save-load>Save load</x-ui.button>
+                </div>
+            </form>
+        @elseif ($vanStock === [])
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm text-ink-faint">Record what the van was loaded with to check what comes back against it.</p>
+                @if ($sheet->isOpen() && $loading !== [])
+                    <x-ui.button variant="secondary" wire:click="startLoad" data-record-load>Record load</x-ui.button>
+                @endif
+            </div>
+        @else
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="text-left text-xs uppercase tracking-wide text-ink-faint">
+                            <th class="py-2 pr-3">Product</th>
+                            <th class="py-2 pr-3 text-right">Loaded</th>
+                            <th class="py-2 pr-3 text-right">Delivered</th>
+                            <th class="py-2 pr-3 text-right">On the van</th>
+                            <th class="py-2 pr-3 text-right">Came back</th>
+                            <th class="py-2 text-right">Short / over</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line">
+                        @foreach ($vanStock as $row)
+                            <tr wire:key="van-{{ $row['product_id'] }}" data-van-row="{{ $row['product_id'] }}">
+                                <td class="py-2 pr-3 text-ink">{{ $row['product'] }}</td>
+                                <td class="py-2 pr-3 text-right tabular-nums">{{ $row['loaded'] }}</td>
+                                <td class="py-2 pr-3 text-right tabular-nums">{{ $row['delivered'] }}</td>
+                                <td class="py-2 pr-3 text-right font-semibold tabular-nums text-ink">{{ $row['on_van'] }}</td>
+                                <td class="py-2 pr-3 text-right">
+                                    @if ($sheet->isOpen())
+                                        <input type="text" inputmode="decimal" wire:model="returned.{{ $row['product_id'] }}" aria-label="Came back: {{ $row['product'] }}"
+                                            class="w-20 rounded-lg border-line-strong bg-surface py-1 text-right text-sm text-ink focus:border-link focus:ring-link" />
+                                        @error('returned.'.$row['product_id'])<span class="block text-xs text-danger">{{ $message }}</span>@enderror
+                                    @else
+                                        <span class="tabular-nums">{{ $row['returned'] ?? '—' }}</span>
+                                    @endif
+                                </td>
+                                <td @class([
+                                    'py-2 text-right font-semibold tabular-nums',
+                                    'text-danger' => ($row['difference'] ?? 0) < 0,
+                                    'text-success' => ($row['difference'] ?? 0) > 0,
+                                    'text-ink-faint' => ! $row['difference'],
+                                ])>
+                                    {{ $row['difference'] === null ? '—' : ($row['difference'] > 0 ? '+'.$row['difference'] : $row['difference']) }}
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if ($sheet->isOpen())
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs text-ink-faint">Count what comes back before you settle; settling saves the count.</p>
+                    <x-ui.button size="sm" variant="ghost" wire:click="startLoad">Change load</x-ui.button>
+                </div>
+            @endif
+        @endif
+    </x-ui.card>
 </div>

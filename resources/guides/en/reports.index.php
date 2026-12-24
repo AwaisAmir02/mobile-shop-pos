@@ -76,6 +76,12 @@ return [
             'intro' => 'Each event in the period: what it was billed, what its food cost, the profit in all and per head. Events not billed yet show the deposits held for them.',
         ],
         [
+            'id' => 'staff-utilisation',
+            'heading' => 'Staff utilisation',
+            'tool' => 'projects',
+            'intro' => 'For each active staff member: the hours they could have worked (working days times the hours a day you choose, from the day they joined), the hours logged on Timesheets, how many were chargeable, what was left idle, the projects they worked on and the tasks open on them. Leave and holidays aren\'t taken off.',
+        ],
+        [
             'id' => 'courier',
             'heading' => 'Parcel report',
             'intro' => 'Delivered and returned parcels by day, shipper, city or rider, with the COD collected and what you charged. A rider\'s row counts every try, so it shows how many were delivered the first time.',

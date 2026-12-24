@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\Province;
 use App\Models\Shop;
 use Illuminate\Validation\ValidationException;
 
@@ -43,8 +44,8 @@ class SalesTaxSettings
         ];
     }
 
-    /** Settings > Sales tax: the rates, and the NTN and STRN printed on invoices. */
-    public static function save(Shop $shop, array $settings, ?string $ntn, ?string $strn): void
+    /** Settings > Sales tax: the rates, the NTN and STRN printed on invoices, and the shop's province. */
+    public static function save(Shop $shop, array $settings, ?string $ntn, ?string $strn, ?string $province = null): void
     {
         $columns = self::columns($settings);
 
@@ -54,9 +55,14 @@ class SalesTaxSettings
             }
         }
 
+        if (filled($province) && Province::tryFrom($province) === null) {
+            throw ValidationException::withMessages(['province' => 'Choose the province from the list.']);
+        }
+
         $shop->update($columns + [
             'ntn' => filled($ntn) ? trim($ntn) : null,
             'strn' => filled($strn) ? trim($strn) : null,
+            'province' => filled($province) ? $province : null,
         ]);
     }
 

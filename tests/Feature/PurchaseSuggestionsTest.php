@@ -56,8 +56,8 @@ class PurchaseSuggestionsTest extends TestCase
         }
 
         // Enquiries stay exactly where Stage 1 put them.
-        $this->assertSame([SharedTool::Enquiries, SharedTool::PurchaseSuggestions], BusinessCategory::Manufacturer->sharedTools());
-        $this->assertSame([SharedTool::PurchaseSuggestions], BusinessCategory::Wholesaler->sharedTools());
+        $this->assertSame([SharedTool::Enquiries, SharedTool::PurchaseSuggestions, SharedTool::StaffLeave], BusinessCategory::Manufacturer->sharedTools());
+        $this->assertSame([SharedTool::PurchaseSuggestions, SharedTool::StaffLeave], BusinessCategory::Wholesaler->sharedTools());
         $this->assertFalse((new Shop(['business_category' => 'wholesaler']))->usesTool(SharedTool::Enquiries));
     }
 

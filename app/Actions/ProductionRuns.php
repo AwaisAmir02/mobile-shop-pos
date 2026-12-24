@@ -15,6 +15,7 @@ use App\Models\Shop;
 use App\Models\StockIn;
 use App\Enums\StockMovementKind;
 use App\Support\BatchExpiry;
+use App\Support\Byproducts;
 use App\Support\Quantity;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -43,6 +44,10 @@ use Illuminate\Validation\ValidationException;
  * into the finished batch; ProductionRunBuilder posts the conversion cost
  * (Inventory against Production Overhead Absorbed) and the paisa a per-unit
  * cost rounds off, so Inventory keeps matching the batches.
+ *
+ * By-products (Support\Byproducts) come in as batches of their own on the
+ * run, at the value given, and that value comes off what the main batch
+ * carries, so the run's whole cost is still in stock once.
  */
 class ProductionRuns
 {
@@ -54,13 +59,17 @@ class ProductionRuns
 
     /**
      * @param  list<array{reason?: mixed, quantity?: mixed, note?: mixed}>  $rejects  why the rejects were rejected (Company group P2); when given they add up to $rejected
+     * @param  list<array{product_id?: mixed, quantity?: mixed, value?: mixed}>  $byproducts  what else came out, valued per unit (Support\Byproducts)
      */
-    public static function record(int $shopId, int $productId, int|float|string $quantity, string $madeOn, ?string $expiryDate, ?string $note, ?int $userId, int|float|string $rejected = 0, array $rejects = []): ProductionRun
-    {
+    public static function record(
+        int $shopId, int $productId, int|float|string $quantity, string $madeOn, ?string $expiryDate, ?string $note, ?int $userId,
+        int|float|string $rejected = 0, array $rejects = [], array $byproducts = [],
+    ): ProductionRun {
         $product = Product::withoutGlobalScopes()->where('shop_id', $shopId)->find($productId)
             ?? throw ValidationException::withMessages(['productId' => 'Choose what was made.']);
 
         [$rejected, $rejectRows] = self::checkMade($product, $quantity, $rejected, $rejects, $madeOn, $expiryDate);
+        $byproducts = Byproducts::check($shopId, $product->id, $byproducts);
 
         $needs = Recipes::needsForProduct($product, $quantity);
 
@@ -70,7 +79,7 @@ class ProductionRuns
 
         $refuse = self::refusesShortage(Shop::findOrFail($shopId));
 
-        return DB::transaction(function () use ($shopId, $product, $quantity, $rejected, $rejectRows, $madeOn, $expiryDate, $note, $userId, $needs, $refuse) {
+        return DB::transaction(function () use ($shopId, $product, $quantity, $rejected, $rejectRows, $byproducts, $madeOn, $expiryDate, $note, $userId, $needs, $refuse) {
             if ($refuse) {
                 // The run is recorded at the branch whoever records it works in, and draws on its stock.
                 self::assertMaterialsInStock($shopId, $needs, pool: \App\Support\BranchStock::pool($shopId, \App\Support\BranchContext::current()->recordingBranchIdFor($shopId)));
@@ -98,7 +107,7 @@ class ProductionRuns
             $conversion = Quantity::money((float) $product->conversion_cost, $quantity);
             $shortfall = round(FoodIngredientUse::withoutGlobalScopes()->where('production_run_id', $run->id)->where('shortfall', true)->get()->sum(fn (FoodIngredientUse $use) => $use->value()), 2);
 
-            self::finish($run, $product, $cost, $conversion, 0.0, null, $rejectRows, $userId);
+            self::finish($run, $product, $cost, $conversion, 0.0, null, $rejectRows, $userId, $byproducts);
             $run->update(['shortfall_cost' => $shortfall]);
 
             return $run;
@@ -163,11 +172,22 @@ class ProductionRuns
      * (StockInBuilder posts it); the run's own batch is the shop's, owing nothing.
      *
      * @param  list<array{reason: string, quantity: int|float, note: ?string}>  $rejectRows
+     * @param  list<array{product: Product, quantity: int|float, value: float}>  $byproducts  checked (Byproducts::check)
      */
-    public static function finish(ProductionRun $run, Product $product, float $materials, float $conversion, float $outsideCharge, ?int $jobWorkerId, array $rejectRows, ?int $userId): StockIn
-    {
+    public static function finish(
+        ProductionRun $run, Product $product, float $materials, float $conversion, float $outsideCharge, ?int $jobWorkerId, array $rejectRows, ?int $userId,
+        array $byproducts = [],
+    ): StockIn {
         $good = Quantity::subtract($run->quantity, $run->rejected_quantity);
-        $unitCost = round(($materials + $conversion + $outsideCharge) / (float) $good, 2);
+        $whole = round($materials + $conversion + $outsideCharge, 2);
+        $byValue = Byproducts::total($byproducts);
+
+        if ($byproducts !== [] && $byValue >= $whole) {
+            throw ValidationException::withMessages(['byproducts' => 'The by-products come to Rs '.number_format($byValue, 2).', as much as the whole run cost (Rs '
+                .number_format($whole, 2).'). Value them at what they really sell for.']);
+        }
+
+        $unitCost = round(($whole - $byValue) / (float) $good, 2);
         $batchValue = Quantity::money($unitCost, $good);
         $madeOn = $run->made_on->toDateString();
 
@@ -206,9 +226,36 @@ class ProductionRuns
             $run->rejects()->create($row + ['shop_id' => $run->shop_id]);
         }
 
-        $run->update(['total_cost' => round($materials, 2), 'conversion_cost' => round($conversion, 2), 'outside_charge' => round($outsideCharge, 2)]);
+        foreach ($byproducts as $row) {
+            self::byproductBatch($run, $row, $userId);
+        }
+
+        $run->update([
+            'total_cost' => round($materials, 2), 'conversion_cost' => round($conversion, 2), 'outside_charge' => round($outsideCharge, 2), 'byproduct_value' => $byValue,
+        ]);
 
         return $batch;
+    }
+
+    /** @param  array{product: Product, quantity: int|float, value: float}  $row */
+    protected static function byproductBatch(ProductionRun $run, array $row, ?int $userId): void
+    {
+        $product = Product::withoutGlobalScopes()->whereKey($row['product']->id)->lockForUpdate()->firstOrFail();
+        $pending = StockMovements::change($product, $row['quantity']);
+        $value = Quantity::money($row['value'], $row['quantity']);
+        $madeOn = $run->made_on->toDateString();
+
+        $batch = StockIn::create([
+            'shop_id' => $run->shop_id, 'product_id' => $product->id, 'production_run_id' => $run->id, 'is_byproduct' => true,
+            'product_name' => $product->name, 'user_id' => $userId, 'quantity' => $row['quantity'], 'unit' => $product->unit,
+            'cost_price' => $row['value'], 'selling_price' => $product->price, 'quantity_remaining' => $row['quantity'],
+            'total_cost' => $value, 'payment_status' => PaymentStatus::Paid, 'amount_paid' => $value, 'stock_date' => $madeOn,
+            'note' => 'By-product of production #'.$run->id,
+        ]);
+
+        $pending->log(StockMovementKind::Production, $run, $madeOn, $userId, [
+            ['quantity' => $batch->quantity, 'stock_in_id' => $batch->id, 'cost_price' => $batch->cost_price],
+        ]);
     }
 
     /**
@@ -270,9 +317,11 @@ class ProductionRuns
 
             Inspection::withoutGlobalScopes()->where('production_run_id', $run->id)->update(['status' => InspectionStatus::Cancelled->value, 'cancelled_at' => now()]);
 
-            $batch = StockIn::withoutGlobalScopes()->where('production_run_id', $run->id)->lockForUpdate()->first();
+            $batches = StockIn::withoutGlobalScopes()->where('production_run_id', $run->id)->where('status', '!=', RecordStatus::Cancelled->value)
+                ->orderBy('is_byproduct')->orderBy('id')->lockForUpdate()->get();
+            $batch = $batches->firstWhere('is_byproduct', false);
 
-            if ($batch !== null && Quantity::compare($batch->quantity_remaining, $batch->quantity) !== 0) {
+            if ($batches->contains(fn (StockIn $b) => Quantity::compare($b->quantity_remaining, $b->quantity) !== 0)) {
                 throw ValidationException::withMessages(['production' => 'Some of what this run made has been sold or written off, so it can\'t be undone. Write off what is left instead.']);
             }
 
@@ -281,14 +330,15 @@ class ProductionRuns
                 throw ValidationException::withMessages(['production' => 'The job worker has been paid against this, so it cannot be undone.']);
             }
 
-            if ($batch !== null) {
-                $batch->update(['status' => RecordStatus::Cancelled, 'quantity_remaining' => 0, 'cancelled_at' => now(), 'cancelled_by' => $userId, 'cancel_reason' => 'Production cancelled']);
-                $made = Product::withoutGlobalScopes()->whereKey($run->product_id)->lockForUpdate()->first();
+            // The main batch and every by-product batch leave stock together.
+            foreach ($batches as $made) {
+                $made->update(['status' => RecordStatus::Cancelled, 'quantity_remaining' => 0, 'cancelled_at' => now(), 'cancelled_by' => $userId, 'cancel_reason' => 'Production cancelled']);
+                $product = Product::withoutGlobalScopes()->whereKey($made->product_id)->lockForUpdate()->first();
 
-                if ($made !== null) {
-                    $out = Quantity::subtract(0, $batch->quantity);
-                    StockMovements::move($made, $out, StockMovementKind::ProductionCancelled, $run, BatchExpiry::today(), $userId, [
-                        ['quantity' => $out, 'stock_in_id' => $batch->id, 'cost_price' => $batch->cost_price],
+                if ($product !== null) {
+                    $out = Quantity::subtract(0, $made->quantity);
+                    StockMovements::move($product, $out, StockMovementKind::ProductionCancelled, $run, BatchExpiry::today(), $userId, [
+                        ['quantity' => $out, 'stock_in_id' => $made->id, 'cost_price' => $made->cost_price],
                     ], filled($reason) ? mb_substr(trim($reason), 0, 255) : null);
                 }
             }

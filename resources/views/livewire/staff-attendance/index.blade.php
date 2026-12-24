@@ -5,6 +5,7 @@ use App\Actions\CheckIns;
 use App\Actions\StaffAttendance;
 use App\Enums\CheckInSource;
 use App\Enums\ServiceTradeTool;
+use App\Enums\SharedTool;
 use App\Livewire\Concerns\Toasts;
 use App\Models\Employee;
 use App\Services\CheckInCardPdfService;
@@ -93,6 +94,7 @@ new #[Layout('layouts.app')] #[Title('Staff Attendance')] class extends Componen
             'biometricOn' => Auth::user()->shop->usesTool(ServiceTradeTool::Biometric),
             // Schools reach this page from the sidebar; they have no Staff screen to go back to.
             'staffScreen' => Auth::user()->shop->usesTool(ServiceTradeTool::StaffEarnings),
+            'leaveOn' => Auth::user()->shop->usesTool(SharedTool::StaffLeave),
         ];
     }
 }; ?>
@@ -121,7 +123,12 @@ new #[Layout('layouts.app')] #[Title('Staff Attendance')] class extends Componen
                         <td class="px-4 py-2.5 text-sm tabular-nums text-ink">{{ $row['in']?->format('g:i A') ?? '—' }}</td>
                         <td class="px-4 py-2.5 text-sm tabular-nums text-ink">{{ $row['out']?->format('g:i A') ?? '—' }}</td>
                         <td class="px-4 py-2.5 text-sm tabular-nums text-ink-muted">{{ $row['minutes'] > 0 ? intdiv($row['minutes'], 60).'h '.($row['minutes'] % 60).'m' : '—' }}</td>
-                        <td class="px-4 py-2.5 text-sm text-ink-muted">{{ implode(', ', $row['sources']) ?: '—' }}</td>
+                        <td class="px-4 py-2.5 text-sm text-ink-muted">
+                            {{ implode(', ', $row['sources']) ?: ($row['leave'] ? '' : '—') }}
+                            @if ($row['leave'])
+                                <x-ui.badge variant="info" data-on-leave="{{ $row['employee']->id }}">On {{ $row['leave'] }}</x-ui.badge>
+                            @endif
+                        </td>
                         <td class="px-4 py-2.5 text-right">
                             <div class="flex flex-wrap justify-end gap-1">
                                 <x-ui.button size="sm" wire:click="clock({{ $row['employee']->id }})" data-clock="{{ $row['employee']->id }}">Clock in/out</x-ui.button>
@@ -139,6 +146,10 @@ new #[Layout('layouts.app')] #[Title('Staff Attendance')] class extends Componen
 
     <div class="mt-4 flex items-end gap-3">
         <x-ui.field label="Days present in" for="attMonth" class="w-48"><x-ui.input wire:model.live="month" id="attMonth" type="month" /></x-ui.field>
-        <p class="pb-2 text-sm text-ink-faint">A daily-wage payslip for that month starts with these days.</p>
+        <p class="pb-2 text-sm text-ink-faint">A daily-wage payslip for that month starts with these days, plus any paid leave.
+            @if ($leaveOn)
+                <a href="{{ route('leave.index') }}" wire:navigate class="text-link hover:underline">Staff leave</a>
+            @endif
+        </p>
     </div>
 </div>
