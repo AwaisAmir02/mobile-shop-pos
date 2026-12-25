@@ -13,9 +13,25 @@
     $panels = collect(\App\Enums\BusinessGroup::cases())->map(function (\App\Enums\BusinessGroup $each) {
         $plans = \App\Models\Plan::availableTo($each);
 
+        // Who each plan line is for: the same row audience that writes its "(for manufacturers)" (PlanRow::displayLabel),
+        // by row key, as business type values. A line with no audience is for every type of the group. Display only:
+        // the "Your business type" picker hides the lines that aren't for the chosen type.
+        $audiences = collect(\App\Support\PlanCatalogue::listFor($each))
+            ->filter(fn (\App\Support\PlanRow $row) => $row->audience !== [])
+            ->mapWithKeys(fn (\App\Support\PlanRow $row) => [$row->key => array_map(fn (\App\Enums\BusinessCategory $type) => $type->value, $row->audience)])
+            ->all();
+
+        // The relabelled Services line above reads "(mobile shops)", so it is filtered as theirs too.
+        if (in_array(\App\Enums\FeatureKey::Services, $each->planFeatures(), true)) {
+            $audiences[\App\Enums\FeatureKey::Services->value] = [\App\Enums\BusinessCategory::MobileElectronics->value];
+        }
+
         return [
             'group' => $each,
             'plans' => $plans,
+            'audiences' => $audiences,
+            // Only a group with more than one type and some lines for only some of them gets the type picker.
+            'typed' => count($each->signupCases()) > 1 && $audiences !== [],
             'faqs' => \App\Support\SitePricing::groupFaqs($each, $plans),
             'columns' => match (true) {
                 $plans->count() === 1 => 'mx-auto max-w-md',
@@ -68,7 +84,7 @@
 
     <section class="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
         <div class="mx-auto flex max-w-xl flex-col items-center gap-3 sm:flex-row sm:justify-center">
-            <label for="pricing-group" class="text-sm font-semibold text-slate-700">Your kind of business</label>
+            <label for="pricing-group" class="text-sm font-semibold text-slate-700 sm:w-40 sm:shrink-0 sm:text-right">Your kind of business</label>
             <div class="relative w-full sm:w-80">
                 <select id="pricing-group" data-pricing-picker class="w-full appearance-none rounded-full border border-slate-300 bg-white py-3 pl-5 pr-11 text-sm font-semibold text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
                     @foreach ($panels as $panel)
@@ -77,6 +93,22 @@
                 </select>
             </div>
         </div>
+        {{-- Display only: narrows each plan's list to the chosen type's lines. Shown by site.js, so never without script. --}}
+        @foreach ($panels->where('typed', true) as $panel)
+            <div data-pricing-type-picker="{{ $panel['group']->slug() }}" hidden>
+                <div class="mx-auto mt-3 flex max-w-xl flex-col items-center gap-3 sm:flex-row sm:justify-center">
+                    <label for="pricing-type-{{ $panel['group']->slug() }}" class="text-sm font-semibold text-slate-700 sm:w-40 sm:shrink-0 sm:text-right">Your business type</label>
+                    <div class="relative w-full sm:w-80">
+                        <select id="pricing-type-{{ $panel['group']->slug() }}" data-pricing-type="{{ $panel['group']->slug() }}" class="w-full appearance-none rounded-full border border-slate-300 bg-white py-3 pl-5 pr-11 text-sm font-semibold text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+                            <option value="">All types</option>
+                            @foreach ($panel['group']->signupCases() as $type)
+                                <option value="{{ $type->value }}">{{ $type->label() }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+            </div>
+        @endforeach
         <noscript>
             <ul class="mt-4 flex flex-wrap justify-center gap-2 text-sm">
                 @foreach ($panels as $panel)
@@ -126,7 +158,7 @@
                                 </p>
                                 <ul class="mt-8 flex-1 space-y-3 text-sm">
                                     @foreach ($plan->pricingLines() as $line)
-                                        <li @class(['flex gap-3', 'opacity-50' => ! $line['included']])>
+                                        <li @class(['flex gap-3', 'opacity-50' => ! $line['included']]) @isset($panel['audiences'][$line['key']]) data-audience="{{ implode(' ', $panel['audiences'][$line['key']]) }}" @endisset>
                                             @if ($line['included'])
                                                 <x-site.icon name="check" @class(['h-5 w-5 shrink-0', 'text-accent-300' => $plan->is_featured, 'text-brand-600' => ! $plan->is_featured]) />
                                                 <span>

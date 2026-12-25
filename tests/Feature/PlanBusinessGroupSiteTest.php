@@ -153,6 +153,48 @@ class PlanBusinessGroupSiteTest extends TestCase
         $this->assertArrayNotHasKey('couriers', Plan::where('name', 'Campus')->sole()->feature_flags);
     }
 
+    /** The plan line whose text has $label, from its <li> to its </li>. */
+    protected function line(string $panel, string $label): string
+    {
+        $start = strrpos(str($panel)->before($label)->toString(), '<li');
+        $this->assertNotFalse($start, "No line for {$label}");
+
+        return str(substr($panel, $start))->before('</li>')->toString();
+    }
+
+    public function test_a_type_picker_marks_each_plan_line_with_the_types_it_is_for(): void
+    {
+        $this->plan('Factory', BusinessGroup::Company, 9000);
+        $this->plan('Workshop', BusinessGroup::RepairCentres, 3000);
+        $this->plan('Seller', BusinessGroup::Online, 4500);
+        $this->plan('Shop', BusinessGroup::Retail, 3000);
+
+        $html = $this->get('/pricing/company')->assertOk()->assertSee('Your business type')->getContent();
+
+        // A picker for a group whose lines differ by type: "All types" first, then the group's types.
+        $picker = str($html)->after('data-pricing-type-picker="company"')->before('</select>')->toString();
+        $this->assertStringContainsString('<option value="">All types</option>', $picker);
+        foreach (BusinessGroup::Company->signupCases() as $type) {
+            $this->assertStringContainsString('<option value="'.$type->value.'">'.e($type->label()).'</option>', $picker);
+        }
+
+        // Each line carries the same types its "(for …)" names; a line for every type carries none.
+        $company = $this->panel($html, BusinessGroup::Company);
+        $this->assertStringContainsString('data-audience="manufacturer"', $this->line($company, 'Production, work orders &amp; job work (for manufacturers)'));
+        $this->assertStringContainsString('data-audience="agency"', $this->line($company, 'Projects billed by milestone (for agencies)'));
+        $this->assertStringContainsString('data-audience="manufacturer trading_company"', $this->line($company, 'Quality inspections &amp; problem log (for manufacturers and importers)'));
+        $this->assertStringNotContainsString('data-audience', $this->line($company, 'Tax withheld by clients'));
+
+        // Retail's counter services line says "(mobile shops)" on the site, so it is theirs.
+        $retail = $this->panel($html, BusinessGroup::Retail);
+        $this->assertStringContainsString('data-audience="mobile_electronics"', $this->line($retail, 'Counter services (mobile shops)'));
+
+        // No picker where there is one type (repair) or every line is for every type (online).
+        $this->assertStringNotContainsString('data-pricing-type-picker="repair"', $html);
+        $this->assertStringNotContainsString('data-pricing-type-picker="online"', $html);
+        $this->assertStringNotContainsString('data-audience', $this->panel($html, BusinessGroup::Online));
+    }
+
     public function test_group_pages_link_signup_with_the_group_and_only_known_groups_have_a_page(): void
     {
         $plan = $this->plan('Studio', BusinessGroup::SalonFitness, 4500);

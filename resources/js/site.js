@@ -159,7 +159,32 @@ const pricingPicker = () => {
     const picker = document.querySelector('[data-pricing-picker]');
     if (!picker) return;
 
+    // The kind of business's own type picker, where it has one (display only: it hides the plan
+    // lines marked for other types; a line with no data-audience is for every type and always stays).
+    const showTypePicker = () => {
+        document.querySelectorAll('[data-pricing-type-picker]').forEach((wrap) => {
+            wrap.hidden = wrap.dataset.pricingTypePicker !== picker.value;
+        });
+    };
+
+    document.querySelectorAll('[data-pricing-type]').forEach((select) => {
+        const apply = () => {
+            const panel = document.querySelector(`[data-pricing-panel="${select.dataset.pricingType}"]`);
+            panel?.querySelectorAll('[data-audience]').forEach((line) => {
+                // The attribute alone loses to the line's own flex class, so the style hides it.
+                line.hidden = select.value !== '' && !line.dataset.audience.split(' ').includes(select.value);
+                line.style.display = line.hidden ? 'none' : '';
+            });
+        };
+        select.addEventListener('change', apply);
+        // A browser can bring a chosen type back on Back; list what it shows.
+        apply();
+    });
+
+    showTypePicker();
+
     picker.addEventListener('change', () => {
+        showTypePicker();
         document.querySelectorAll('[data-pricing-panel]').forEach((panel) => {
             panel.hidden = panel.dataset.pricingPanel !== picker.value;
         });
